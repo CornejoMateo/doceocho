@@ -122,14 +122,11 @@ export function ClientManagement() {
 	};
 
 	const handleUpdateClient = async (updatedClient: Client) => {
-		try {
-			await updateClient(updatedClient.id, updatedClient);
-			await refresh();
-			setIsEditDialogOpen(false);
-			setSelectedClient(null);
-		} catch (err) {
-			console.error('Error actualizando cliente:', err);
-		}
+		const { error } = await updateClient(updatedClient.id, updatedClient);
+		if (error) throw error;
+		await refresh();
+		setIsEditDialogOpen(false);
+		setSelectedClient(null);
 	};
 
 	const handleDeleteClick = (client: Client) => {
