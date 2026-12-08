@@ -14,6 +14,7 @@ import { createClient } from '@/lib/clients/clients';
 import { createClientFolder } from '@/lib/clients/clients';
 import { useToast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
+import { isDuplicateIdentityNumberError } from '@/helpers/clients/clients';
 import { CONTACT_METHODS } from '@/constants/budgets/contact-methods';
 import {
 	Select,
@@ -141,10 +142,11 @@ export function ClientsAddDialog({
 				}
 			}
 		} catch (error) {
-			const message = translateError(error);
 			toast({
 				title: 'Error',
-				description: message,
+				description: isDuplicateIdentityNumberError(error)
+					? 'Ya existe un cliente con ese DNI/CUIT.'
+					: translateError(error),
 				variant: 'destructive',
 			});
 		} finally {

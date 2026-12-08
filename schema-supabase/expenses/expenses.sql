@@ -17,6 +17,8 @@ create table public.expenses (
   total_amount numeric not null,
   payment_method_id bigint null,
   bank_account_id bigint null,
+  perceptions jsonb not null default '[]'::jsonb,
+  perceptions_amount numeric not null default 0,
   constraint expenses_pkey primary key (id),
   constraint expenses_kind_check check (kind = 'expense'),
   constraint expenses_voucher_type_id_fkey foreign key (voucher_type_id) references public.voucher_types (id) on delete restrict,
@@ -32,7 +34,9 @@ create table public.expenses (
   constraint expenses_iva_percent_check check (iva_percent in (0, 10.5, 21, 27)),
   constraint expenses_iva_amount_check check (iva_amount >= 0),
   constraint expenses_total_amount_check check (total_amount >= 0),
-  constraint expenses_total_amount_sum_check check (total_amount = net_amount + iva_amount)
+  constraint expenses_total_amount_sum_check check (total_amount = net_amount + iva_amount + perceptions_amount),
+  constraint expenses_perceptions_is_array_check check (jsonb_typeof(perceptions) = 'array'),
+  constraint expenses_perceptions_amount_check check (perceptions_amount >= 0 and perceptions_amount = round(perceptions_amount, 2))
 ) TABLESPACE pg_default;
 
 ------ INDEXES ------
@@ -51,9 +55,50 @@ create or replace function public.expenses_compute_iva_and_total()
 returns trigger
 language plpgsql
 as $$
+declare
+    v_elem jsonb;
+    v_name text;
+    v_amount numeric;
+    v_perceptions_sum numeric := 0;
 begin
+    if new.perceptions is null then
+        new.perceptions := '[]'::jsonb;
+    end if;
+    if jsonb_typeof(new.perceptions) <> 'array' then
+        raise exception 'perceptions debe ser un array';
+    end if;
+
+    for v_elem in select * from jsonb_array_elements(new.perceptions)
+    loop
+        if jsonb_typeof(v_elem) <> 'object' then
+            raise exception 'Cada percepción debe ser un objeto';
+        end if;
+        if exists (select 1 from jsonb_object_keys(v_elem) k where k not in ('name', 'amount')) then
+            raise exception 'Percepción con campos inválidos';
+        end if;
+        if not (v_elem ? 'amount') or jsonb_typeof(v_elem -> 'amount') <> 'number' then
+            raise exception 'El monto de la percepción es obligatorio y debe ser numérico';
+        end if;
+        v_amount := (v_elem ->> 'amount')::numeric;
+        if v_amount <= 0 then
+            raise exception 'El monto de la percepción debe ser mayor a 0';
+        end if;
+        if v_amount <> round(v_amount, 2) then
+            raise exception 'El monto de la percepción debe tener máximo 2 decimales';
+        end if;
+        if v_elem ? 'name' and jsonb_typeof(v_elem -> 'name') not in ('string', 'null') then
+            raise exception 'El nombre de la percepción debe ser texto';
+        end if;
+        v_name := v_elem ->> 'name';
+        if v_name is not null and char_length(v_name) > 120 then
+            raise exception 'El nombre de la percepción no puede superar 120 caracteres';
+        end if;
+        v_perceptions_sum := v_perceptions_sum + v_amount;
+    end loop;
+
+    new.perceptions_amount := round(v_perceptions_sum, 2);
     new.iva_amount := round(new.net_amount * new.iva_percent / 100, 2);
-    new.total_amount := new.net_amount + new.iva_amount;
+    new.total_amount := new.net_amount + new.iva_amount + new.perceptions_amount;
     return new;
 end;
 $$;
@@ -176,3 +221,102 @@ ALTER TABLE public.expenses DROP CONSTRAINT IF EXISTS expenses_description_lengt
 ALTER TABLE public.expenses
   ADD CONSTRAINT expenses_description_length_check
   CHECK (description IS NULL OR char_length(description) <= 2000);
+
+------ RUN PRODUCTION: PERCEPTIONS (run this whole block once on an existing table) ------
+
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS perceptions jsonb not null default '[]'::jsonb;
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS perceptions_amount numeric not null default 0;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'expenses_perceptions_is_array_check'
+          AND conrelid = 'public.expenses'::regclass
+    ) THEN
+        ALTER TABLE public.expenses
+          ADD CONSTRAINT expenses_perceptions_is_array_check
+          CHECK (jsonb_typeof(perceptions) = 'array') NOT VALID;
+    END IF;
+END $$;
+ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_perceptions_is_array_check;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'expenses_perceptions_amount_check'
+          AND conrelid = 'public.expenses'::regclass
+    ) THEN
+        ALTER TABLE public.expenses
+          ADD CONSTRAINT expenses_perceptions_amount_check
+          CHECK (perceptions_amount >= 0 and perceptions_amount = round(perceptions_amount, 2)) NOT VALID;
+    END IF;
+END $$;
+ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_perceptions_amount_check;
+
+-- Existing rows default perceptions_amount to 0, so total_amount = net_amount + iva_amount already
+-- holds and this swap validates cleanly without touching any row.
+ALTER TABLE public.expenses DROP CONSTRAINT IF EXISTS expenses_total_amount_sum_check;
+ALTER TABLE public.expenses
+  ADD CONSTRAINT expenses_total_amount_sum_check
+  CHECK (total_amount = net_amount + iva_amount + perceptions_amount) NOT VALID;
+ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_total_amount_sum_check;
+
+create or replace function public.expenses_compute_iva_and_total()
+returns trigger
+language plpgsql
+as $$
+declare
+    v_elem jsonb;
+    v_name text;
+    v_amount numeric;
+    v_perceptions_sum numeric := 0;
+begin
+    if new.perceptions is null then
+        new.perceptions := '[]'::jsonb;
+    end if;
+    if jsonb_typeof(new.perceptions) <> 'array' then
+        raise exception 'perceptions debe ser un array';
+    end if;
+
+    for v_elem in select * from jsonb_array_elements(new.perceptions)
+    loop
+        if jsonb_typeof(v_elem) <> 'object' then
+            raise exception 'Cada percepción debe ser un objeto';
+        end if;
+        if exists (select 1 from jsonb_object_keys(v_elem) k where k not in ('name', 'amount')) then
+            raise exception 'Percepción con campos inválidos';
+        end if;
+        if not (v_elem ? 'amount') or jsonb_typeof(v_elem -> 'amount') <> 'number' then
+            raise exception 'El monto de la percepción es obligatorio y debe ser numérico';
+        end if;
+        v_amount := (v_elem ->> 'amount')::numeric;
+        if v_amount <= 0 then
+            raise exception 'El monto de la percepción debe ser mayor a 0';
+        end if;
+        if v_amount <> round(v_amount, 2) then
+            raise exception 'El monto de la percepción debe tener máximo 2 decimales';
+        end if;
+        if v_elem ? 'name' and jsonb_typeof(v_elem -> 'name') not in ('string', 'null') then
+            raise exception 'El nombre de la percepción debe ser texto';
+        end if;
+        v_name := v_elem ->> 'name';
+        if v_name is not null and char_length(v_name) > 120 then
+            raise exception 'El nombre de la percepción no puede superar 120 caracteres';
+        end if;
+        v_perceptions_sum := v_perceptions_sum + v_amount;
+    end loop;
+
+    new.perceptions_amount := round(v_perceptions_sum, 2);
+    new.iva_amount := round(new.net_amount * new.iva_percent / 100, 2);
+    new.total_amount := new.net_amount + new.iva_amount + new.perceptions_amount;
+    return new;
+end;
+$$;
+
+DROP TRIGGER IF EXISTS trg_expenses_compute_iva_and_total ON public.expenses;
+create trigger trg_expenses_compute_iva_and_total
+before insert or update on public.expenses
+for each row
+execute function public.expenses_compute_iva_and_total();

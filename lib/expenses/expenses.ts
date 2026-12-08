@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
+import { normalizePerceptions, type Perception } from '@/helpers/income-expense/perceptions';
 
 export type Expense = {
 	id: number;
@@ -18,6 +19,8 @@ export type Expense = {
 	total_amount: number;
 	payment_method_id: number | null;
 	bank_account_id: number | null;
+	perceptions: Perception[];
+	perceptions_amount: number;
 };
 
 export type ExpenseWithDetails = Expense & {
@@ -43,6 +46,7 @@ export type ExpenseInput = {
 	total_amount: number;
 	payment_method_id: number | null;
 	bank_account_id: number | null;
+	perceptions: Perception[];
 };
 
 const TABLE = 'expenses';
@@ -94,6 +98,7 @@ function normalizeInput(input: ExpenseInput) {
 		...input,
 		voucher_number: input.voucher_number?.trim() || null,
 		description: input.description?.trim() || null,
+		perceptions: normalizePerceptions(input.perceptions),
 	};
 }
 

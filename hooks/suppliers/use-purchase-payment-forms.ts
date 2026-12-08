@@ -16,6 +16,13 @@ import { uploadFilePayment } from '@/lib/payments/files-payments';
 import { pluralFiles, attachments, notAttachments } from '@/helpers/attachments/attachments';
 import { getLocalDate } from '@/utils/format-date';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
+import {
+	type PerceptionFormRow,
+	hasInvalidPerceptionRow,
+	perceptionsToRows,
+	rowsToPerceptions,
+	sumPerceptionRows,
+} from '@/helpers/income-expense/perceptions';
 
 export type ViewState = 'detail' | 'purchase-form' | 'payment-form';
 
@@ -53,8 +60,25 @@ export function usePurchasePaymentForms({
 	const [purchaseBankAccountId, setPurchaseBankAccountId] = useState(NO_BANK_ACCOUNT);
 	// Optional in both create and edit, so "Sin medio" is always a rendered SelectItem.
 	const [purchasePaymentMethodId, setPurchasePaymentMethodId] = useState(NO_PAYMENT_METHOD);
+	const [purchasePerceptionRows, setPurchasePerceptionRows] = useState<PerceptionFormRow[]>([]);
+	const [purchasePerceptionsError, setPurchasePerceptionsError] = useState(false);
 	const [isSubmittingPurchase, setIsSubmittingPurchase] = useState(false);
 	const [stagedPurchaseFiles, setStagedPurchaseFiles] = useState<StagedFile[]>([]);
+
+	const addPurchasePerceptionRow = () =>
+		setPurchasePerceptionRows((prev) => [...prev, { name: '', amountStr: '' }]);
+	const removePurchasePerceptionRow = (index: number) =>
+		setPurchasePerceptionRows((prev) => prev.filter((_, i) => i !== index));
+	const setPurchasePerceptionName = (index: number, value: string) =>
+		setPurchasePerceptionRows((prev) =>
+			prev.map((row, i) => (i === index ? { ...row, name: value } : row))
+		);
+	const setPurchasePerceptionAmount = (index: number, value: string) => {
+		setPurchasePerceptionRows((prev) =>
+			prev.map((row, i) => (i === index ? { ...row, amountStr: value } : row))
+		);
+		setPurchasePerceptionsError(false);
+	};
 
 	const [activePurchaseForPayment, setActivePurchaseForPayment] =
 		useState<SupplierExpenseListItem | null>(null);
@@ -71,9 +95,13 @@ export function usePurchasePaymentForms({
 
 	// Preview only; the DB trigger (expenses_compute_iva_and_total) recomputes authoritatively.
 	const parsedPurchaseNetAmount = roundToTwoDecimals(parseArsToNumber(purchaseNetAmount));
-	const { ivaAmount: purchaseIvaAmount, totalAmount: purchaseTotalAmount } = computeIvaAndTotal(
+	const { ivaAmount: purchaseIvaAmount } = computeIvaAndTotal(
 		parsedPurchaseNetAmount,
 		purchaseIvaPercent
+	);
+	const purchasePerceptionsTotal = sumPerceptionRows(purchasePerceptionRows);
+	const purchaseTotalAmount = roundToTwoDecimals(
+		parsedPurchaseNetAmount + purchaseIvaAmount + purchasePerceptionsTotal
 	);
 
 	const resetFormState = () => {
@@ -88,6 +116,8 @@ export function usePurchasePaymentForms({
 		setPurchaseIvaPercent(IVA_RATES[0]);
 		setPurchaseBankAccountId(NO_BANK_ACCOUNT);
 		setPurchasePaymentMethodId(NO_PAYMENT_METHOD);
+		setPurchasePerceptionRows([]);
+		setPurchasePerceptionsError(false);
 		setActivePurchaseForPayment(null);
 		setEditingPayment(null);
 		setPaymentAmount('');
@@ -130,6 +160,8 @@ export function usePurchasePaymentForms({
 		setPurchaseIvaPercent(IVA_RATES[0]);
 		setPurchaseBankAccountId(NO_BANK_ACCOUNT);
 		setPurchasePaymentMethodId(NO_PAYMENT_METHOD);
+		setPurchasePerceptionRows([]);
+		setPurchasePerceptionsError(false);
 		setStagedPurchaseFiles([]);
 		setView('purchase-form');
 	};
@@ -152,6 +184,8 @@ export function usePurchasePaymentForms({
 		setPurchasePaymentMethodId(
 			purchase.payment_method_id ? String(purchase.payment_method_id) : NO_PAYMENT_METHOD
 		);
+		setPurchasePerceptionRows(perceptionsToRows(purchase.perceptions));
+		setPurchasePerceptionsError(false);
 		setStagedPurchaseFiles([]);
 		setView('purchase-form');
 	};
@@ -225,6 +259,16 @@ export function usePurchasePaymentForms({
 			});
 			return;
 		}
+		if (hasInvalidPerceptionRow(purchasePerceptionRows)) {
+			setPurchasePerceptionsError(true);
+			toast({
+				title: 'Datos incompletos',
+				description: 'Cada percepción necesita un monto mayor a 0.',
+				variant: 'destructive',
+			});
+			return;
+		}
+		setPurchasePerceptionsError(false);
 		setIsSubmittingPurchase(true);
 		try {
 			const payload = {
@@ -243,6 +287,7 @@ export function usePurchasePaymentForms({
 					purchasePaymentMethodId === NO_PAYMENT_METHOD ? null : Number(purchasePaymentMethodId),
 				bank_account_id:
 					purchaseBankAccountId === NO_BANK_ACCOUNT ? null : Number(purchaseBankAccountId),
+				perceptions: rowsToPerceptions(purchasePerceptionRows),
 			};
 			if (editingPurchase) {
 				const { error } = await updateExpense(editingPurchase.id, {
@@ -394,6 +439,12 @@ export function usePurchasePaymentForms({
 		setPurchaseBankAccountId,
 		purchasePaymentMethodId,
 		setPurchasePaymentMethodId,
+		purchasePerceptionRows,
+		purchasePerceptionsError,
+		addPurchasePerceptionRow,
+		removePurchasePerceptionRow,
+		setPurchasePerceptionName,
+		setPurchasePerceptionAmount,
 		isSubmittingPurchase,
 		stagedPurchaseFiles,
 		setStagedPurchaseFiles,

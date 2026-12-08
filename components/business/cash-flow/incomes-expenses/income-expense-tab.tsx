@@ -89,6 +89,10 @@ export function IncomeExpenseTab({
 				{ label: 'Detalle', value: entryForDetails.description || '-' },
 				{ label: 'Neto', value: formatCurrency(entryForDetails.net_amount) },
 				{ label: 'IVA', value: formatCurrency(entryForDetails.iva_amount) },
+				...(entryForDetails.perceptions ?? []).map((p) => ({
+					label: p.name || 'Percepción',
+					value: formatCurrency(p.amount),
+				})),
 				{ label: 'Total', value: formatCurrency(entryForDetails.total_amount) },
 				{ label: 'Medio de pago', value: entryForDetails.payment_method_name || '-' },
 				{ label: 'Cuenta bancaria', value: entryForDetails.bank_account_name || '-' },
@@ -263,6 +267,11 @@ export function IncomeExpenseTab({
 				setNetAmount={state.setNetAmount}
 				ivaPercent={state.ivaPercent}
 				setIvaPercent={state.setIvaPercent}
+				perceptionRows={state.perceptionRows}
+				addPerceptionRow={state.addPerceptionRow}
+				removePerceptionRow={state.removePerceptionRow}
+				setPerceptionName={state.setPerceptionName}
+				setPerceptionAmount={state.setPerceptionAmount}
 				totalAmount={state.totalAmount}
 				paymentMethodId={state.paymentMethodId}
 				setPaymentMethodId={state.setPaymentMethodId}

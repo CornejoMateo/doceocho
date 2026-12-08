@@ -145,6 +145,8 @@ const purchaseA = {
 	net_amount: 3000,
 	iva_percent: 0,
 	iva_amount: 0,
+	perceptions: [],
+	perceptions_amount: 0,
 	total_amount: 3000,
 	totalPaidArs: 0,
 	balanceArs: 3000,

@@ -1,8 +1,7 @@
 import { defaultOrientation, pdfColumnsOf } from '@/helpers/pdf/layout';
 import type { PdfDocument, PdfOrientation } from '@/helpers/pdf/types';
 import type { WorkWithProgress } from '@/lib/works/works';
-import { buildCsv } from '@/utils/csv';
-import { buildTableFromColumns, selectColumns } from '@/utils/export-columns';
+import { buildTableFromColumns, selectColumns, type ExportTable } from '@/utils/export-columns';
 import { tableFontSize } from '@/helpers/pdf/layout';
 import { WORK_COLUMNS } from './works-columns';
 
@@ -17,9 +16,12 @@ export function resolveOrientation(choice: OrientationChoice, columnCount: numbe
 	return choice === 'auto' ? defaultOrientation(columnCount) : choice;
 }
 
-export function buildWorksCsv(works: WorkWithProgress[], keys: readonly string[]): string {
-	const t = buildTableFromColumns(works, selectColumns(WORK_COLUMNS, keys), 'csv');
-	return buildCsv(t.headers, t.rows);
+/** Headers/rows/aligns ready for the xlsx builder: numeric and date columns stay typed, not text. */
+export function buildWorksXlsxTable(
+	works: WorkWithProgress[],
+	keys: readonly string[]
+): ExportTable {
+	return buildTableFromColumns(works, selectColumns(WORK_COLUMNS, keys), 'csv');
 }
 
 export function buildWorksPdfDocument(
@@ -42,7 +44,7 @@ export function buildWorksPdfDocument(
 			{
 				type: 'table',
 				columns: pdfColumnsOf(t),
-				rows: t.rows,
+				rows: t.rows as (string | number)[][], // 'pdf' mode never emits Date cells
 				fontSize: tableFontSize(columns.length),
 				emptyText: 'Ninguna obra coincide con los filtros.',
 			},

@@ -22,15 +22,15 @@ import {
 	WORK_COLUMN_KEYS,
 } from '@/helpers/works/works-columns';
 import {
-	buildWorksCsv,
+	buildWorksXlsxTable,
 	buildWorksPdfDocument,
 	resolveOrientation,
 	type OrientationChoice,
 } from '@/helpers/works/works-export';
 import type { WorkWithProgress } from '@/lib/works/works';
-import { downloadCsv } from '@/utils/download-file';
 import { exportFilename } from '@/utils/export-filename';
 import { parseStoredKeys } from '@/utils/export-columns';
+import { downloadXlsx } from '@/utils/xlsx';
 
 const STORAGE_KEY = 'works-export-columns';
 /** Above this many columns a portrait page gets cramped. */
@@ -62,7 +62,7 @@ export function WorksExportDialog({
 	filtersDescription,
 }: WorksExportDialogProps) {
 	const [open, setOpen] = useState(false);
-	const [format, setFormat] = useState<'csv' | 'pdf'>('csv');
+	const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
 	const [keys, setKeys] = useState<string[]>(DEFAULT_WORK_COLUMN_KEYS);
 	const [orientation, setOrientation] = useState<OrientationChoice>('auto');
 	const [exporting, setExporting] = useState(false);
@@ -94,8 +94,9 @@ export function WorksExportDialog({
 		setExporting(true);
 		try {
 			persist();
-			if (format === 'csv') {
-				downloadCsv(buildWorksCsv(works, keys), exportFilename('obras', 'csv'));
+			if (format === 'xlsx') {
+				const t = buildWorksXlsxTable(works, keys);
+				await downloadXlsx(t.headers, t.rows, exportFilename('obras', 'xlsx'), t.aligns);
 			} else {
 				// Lazy: keeps jsPDF out of the initial bundle (and out of jsdom tests).
 				const { generatePdf } = await import('@/helpers/pdf/generate-pdf');
@@ -103,7 +104,7 @@ export function WorksExportDialog({
 					buildWorksPdfDocument(works, keys, { orientation, filtersDescription, totalWorks })
 				);
 			}
-			toast({ title: format === 'csv' ? 'CSV generado' : 'PDF generado' });
+			toast({ title: format === 'xlsx' ? 'Excel generado' : 'PDF generado' });
 			setOpen(false);
 		} catch (error) {
 			console.error('Error exporting works', error);
@@ -148,12 +149,12 @@ export function WorksExportDialog({
 						<legend className="text-sm font-medium">Formato</legend>
 						<RadioGroup
 							value={format}
-							onValueChange={(v) => setFormat(v as 'csv' | 'pdf')}
+							onValueChange={(v) => setFormat(v as 'xlsx' | 'pdf')}
 							className="flex gap-6"
 						>
 							<div className="flex items-center gap-2">
-								<RadioGroupItem value="csv" id="works-export-csv" />
-								<Label htmlFor="works-export-csv">CSV (Excel, separado por ;)</Label>
+								<RadioGroupItem value="xlsx" id="works-export-xlsx" />
+								<Label htmlFor="works-export-xlsx">Excel (.xlsx)</Label>
 							</div>
 							<div className="flex items-center gap-2">
 								<RadioGroupItem value="pdf" id="works-export-pdf" />

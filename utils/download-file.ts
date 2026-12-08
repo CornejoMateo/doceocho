@@ -19,7 +19,3 @@ export function downloadBlob(blob: Blob, filename: string) {
 export function downloadDataUrl(dataUrl: string, filename: string) {
 	clickDownload(dataUrl, filename);
 }
-
-export function downloadCsv(csv: string, filename: string) {
-	downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename);
-}

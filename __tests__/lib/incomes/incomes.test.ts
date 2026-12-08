@@ -180,6 +180,7 @@ describe('lib/incomes', () => {
 				total_amount: 1210,
 				payment_method_id: null,
 				bank_account_id: null,
+				perceptions: [],
 			});
 
 			expect(chain.insert).toHaveBeenCalledWith(
@@ -204,6 +205,7 @@ describe('lib/incomes', () => {
 				total_amount: 1000,
 				payment_method_id: null,
 				bank_account_id: null,
+				perceptions: [],
 			});
 
 			expect(chain.insert).toHaveBeenCalledWith(
@@ -229,6 +231,7 @@ describe('lib/incomes', () => {
 				total_amount: 1000,
 				payment_method_id: null,
 				bank_account_id: null,
+				perceptions: [],
 			});
 
 			expect(res).toEqual({ data: null, error: err });
@@ -253,6 +256,7 @@ describe('lib/incomes', () => {
 				total_amount: 2420,
 				payment_method_id: null,
 				bank_account_id: null,
+				perceptions: [],
 			});
 
 			expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ voucher_number: 'B-2' }));

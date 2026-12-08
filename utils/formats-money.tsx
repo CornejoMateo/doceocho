@@ -47,8 +47,10 @@ export const roundToTwoDecimals = (value: number): number => {
 // This allows the input value to be formatted as the user types,
 // but we need to set the input type to “text”
 export const formatNumber = (value: string) => {
+	const withDecimal = !value.includes(',') && /\.$/.test(value) ? value.replace(/\.$/, ',') : value;
+
 	// remove all except digits and comma
-	let cleaned = value.replace(/[^\d,]/g, '');
+	let cleaned = withDecimal.replace(/[^\d,]/g, '');
 
 	// separate integer and decimal parts
 	const parts = cleaned.split(',');
