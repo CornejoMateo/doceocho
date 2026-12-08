@@ -1,16 +1,16 @@
 /**
  * Generic column model so any entity defines its export columns once and gets both formats.
- * `accessor` receives the mode because PDF wants display text ('40%', '12,5 d') while CSV
- * wants raw numbers.
+ * `accessor` receives the mode because PDF wants display text ('40%', '12,5 d') while 'csv'
+ * (the Excel/xlsx table export) wants raw numbers and, where the source allows it, real dates.
  */
 
 export type ExportMode = 'pdf' | 'csv';
-export type ExportCell = string | number | null | undefined;
+export type ExportCell = string | number | Date | null | undefined;
 
 export interface ExportColumn<T> {
 	key: string;
 	label: string;
-	/** Header used in CSV when it differs from `label` (e.g. 'Avance (%)'). */
+	/** Header used in the 'csv' mode when it differs from `label` (e.g. 'Avance (%)'). */
 	csvLabel?: string;
 	align?: 'left' | 'right' | 'center';
 	/** Preferred PDF width in mm; omit for automatic. */
@@ -22,7 +22,7 @@ export interface ExportColumn<T> {
 
 export type ExportTable = {
 	headers: string[];
-	rows: (string | number)[][];
+	rows: (string | number | Date)[][];
 	aligns: ('left' | 'right' | 'center')[];
 	widths: (number | undefined)[];
 	weights: (number | undefined)[];

@@ -10,7 +10,8 @@ create table public.clients (
   contact_method text null,
   referred_to text null,
   identity_number text null,
-  constraint clients_pkey primary key (id)
+  constraint clients_pkey primary key (id),
+  constraint clients_identity_number_key unique (identity_number)
 ) TABLESPACE pg_default;
 
 ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;

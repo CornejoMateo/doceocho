@@ -307,6 +307,12 @@ export function SupplierDetailsDialog({
 						onNetAmountChange={forms.setPurchaseNetAmount}
 						purchaseIvaPercent={forms.purchaseIvaPercent}
 						onIvaPercentChange={forms.setPurchaseIvaPercent}
+						purchasePerceptionRows={forms.purchasePerceptionRows}
+						purchasePerceptionsError={forms.purchasePerceptionsError}
+						onAddPerceptionRow={forms.addPurchasePerceptionRow}
+						onRemovePerceptionRow={forms.removePurchasePerceptionRow}
+						onPerceptionNameChange={forms.setPurchasePerceptionName}
+						onPerceptionAmountChange={forms.setPurchasePerceptionAmount}
 						purchaseTotalAmount={forms.purchaseTotalAmount}
 						purchaseBankAccountId={forms.purchaseBankAccountId}
 						onBankAccountChange={forms.setPurchaseBankAccountId}

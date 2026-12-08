@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../supabase-client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-
+import { onlyDigits } from '@/lib/suppliers/validation';
 
 export type Client = {
 	id: number;
@@ -18,6 +18,12 @@ export type Client = {
 };
 
 const TABLE = 'clients';
+
+/** Keeps only digits; empty becomes null. */
+function normalizeIdentityNumber(value?: string | null): string | null {
+	if (!value) return null;
+	return onlyDigits(value) || null;
+}
 
 export async function getClientsCount(): Promise<{ data: number; error: any }> {
 	const supabase = getSupabaseClient();
@@ -51,6 +57,9 @@ export async function createClient(
 		...client,
 		created_at: new Date().toISOString(),
 	};
+	if ('identity_number' in payload) {
+		payload.identity_number = normalizeIdentityNumber(payload.identity_number);
+	}
 	const { data, error } = await supabase.from(TABLE).insert(payload).select().single();
 	return { data, error };
 }
@@ -60,7 +69,11 @@ export async function updateClient(
 	changes: Partial<Client>
 ): Promise<{ data: Client | null; error: any }> {
 	const supabase = getSupabaseClient();
-	const { data, error } = await supabase.from(TABLE).update(changes).eq('id', id).select().single();
+	const payload = { ...changes };
+	if ('identity_number' in payload) {
+		payload.identity_number = normalizeIdentityNumber(payload.identity_number);
+	}
+	const { data, error } = await supabase.from(TABLE).update(payload).eq('id', id).select().single();
 	return { data, error };
 }
 

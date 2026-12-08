@@ -5,8 +5,7 @@ import { Download, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
 import { exportFilename, worksTable, type ExportRow } from '@/helpers/works/metrics-export';
-import { buildCsv } from '@/utils/csv';
-import { downloadCsv } from '@/utils/download-file';
+import { downloadXlsx } from '@/utils/xlsx';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
 	OTHERS_KEY,
@@ -95,6 +94,7 @@ export function MetricsTab({
 	);
 
 	const [exporting, setExporting] = useState(false);
+	const [exportingXlsx, setExportingXlsx] = useState(false);
 
 	const exportPdf = async () => {
 		if (exporting || works.length === 0) return;
@@ -117,10 +117,17 @@ export function MetricsTab({
 		}
 	};
 
-	const exportCsv = () => {
-		if (works.length === 0) return;
-		const t = worksTable(works, true);
-		downloadCsv(buildCsv(t.headers, t.rows), exportFilename('obras', 'csv'));
+	const exportXlsx = async () => {
+		if (exportingXlsx || works.length === 0) return;
+		setExportingXlsx(true);
+		try {
+			const t = worksTable(works, true);
+			await downloadXlsx(t.headers, t.rows, exportFilename('obras', 'xlsx'), t.aligns);
+		} catch {
+			toast({ variant: 'destructive', title: 'No se pudo generar el Excel' });
+		} finally {
+			setExportingXlsx(false);
+		}
 	};
 
 	// Clicking a bar/slice/point toggles that value as a shared filter.
@@ -169,12 +176,17 @@ export function MetricsTab({
 					type="button"
 					variant="outline"
 					size="sm"
-					onClick={exportCsv}
-					disabled={noMatches}
+					onClick={exportXlsx}
+					disabled={noMatches || exportingXlsx}
 					aria-describedby={noMatches ? EXPORT_HINT_ID : undefined}
+					aria-busy={exportingXlsx}
 				>
-					<Download className="mr-1 h-4 w-4" aria-hidden />
-					Exportar CSV
+					{exportingXlsx ? (
+						<Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden />
+					) : (
+						<Download className="mr-1 h-4 w-4" aria-hidden />
+					)}
+					{exportingXlsx ? 'Generando Excel...' : 'Exportar Excel'}
 				</Button>
 				<Button
 					type="button"

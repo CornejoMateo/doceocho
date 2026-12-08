@@ -1,7 +1,6 @@
-import { CSV_BOM } from '@/utils/csv';
 import { DEFAULT_WORK_COLUMN_KEYS, WORK_COLUMNS } from '@/helpers/works/works-columns';
 import {
-	buildWorksCsv,
+	buildWorksXlsxTable,
 	buildWorksPdfDocument,
 	resolveOrientation,
 } from '@/helpers/works/works-export';
@@ -37,7 +36,9 @@ describe('works columns', () => {
 		const get = (key: string, mode: 'pdf' | 'csv') =>
 			WORK_COLUMNS.find((c) => c.key === key)!.accessor(w, mode);
 		expect(get('completed', 'pdf')).toBe('11/03/2026');
-		expect(get('created', 'csv')).toBe('01/03/2026');
+		const createdCsv = get('created', 'csv') as Date;
+		expect(createdCsv).toBeInstanceOf(Date);
+		expect(createdCsv.toISOString().slice(0, 10)).toBe('2026-03-01');
 		expect(get('duration', 'pdf')).toBe('10 d');
 		expect(get('duration', 'csv')).toBe(10);
 		expect(get('progress', 'pdf')).toBe('100%');
@@ -64,13 +65,11 @@ describe('numeric columns in CSV mode', () => {
 describe('works export builders', () => {
 	const works = [mk({ id: 2, name: 'Segunda' }), mk({ id: 1, name: 'Primera; "x"' })];
 
-	it('csv keeps the given order, canonical column order, BOM and comma decimals', () => {
-		const csv = buildWorksCsv(works, ['progress', 'name', 'duration']);
-		expect(csv.startsWith(CSV_BOM)).toBe(true);
-		const lines = csv.slice(1).trim().split('\r\n');
-		expect(lines[0]).toBe('Nombre;Avance (%);Duración (días)');
-		expect(lines[1]).toBe('Segunda;100;10');
-		expect(lines[2]).toBe('"Primera; ""x""";100;10');
+	it('xlsx table keeps the given order, canonical column order and real numeric cells', () => {
+		const t = buildWorksXlsxTable(works, ['progress', 'name', 'duration']);
+		expect(t.headers).toEqual(['Nombre', 'Avance (%)', 'Duración (días)']);
+		expect(t.rows[0]).toEqual(['Segunda', 100, 10]);
+		expect(t.rows[1]).toEqual(['Primera; "x"', 100, 10]);
 	});
 
 	it('pdf document is a single table with count, filters and resolved orientation', () => {

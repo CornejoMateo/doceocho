@@ -10,11 +10,11 @@ import {
 import { buildTableFromColumns, selectColumns } from '@/utils/export-columns';
 import { METRICS_DETAIL_COLUMN_KEYS, WORK_COLUMNS } from './works-columns';
 
-/* Pure data shaping for the Métricas exports (PDF / CSV). No DOM, no jsPDF. */
+/* Pure data shaping for the Métricas exports (PDF / Excel). No DOM, no jsPDF. */
 
 export type Table = {
 	headers: string[];
-	rows: (string | number)[][];
+	rows: (string | number | Date)[][];
 	/** Present for tables built from export columns. */
 	aligns?: ('left' | 'right' | 'center')[];
 	widths?: (number | undefined)[];

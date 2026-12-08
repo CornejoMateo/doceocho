@@ -134,6 +134,11 @@ function baseProps(over: Partial<React.ComponentProps<typeof IncomeExpenseFormDi
 		setNetAmount: jest.fn(),
 		ivaPercent: 21,
 		setIvaPercent: jest.fn(),
+		perceptionRows: [],
+		addPerceptionRow: jest.fn(),
+		removePerceptionRow: jest.fn(),
+		setPerceptionName: jest.fn(),
+		setPerceptionAmount: jest.fn(),
 		totalAmount: 0,
 		paymentMethodId: 'none',
 		setPaymentMethodId: jest.fn(),
@@ -259,6 +264,7 @@ describe('IncomeExpenseFormDialog', () => {
 			payment_method_name: 'Efectivo',
 			bank_account_id: null,
 			bank_account_name: null,
+			perceptions: [],
 		};
 		render(
 			<IncomeExpenseFormDialog

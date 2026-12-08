@@ -33,6 +33,8 @@ import {
 	FileAttachments,
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
+import { Plus, Trash2 } from 'lucide-react';
+import type { PerceptionFormRow } from '@/helpers/income-expense/perceptions';
 
 // One permission key per kind; required map keeps every entry explicit (no hardcoded default).
 const ATTACHMENTS_EDIT_KEY: Record<'expense' | 'income', string> = {
@@ -74,6 +76,11 @@ type IncomeExpenseFormDialogProps = {
 	setNetAmount: (value: string) => void;
 	ivaPercent: number;
 	setIvaPercent: (value: number) => void;
+	perceptionRows: PerceptionFormRow[];
+	addPerceptionRow: () => void;
+	removePerceptionRow: (index: number) => void;
+	setPerceptionName: (index: number, value: string) => void;
+	setPerceptionAmount: (index: number, value: string) => void;
 	totalAmount: number;
 	paymentMethodId: string;
 	setPaymentMethodId: (value: string) => void;
@@ -126,6 +133,11 @@ export function IncomeExpenseFormDialog({
 	setNetAmount,
 	ivaPercent,
 	setIvaPercent,
+	perceptionRows,
+	addPerceptionRow,
+	removePerceptionRow,
+	setPerceptionName,
+	setPerceptionAmount,
 	totalAmount,
 	paymentMethodId,
 	setPaymentMethodId,
@@ -363,6 +375,55 @@ export function IncomeExpenseFormDialog({
 							<Label>Total</Label>
 							<Input value={formatCurrency(totalAmount)} readOnly disabled />
 						</div>
+					</div>
+
+					<div className="space-y-2">
+						<div className="flex items-center justify-between">
+							<Label>Percepciones (opcional)</Label>
+							<Button type="button" variant="outline" size="sm" onClick={addPerceptionRow}>
+								<Plus className="h-4 w-4" />
+								Agregar percepción
+							</Button>
+						</div>
+						{perceptionRows.map((row, index) => (
+							<div key={index} className="flex gap-2">
+								<Input
+									placeholder="Percepción"
+									value={row.name}
+									onChange={(e) => setPerceptionName(index, e.target.value)}
+									maxLength={120}
+									aria-label={`Nombre de percepción ${index + 1}`}
+								/>
+								<Input
+									type="text"
+									placeholder="0,00"
+									className="w-32"
+									value={row.amountStr}
+									onChange={(e) => {
+										const formatted = formatNumber(e.target.value);
+										const [intPart, decPart] = formatted.split(',');
+										setPerceptionAmount(
+											index,
+											decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
+										);
+									}}
+									aria-invalid={!!errors.perceptions}
+									aria-label={`Monto de percepción ${index + 1}`}
+								/>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									aria-label="Quitar percepción"
+									onClick={() => removePerceptionRow(index)}
+								>
+									<Trash2 className="h-4 w-4" />
+								</Button>
+							</div>
+						))}
+						{errors.perceptions && (
+							<FieldError message="Cada percepción necesita un monto mayor a 0" />
+						)}
 					</div>
 
 					<div className="grid gap-4 sm:grid-cols-2">
