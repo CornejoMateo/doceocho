@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { normalizeMoney } from '../../utils/formats-money';
+import type { Perception } from '@/helpers/income-expense/perceptions';
 
 export type SupplierPurchaseStatus = 'pending' | 'paid';
 
@@ -22,6 +23,8 @@ export type SupplierExpenseListItem = {
 	net_amount: number;
 	iva_percent: number;
 	iva_amount: number;
+	perceptions: Perception[];
+	perceptions_amount: number;
 	total_amount: number;
 	totalPaidArs: number;
 	balanceArs: number;
@@ -55,6 +58,8 @@ type ListSupplierPurchasesRow = {
 	net_amount: number | string;
 	iva_percent: number | string;
 	iva_amount: number | string;
+	perceptions: Perception[] | null;
+	perceptions_amount: number | string;
 	total_amount: number | string;
 	total_paid_ars: number | string;
 	balance_ars: number | string;
@@ -81,6 +86,8 @@ function mapListSupplierPurchasesRow(row: ListSupplierPurchasesRow): SupplierExp
 		net_amount: normalizeMoney(Number(row.net_amount)),
 		iva_percent: Number(row.iva_percent),
 		iva_amount: normalizeMoney(Number(row.iva_amount)),
+		perceptions: row.perceptions ?? [],
+		perceptions_amount: normalizeMoney(Number(row.perceptions_amount)),
 		total_amount: normalizeMoney(Number(row.total_amount)),
 		totalPaidArs: normalizeMoney(Number(row.total_paid_ars)),
 		balanceArs: normalizeMoney(Number(row.balance_ars)),

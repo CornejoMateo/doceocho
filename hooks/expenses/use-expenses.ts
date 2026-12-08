@@ -36,6 +36,7 @@ function toEntry(row: ExpenseWithDetails): IncomeExpenseEntry {
 		payment_method_name: row.payment_method_name,
 		bank_account_id: row.bank_account_id,
 		bank_account_name: row.bank_account_name,
+		perceptions: row.perceptions,
 	};
 }
 
@@ -54,6 +55,7 @@ function toExpenseInput(input: EntrySavePayload) {
 		total_amount: input.total_amount,
 		payment_method_id: input.payment_method_id,
 		bank_account_id: input.bank_account_id,
+		perceptions: input.perceptions,
 	};
 }
 

@@ -195,6 +195,30 @@ export function PurchaseCard({
 			{expanded && (
 				<div id={panelId} className="space-y-4 border-t border-border bg-muted/30 p-3">
 					<div className="space-y-1.5">
+						<p className="text-xs font-medium text-muted-foreground">Detalle del monto</p>
+						<dl className="space-y-1 text-sm">
+							<div className="flex justify-between gap-2">
+								<dt className="text-muted-foreground">Neto</dt>
+								<dd>{formatCurrency(purchase.net_amount)}</dd>
+							</div>
+							<div className="flex justify-between gap-2">
+								<dt className="text-muted-foreground">IVA ({purchase.iva_percent}%)</dt>
+								<dd>{formatCurrency(purchase.iva_amount)}</dd>
+							</div>
+							{(purchase.perceptions ?? []).map((perception, index) => (
+								<div key={index} className="flex justify-between gap-2">
+									<dt className="text-muted-foreground">{perception.name || 'Percepción'}</dt>
+									<dd>{formatCurrency(perception.amount)}</dd>
+								</div>
+							))}
+							<div className="flex justify-between gap-2 font-medium">
+								<dt>Total</dt>
+								<dd>{formatCurrency(purchase.total_amount)}</dd>
+							</div>
+						</dl>
+					</div>
+
+					<div className="space-y-1.5">
 						<p className="text-xs font-medium text-muted-foreground">Comprobantes de compra</p>
 						<AttachmentsGallery
 							kind="expense"

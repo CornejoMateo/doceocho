@@ -17,6 +17,14 @@ import {
 import { getLocalDate } from '@/utils/format-date';
 import { FUTURE_YEARS_AHEAD, PAST_YEARS_BACK } from '@/constants/cashflow/fixed-expenses';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
+import {
+	type Perception,
+	type PerceptionFormRow,
+	hasInvalidPerceptionRow,
+	rowsToPerceptions,
+	sumPerceptionRows,
+	perceptionsToRows,
+} from '@/helpers/income-expense/perceptions';
 import { uploadFileExpense } from '@/lib/expenses/files-expenses';
 import { uploadFileIncome } from '@/lib/incomes/files-incomes';
 import { pluralFiles, attachments, notAttachments } from '@/helpers/attachments/attachments';
@@ -50,10 +58,13 @@ export type IncomeExpenseEntry = {
 	payment_method_name: string | null;
 	bank_account_id: number | null;
 	bank_account_name: string | null;
+	perceptions: Perception[];
 };
 
 // Boolean flags for fields that fail validation on submit; drives inline field errors in the dialog.
-export type IncomeExpenseFormErrors = Partial<Record<'date' | 'netAmount', boolean>>;
+export type IncomeExpenseFormErrors = Partial<
+	Record<'date' | 'netAmount' | 'perceptions', boolean>
+>;
 
 // Optional overrides applied over the blank defaults when opening the create form (e.g. from a fixed expense).
 export type EntryPrefill = {
@@ -78,6 +89,7 @@ export type EntrySavePayload = {
 	total_amount: number;
 	payment_method_id: number | null;
 	bank_account_id: number | null;
+	perceptions: Perception[];
 };
 
 type UseIncomeExpenseTabConfig = {
@@ -277,6 +289,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [ivaPercent, setIvaPercent] = useState<number>(IVA_RATES[0]);
 	const [paymentMethodId, setPaymentMethodId] = useState('none');
 	const [bankAccountId, setBankAccountId] = useState('none');
+	const [perceptionRows, setPerceptionRows] = useState<PerceptionFormRow[]>([]);
 	const [saving, setSaving] = useState(false);
 	const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
 	const [errors, setErrors] = useState<IncomeExpenseFormErrors>({});
@@ -284,8 +297,25 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
 	};
 
+	const addPerceptionRow = () =>
+		setPerceptionRows((prev) => [...prev, { name: '', amountStr: '' }]);
+	const removePerceptionRow = (index: number) =>
+		setPerceptionRows((prev) => prev.filter((_, i) => i !== index));
+	const setPerceptionName = (index: number, value: string) =>
+		setPerceptionRows((prev) =>
+			prev.map((row, i) => (i === index ? { ...row, name: value } : row))
+		);
+	const setPerceptionAmount = (index: number, value: string) => {
+		setPerceptionRows((prev) =>
+			prev.map((row, i) => (i === index ? { ...row, amountStr: value } : row))
+		);
+		clearError('perceptions');
+	};
+
 	const parsedNetAmount = roundToTwoDecimals(parseArsToNumber(netAmount));
-	const { ivaAmount, totalAmount } = computeIvaAndTotal(parsedNetAmount, ivaPercent);
+	const { ivaAmount } = computeIvaAndTotal(parsedNetAmount, ivaPercent);
+	const perceptionsTotal = sumPerceptionRows(perceptionRows);
+	const totalAmount = roundToTwoDecimals(parsedNetAmount + ivaAmount + perceptionsTotal);
 	const descriptionMaxLength = config.descriptionMaxLength ?? 300;
 
 	const resetForm = () => {
@@ -300,6 +330,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setIvaPercent(IVA_RATES[0]);
 		setPaymentMethodId('none');
 		setBankAccountId('none');
+		setPerceptionRows([]);
 		setErrors({});
 		setStagedFiles([]);
 	};
@@ -334,6 +365,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setIvaPercent(entry.iva_percent);
 		setPaymentMethodId(entry.payment_method_id ? String(entry.payment_method_id) : 'none');
 		setBankAccountId(entry.bank_account_id ? String(entry.bank_account_id) : 'none');
+		setPerceptionRows(perceptionsToRows(entry.perceptions));
 		setErrors({});
 		setStagedFiles([]);
 		setIsFormOpen(true);
@@ -379,6 +411,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		const nextErrors: IncomeExpenseFormErrors = {};
 		if (!date) nextErrors.date = true;
 		if (!Number.isFinite(parsedNetAmount) || parsedNetAmount < 0) nextErrors.netAmount = true;
+		if (hasInvalidPerceptionRow(perceptionRows)) nextErrors.perceptions = true;
 		if (Object.keys(nextErrors).length > 0) {
 			setErrors(nextErrors);
 			toast({ title: 'Completá los campos obligatorios', variant: 'destructive' });
@@ -404,6 +437,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 				total_amount: totalAmount,
 				payment_method_id: paymentMethodId === 'none' ? null : Number(paymentMethodId),
 				bank_account_id: bankAccountId === 'none' ? null : Number(bankAccountId),
+				perceptions: rowsToPerceptions(perceptionRows),
 			};
 			if (editingEntry) {
 				const { error } = await config.updateEntry(editingEntry.id, payload);
@@ -554,6 +588,11 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		ivaPercent,
 		setIvaPercent,
 		ivaAmount,
+		perceptionRows,
+		addPerceptionRow,
+		removePerceptionRow,
+		setPerceptionName,
+		setPerceptionAmount,
 		totalAmount,
 		paymentMethodId,
 		setPaymentMethodId,

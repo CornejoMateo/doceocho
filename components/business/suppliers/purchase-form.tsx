@@ -30,6 +30,8 @@ import {
 	FileAttachments,
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
+import { Plus, Trash2 } from 'lucide-react';
+import type { PerceptionFormRow } from '@/utils/perceptions';
 
 interface PurchaseFormProps {
 	editingPurchase: SupplierExpenseListItem | null;
@@ -55,6 +57,12 @@ interface PurchaseFormProps {
 	onNetAmountChange: (value: string) => void;
 	purchaseIvaPercent: number;
 	onIvaPercentChange: (value: number) => void;
+	purchasePerceptionRows: PerceptionFormRow[];
+	purchasePerceptionsError: boolean;
+	onAddPerceptionRow: () => void;
+	onRemovePerceptionRow: (index: number) => void;
+	onPerceptionNameChange: (index: number, value: string) => void;
+	onPerceptionAmountChange: (index: number, value: string) => void;
 	purchaseTotalAmount: number;
 	purchaseBankAccountId: string;
 	onBankAccountChange: (value: string) => void;
@@ -95,6 +103,12 @@ export function PurchaseForm({
 	onNetAmountChange,
 	purchaseIvaPercent,
 	onIvaPercentChange,
+	purchasePerceptionRows,
+	purchasePerceptionsError,
+	onAddPerceptionRow,
+	onRemovePerceptionRow,
+	onPerceptionNameChange,
+	onPerceptionAmountChange,
 	purchaseTotalAmount,
 	purchaseBankAccountId,
 	onBankAccountChange,
@@ -289,6 +303,55 @@ export function PurchaseForm({
 						<Label>Total</Label>
 						<Input value={formatCurrency(purchaseTotalAmount)} readOnly disabled />
 					</div>
+				</div>
+
+				<div className="space-y-2">
+					<div className="flex items-center justify-between">
+						<Label>Percepciones (opcional)</Label>
+						<Button type="button" variant="outline" size="sm" onClick={onAddPerceptionRow}>
+							<Plus className="h-4 w-4" />
+							Agregar percepción
+						</Button>
+					</div>
+					{purchasePerceptionRows.map((row, index) => (
+						<div key={index} className="flex gap-2">
+							<Input
+								placeholder="Percepción"
+								value={row.name}
+								onChange={(e) => onPerceptionNameChange(index, e.target.value)}
+								maxLength={120}
+								aria-label={`Nombre de percepción ${index + 1}`}
+							/>
+							<Input
+								type="text"
+								placeholder="0,00"
+								className="w-32"
+								value={row.amountStr}
+								onChange={(e) => {
+									const formatted = formatNumber(e.target.value);
+									const [intPart, decPart] = formatted.split(',');
+									onPerceptionAmountChange(
+										index,
+										decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
+									);
+								}}
+								aria-invalid={purchasePerceptionsError}
+								aria-label={`Monto de percepción ${index + 1}`}
+							/>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Quitar percepción"
+								onClick={() => onRemovePerceptionRow(index)}
+							>
+								<Trash2 className="h-4 w-4" />
+							</Button>
+						</div>
+					))}
+					{purchasePerceptionsError && (
+						<p className="text-destructive text-xs">Cada percepción necesita un monto mayor a 0</p>
+					)}
 				</div>
 
 				<div className="space-y-2">

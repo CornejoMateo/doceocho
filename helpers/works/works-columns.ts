@@ -2,13 +2,24 @@ import { workClient, workCompleted, workCreated, workTitle } from '@/helpers/wor
 import { formatDays } from '@/components/business/works/metrics/chart-model';
 import { NO_DATA_LABEL, STATUS_LABELS, getWorkDuration } from '@/lib/works/metrics';
 import type { WorkWithProgress } from '@/lib/works/works';
-import type { ExportColumn } from '@/utils/export-columns';
+import type { ExportCell, ExportColumn, ExportMode } from '@/utils/export-columns';
 import { formatDateOnly } from '@/utils/format-date';
 
 /** Column definitions for exporting works, shared by the works list and the Métricas tab. */
 
 const text = (v: string | null | undefined) => v?.trim() || NO_DATA_LABEL;
 const dateCell = (v: string | null) => (v ? formatDateOnly(v) : NO_DATA_LABEL);
+
+/** 'YYYY-MM-DD' to a UTC-midnight Date: a real Excel date cell, independent of the browser's timezone. */
+function dateOnlyToDate(v: string): Date {
+	const [y, m, d] = v.split('-').map(Number);
+	return new Date(Date.UTC(y, m - 1, d));
+}
+
+/** pdf keeps the dd/mm/yyyy text; 'csv' (the xlsx export) gets a real date cell, not text. */
+function dateAccessor(v: string | null, mode: ExportMode): ExportCell {
+	return mode === 'csv' ? (v ? dateOnlyToDate(v) : NO_DATA_LABEL) : dateCell(v);
+}
 
 function durationText(w: WorkWithProgress): string {
 	const d = getWorkDuration(w);
@@ -91,14 +102,14 @@ export const WORK_COLUMNS: ExportColumn<WorkWithProgress>[] = [
 		weight: 2,
 		label: 'Creada',
 		align: 'center',
-		accessor: (w) => dateCell(workCreated(w)),
+		accessor: (w, mode) => dateAccessor(workCreated(w), mode),
 	},
 	{
 		key: 'completed',
 		weight: 2,
 		label: 'Finalizada',
 		align: 'center',
-		accessor: (w) => dateCell(workCompleted(w)),
+		accessor: (w, mode) => dateAccessor(workCompleted(w), mode),
 	},
 	{
 		key: 'duration',

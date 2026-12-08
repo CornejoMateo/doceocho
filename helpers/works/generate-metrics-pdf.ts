@@ -75,7 +75,7 @@ export function buildMetricsPdfDocument(snapshot: MetricsSnapshot): PdfDocument 
 		sections.push({
 			type: 'table',
 			columns: t.headers.map((header) => ({ header })),
-			rows: t.rows,
+			rows: t.rows as (string | number)[][], // ranking table never has Date cells
 			emptyText: 'Ninguna obra finalizada tiene fechas válidas para calcular la duración.',
 		});
 	}
@@ -91,7 +91,7 @@ export function buildMetricsPdfDocument(snapshot: MetricsSnapshot): PdfDocument 
 			aligns: detail.aligns ?? [],
 			widths: detail.widths ?? [],
 		}),
-		rows: detail.rows,
+		rows: detail.rows as (string | number)[][], // 'pdf' mode (default) never emits Date cells
 	});
 
 	return {

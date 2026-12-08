@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,8 +11,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/use-toast';
 import { exportFilename, type Table } from '@/helpers/works/metrics-export';
-import { buildCsv } from '@/utils/csv';
-import { downloadBlob, downloadCsv } from '@/utils/download-file';
+import { downloadBlob } from '@/utils/download-file';
+import { downloadXlsx } from '@/utils/xlsx';
 import { findChartSvg, svgToPng, type LegendItem } from '@/utils/svg-to-png';
 
 interface ChartExportMenuProps {
@@ -31,6 +32,8 @@ export function ChartExportMenu({
 	note,
 	table,
 }: ChartExportMenuProps) {
+	const [exportingXlsx, setExportingXlsx] = useState(false);
+
 	const exportPng = async () => {
 		const svg = findChartSvg(getContainer());
 		if (!svg) {
@@ -49,12 +52,25 @@ export function ChartExportMenu({
 		}
 	};
 
-	const exportCsv = () => {
+	const exportXlsx = async () => {
+		if (exportingXlsx) return;
 		if (table.rows.length === 0) {
 			toast({ title: 'No hay datos para exportar', variant: 'destructive' });
 			return;
 		}
-		downloadCsv(buildCsv(table.headers, table.rows), exportFilename(filenameBase, 'csv'));
+		setExportingXlsx(true);
+		try {
+			await downloadXlsx(
+				table.headers,
+				table.rows,
+				exportFilename(filenameBase, 'xlsx'),
+				table.aligns
+			);
+		} catch {
+			toast({ title: 'No se pudo exportar los datos', variant: 'destructive' });
+		} finally {
+			setExportingXlsx(false);
+		}
 	};
 
 	return (
@@ -74,7 +90,9 @@ export function ChartExportMenu({
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end">
 					<DropdownMenuItem onSelect={exportPng}>Imagen (PNG)</DropdownMenuItem>
-					<DropdownMenuItem onSelect={exportCsv}>Datos (CSV)</DropdownMenuItem>
+					<DropdownMenuItem onSelect={exportXlsx} disabled={exportingXlsx}>
+						Datos (Excel)
+					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
 		</div>
