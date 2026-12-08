@@ -65,6 +65,7 @@ function mockStubExpenseEntry(over: Partial<IncomeExpenseEntry> = {}): IncomeExp
 		payment_method_name: 'Transferencia',
 		bank_account_id: 4,
 		bank_account_name: 'Banco Nación - Cuenta principal',
+		perceptions: [],
 		...over,
 	};
 }

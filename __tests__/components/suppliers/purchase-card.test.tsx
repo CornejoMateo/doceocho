@@ -37,6 +37,8 @@ function makePurchase(over: Partial<SupplierExpenseListItem> = {}): SupplierExpe
 		net_amount: 1000,
 		iva_percent: 0,
 		iva_amount: 0,
+		perceptions: [],
+		perceptions_amount: 0,
 		total_amount: 1000,
 		totalPaidArs: 0,
 		balanceArs: 1000,
