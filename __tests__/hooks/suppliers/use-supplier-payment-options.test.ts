@@ -5,12 +5,14 @@ import { listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { listCategories } from '@/lib/categories/categories';
 import { listWorks } from '@/lib/works/works';
 import { listVoucherTypes } from '@/lib/voucher-types/voucher-types';
+import { listPerceptionTypes } from '@/lib/perception-types/perception-types';
 
 jest.mock('@/lib/cash-flow/cash-flow', () => ({ listBankAccounts: jest.fn() }));
 jest.mock('@/lib/payment-methods/payment-methods', () => ({ listPaymentMethods: jest.fn() }));
 jest.mock('@/lib/categories/categories', () => ({ listCategories: jest.fn() }));
 jest.mock('@/lib/works/works', () => ({ listWorks: jest.fn() }));
 jest.mock('@/lib/voucher-types/voucher-types', () => ({ listVoucherTypes: jest.fn() }));
+jest.mock('@/lib/perception-types/perception-types', () => ({ listPerceptionTypes: jest.fn() }));
 
 const activeAccount = { id: 1, name: 'Caja', bank: 'Galicia', is_active: true };
 const inactiveAccount = { id: 2, name: 'Vieja', bank: 'BBVA', is_active: false };
@@ -39,6 +41,7 @@ describe('useSupplierPaymentOptions', () => {
 			data: [activeVoucherType, inactiveVoucherType],
 			error: null,
 		});
+		(listPerceptionTypes as jest.Mock).mockResolvedValue({ data: [], error: null });
 	});
 
 	it('does not fetch while closed', () => {
@@ -49,6 +52,7 @@ describe('useSupplierPaymentOptions', () => {
 		expect(listCategories).not.toHaveBeenCalled();
 		expect(listWorks).not.toHaveBeenCalled();
 		expect(listVoucherTypes).not.toHaveBeenCalled();
+		expect(listPerceptionTypes).not.toHaveBeenCalled();
 	});
 
 	it('loads once when opened and filters out inactive options', async () => {

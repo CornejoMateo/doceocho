@@ -23,6 +23,10 @@ jest.mock('@/components/business/cash-flow/incomes-expenses/voucher-types-config
 	VoucherTypesConfig: () => <button>Configurar tipos de comprobante</button>,
 }));
 
+jest.mock('@/components/business/cash-flow/incomes-expenses/perception-types-config', () => ({
+	PerceptionTypesConfig: () => <button>Configurar tipos de percepción</button>,
+}));
+
 jest.mock('@/components/business/cash-flow/incomes-expenses/income-expense-filters', () => ({
 	IncomeExpenseFilters: ({ addLabel, onAdd }: any) => <button onClick={onAdd}>{addLabel}</button>,
 }));

@@ -86,10 +86,13 @@ export function AddExpenseFromFixedExpenseDialog({
 			setNetAmount={expensesState.setNetAmount}
 			ivaPercent={expensesState.ivaPercent}
 			setIvaPercent={expensesState.setIvaPercent}
+			perceptionTypes={expensesState.perceptionTypes}
+			activePerceptionTypes={expensesState.activePerceptionTypes}
 			perceptionRows={expensesState.perceptionRows}
 			addPerceptionRow={expensesState.addPerceptionRow}
 			removePerceptionRow={expensesState.removePerceptionRow}
-			setPerceptionName={expensesState.setPerceptionName}
+			setPerceptionTypeId={expensesState.setPerceptionTypeId}
+			setPerceptionOtherName={expensesState.setPerceptionOtherName}
 			setPerceptionAmount={expensesState.setPerceptionAmount}
 			totalAmount={expensesState.totalAmount}
 			paymentMethodId={expensesState.paymentMethodId}

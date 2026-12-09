@@ -12,6 +12,7 @@ import { IncomeExpenseByCategory } from '@/components/business/cash-flow/incomes
 import { IncomeExpenseList } from '@/components/business/cash-flow/incomes-expenses/income-expense-list';
 import { IncomeExpenseFormDialog } from '@/components/business/cash-flow/incomes-expenses/income-expense-form-dialog';
 import { VoucherTypesConfig } from '@/components/business/cash-flow/incomes-expenses/voucher-types-config';
+import { PerceptionTypesConfig } from '@/components/business/cash-flow/incomes-expenses/perception-types-config';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
@@ -172,6 +173,7 @@ export function IncomeExpenseTab({
 					</SelectContent>
 				</Select>
 				<VoucherTypesConfig />
+				<PerceptionTypesConfig />
 				{categoriesConfig}
 			</div>
 
@@ -272,10 +274,13 @@ export function IncomeExpenseTab({
 				setNetAmount={state.setNetAmount}
 				ivaPercent={state.ivaPercent}
 				setIvaPercent={state.setIvaPercent}
+				perceptionTypes={state.perceptionTypes}
+				activePerceptionTypes={state.activePerceptionTypes}
 				perceptionRows={state.perceptionRows}
 				addPerceptionRow={state.addPerceptionRow}
 				removePerceptionRow={state.removePerceptionRow}
-				setPerceptionName={state.setPerceptionName}
+				setPerceptionTypeId={state.setPerceptionTypeId}
+				setPerceptionOtherName={state.setPerceptionOtherName}
 				setPerceptionAmount={state.setPerceptionAmount}
 				totalAmount={state.totalAmount}
 				paymentMethodId={state.paymentMethodId}

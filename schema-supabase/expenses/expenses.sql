@@ -73,7 +73,7 @@ begin
         if jsonb_typeof(v_elem) <> 'object' then
             raise exception 'Cada percepción debe ser un objeto';
         end if;
-        if exists (select 1 from jsonb_object_keys(v_elem) k where k not in ('name', 'amount')) then
+        if exists (select 1 from jsonb_object_keys(v_elem) k where k not in ('type_id', 'name', 'amount')) then
             raise exception 'Percepción con campos inválidos';
         end if;
         if not (v_elem ? 'amount') or jsonb_typeof(v_elem -> 'amount') <> 'number' then
@@ -85,6 +85,9 @@ begin
         end if;
         if v_amount <> round(v_amount, 2) then
             raise exception 'El monto de la percepción debe tener máximo 2 decimales';
+        end if;
+        if v_elem ? 'type_id' and jsonb_typeof(v_elem -> 'type_id') not in ('number', 'null') then
+            raise exception 'El tipo de percepción es inválido';
         end if;
         if v_elem ? 'name' and jsonb_typeof(v_elem -> 'name') not in ('string', 'null') then
             raise exception 'El nombre de la percepción debe ser texto';
@@ -285,7 +288,7 @@ begin
         if jsonb_typeof(v_elem) <> 'object' then
             raise exception 'Cada percepción debe ser un objeto';
         end if;
-        if exists (select 1 from jsonb_object_keys(v_elem) k where k not in ('name', 'amount')) then
+        if exists (select 1 from jsonb_object_keys(v_elem) k where k not in ('type_id', 'name', 'amount')) then
             raise exception 'Percepción con campos inválidos';
         end if;
         if not (v_elem ? 'amount') or jsonb_typeof(v_elem -> 'amount') <> 'number' then
@@ -297,6 +300,9 @@ begin
         end if;
         if v_amount <> round(v_amount, 2) then
             raise exception 'El monto de la percepción debe tener máximo 2 decimales';
+        end if;
+        if v_elem ? 'type_id' and jsonb_typeof(v_elem -> 'type_id') not in ('number', 'null') then
+            raise exception 'El tipo de percepción es inválido';
         end if;
         if v_elem ? 'name' and jsonb_typeof(v_elem -> 'name') not in ('string', 'null') then
             raise exception 'El nombre de la percepción debe ser texto';

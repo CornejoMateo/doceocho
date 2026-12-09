@@ -20,9 +20,15 @@ import {
 	type PerceptionFormRow,
 	hasInvalidPerceptionRow,
 	perceptionsToRows,
+	resolvePerceptionRows,
 	rowsToPerceptions,
 	sumPerceptionRows,
 } from '@/helpers/income-expense/perceptions';
+import {
+	createPerceptionType,
+	listPerceptionTypes,
+	type PerceptionType,
+} from '@/lib/perception-types/perception-types';
 
 export type ViewState = 'detail' | 'purchase-form' | 'payment-form';
 
@@ -38,12 +44,17 @@ interface UsePurchasePaymentFormsArgs {
 	supplierId: number | null;
 	onSaved: (ctx: MutationContext) => void | Promise<void>;
 	onChanged?: () => void;
+	// Perception types catalog, owned by the caller (useSupplierPaymentOptions), used to resolve "Otro" rows.
+	perceptionTypes: PerceptionType[];
+	onPerceptionTypeCreated: (type: PerceptionType) => void;
 }
 
 export function usePurchasePaymentForms({
 	supplierId,
 	onSaved,
 	onChanged,
+	perceptionTypes,
+	onPerceptionTypeCreated,
 }: UsePurchasePaymentFormsArgs) {
 	const { toast } = useToast();
 	const [view, setView] = useState<ViewState>('detail');
@@ -66,13 +77,22 @@ export function usePurchasePaymentForms({
 	const [stagedPurchaseFiles, setStagedPurchaseFiles] = useState<StagedFile[]>([]);
 
 	const addPurchasePerceptionRow = () =>
-		setPurchasePerceptionRows((prev) => [...prev, { name: '', amountStr: '' }]);
+		setPurchasePerceptionRows((prev) => [...prev, { typeId: '', name: '', amountStr: '' }]);
 	const removePurchasePerceptionRow = (index: number) =>
 		setPurchasePerceptionRows((prev) => prev.filter((_, i) => i !== index));
-	const setPurchasePerceptionName = (index: number, value: string) =>
+	// Switching type clears any leftover "Otro" name; name is only meaningful for OTHER_PERCEPTION_TYPE.
+	const setPurchasePerceptionTypeId = (index: number, value: string) => {
+		setPurchasePerceptionRows((prev) =>
+			prev.map((row, i) => (i === index ? { ...row, typeId: value, name: '' } : row))
+		);
+		setPurchasePerceptionsError(false);
+	};
+	const setPurchasePerceptionOtherName = (index: number, value: string) => {
 		setPurchasePerceptionRows((prev) =>
 			prev.map((row, i) => (i === index ? { ...row, name: value } : row))
 		);
+		setPurchasePerceptionsError(false);
+	};
 	const setPurchasePerceptionAmount = (index: number, value: string) => {
 		setPurchasePerceptionRows((prev) =>
 			prev.map((row, i) => (i === index ? { ...row, amountStr: value } : row))
@@ -271,6 +291,24 @@ export function usePurchasePaymentForms({
 		setPurchasePerceptionsError(false);
 		setIsSubmittingPurchase(true);
 		try {
+			let resolvedPurchasePerceptionRows = purchasePerceptionRows;
+			try {
+				const resolved = await resolvePerceptionRows(
+					purchasePerceptionRows,
+					perceptionTypes,
+					(name) => createPerceptionType({ name }),
+					listPerceptionTypes
+				);
+				resolvedPurchasePerceptionRows = resolved.rows;
+				resolved.createdTypes.forEach(onPerceptionTypeCreated);
+			} catch (error) {
+				toast({
+					title: 'Error',
+					description: translateError(error) || 'No se pudo crear el tipo de percepción.',
+					variant: 'destructive',
+				});
+				return;
+			}
 			const payload = {
 				date: purchaseDate,
 				voucher_number: purchaseVoucherNumber.trim() || null,
@@ -287,7 +325,7 @@ export function usePurchasePaymentForms({
 					purchasePaymentMethodId === NO_PAYMENT_METHOD ? null : Number(purchasePaymentMethodId),
 				bank_account_id:
 					purchaseBankAccountId === NO_BANK_ACCOUNT ? null : Number(purchaseBankAccountId),
-				perceptions: rowsToPerceptions(purchasePerceptionRows),
+				perceptions: rowsToPerceptions(resolvedPurchasePerceptionRows),
 			};
 			if (editingPurchase) {
 				const { error } = await updateExpense(editingPurchase.id, {
@@ -443,7 +481,8 @@ export function usePurchasePaymentForms({
 		purchasePerceptionsError,
 		addPurchasePerceptionRow,
 		removePurchasePerceptionRow,
-		setPurchasePerceptionName,
+		setPurchasePerceptionTypeId,
+		setPurchasePerceptionOtherName,
 		setPurchasePerceptionAmount,
 		isSubmittingPurchase,
 		stagedPurchaseFiles,

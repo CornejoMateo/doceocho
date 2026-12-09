@@ -9,6 +9,7 @@ import { listVoucherTypes } from '@/lib/voucher-types/voucher-types';
 import { listWorks } from '@/lib/works/works';
 import { listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { listBankAccounts } from '@/lib/cash-flow/cash-flow';
+import { listPerceptionTypes, createPerceptionType } from '@/lib/perception-types/perception-types';
 import { getLocalDate } from '@/utils/format-date';
 import { uploadFileExpense } from '@/lib/expenses/files-expenses';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
@@ -27,6 +28,10 @@ jest.mock('@/lib/payment-methods/payment-methods', () => ({
 }));
 jest.mock('@/lib/cash-flow/cash-flow', () => ({
 	listBankAccounts: jest.fn(),
+}));
+jest.mock('@/lib/perception-types/perception-types', () => ({
+	listPerceptionTypes: jest.fn(),
+	createPerceptionType: jest.fn(),
 }));
 jest.mock('@/components/ui/use-toast', () => ({
 	useToast: () => ({ toast: mockToast }),
@@ -93,6 +98,8 @@ describe('useIncomeExpenseTab', () => {
 		(listWorks as jest.Mock).mockResolvedValue({ data: [], error: null });
 		(listPaymentMethods as jest.Mock).mockResolvedValue({ data: [], error: null });
 		(listBankAccounts as jest.Mock).mockResolvedValue({ data: [], error: null });
+		(listPerceptionTypes as jest.Mock).mockResolvedValue({ data: [], error: null });
+		(createPerceptionType as jest.Mock).mockResolvedValue({ data: null, error: null });
 		(uploadFileExpense as jest.Mock).mockResolvedValue({ data: { id: 1 }, error: null });
 	});
 

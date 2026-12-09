@@ -4,6 +4,7 @@ import { listPaymentMethods, type PaymentMethod } from '@/lib/payment-methods/pa
 import { listCategories, type CashFlowCategory } from '@/lib/categories/categories';
 import { listWorks, type Work } from '@/lib/works/works';
 import { listVoucherTypes, type VoucherType } from '@/lib/voucher-types/voucher-types';
+import { listPerceptionTypes, type PerceptionType } from '@/lib/perception-types/perception-types';
 
 // Loaded once per dialog open; mutations don't need fresh bank accounts/methods/categories/works.
 export function useSupplierPaymentOptions(open: boolean) {
@@ -13,6 +14,7 @@ export function useSupplierPaymentOptions(open: boolean) {
 	const [paymentCategories, setPaymentCategories] = useState<CashFlowCategory[]>([]);
 	const [works, setWorks] = useState<Work[]>([]);
 	const [voucherTypes, setVoucherTypes] = useState<VoucherType[]>([]);
+	const [perceptionTypes, setPerceptionTypes] = useState<PerceptionType[]>([]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -25,6 +27,7 @@ export function useSupplierPaymentOptions(open: boolean) {
 				paymentCategoriesRes,
 				worksRes,
 				voucherTypesRes,
+				perceptionTypesRes,
 			] = await Promise.all([
 				listBankAccounts(),
 				listPaymentMethods(),
@@ -32,6 +35,7 @@ export function useSupplierPaymentOptions(open: boolean) {
 				listCategories('payment'),
 				listWorks(),
 				listVoucherTypes(),
+				listPerceptionTypes(),
 			]);
 			if (cancelled) return;
 			if (!bankAccountsRes.error) setBankAccounts(bankAccountsRes.data ?? []);
@@ -40,11 +44,17 @@ export function useSupplierPaymentOptions(open: boolean) {
 			if (!paymentCategoriesRes.error) setPaymentCategories(paymentCategoriesRes.data ?? []);
 			if (!worksRes.error) setWorks(worksRes.data ?? []);
 			if (!voucherTypesRes.error) setVoucherTypes(voucherTypesRes.data ?? []);
+			if (!perceptionTypesRes.error) setPerceptionTypes(perceptionTypesRes.data ?? []);
 		})();
 		return () => {
 			cancelled = true;
 		};
 	}, [open]);
+
+	// Lets a submit flow that just created a perception type via "Otro" append it locally, without refetching.
+	const addPerceptionType = (type: PerceptionType) => {
+		setPerceptionTypes((prev) => [...prev, type]);
+	};
 
 	const bankAccountById = useMemo(
 		() => new Map(bankAccounts.map((account) => [account.id, account])),
@@ -78,6 +88,10 @@ export function useSupplierPaymentOptions(open: boolean) {
 		() => voucherTypes.filter((voucherType) => voucherType.is_active),
 		[voucherTypes]
 	);
+	const activePerceptionTypes = useMemo(
+		() => perceptionTypes.filter((perceptionType) => perceptionType.is_active),
+		[perceptionTypes]
+	);
 
 	return {
 		bankAccountById,
@@ -94,5 +108,8 @@ export function useSupplierPaymentOptions(open: boolean) {
 		works,
 		voucherTypes,
 		activeVoucherTypes,
+		perceptionTypes,
+		activePerceptionTypes,
+		addPerceptionType,
 	};
 }
