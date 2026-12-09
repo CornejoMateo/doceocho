@@ -19,6 +19,7 @@ export function PaymentsTab({ categoriesConfig }: PaymentsTabProps) {
 			monthlyGridTitle="Pagos por mes"
 			categoriesConfig={categoriesConfig}
 			attachmentsKind="payment"
+			exportFilenameBase="pagos"
 		/>
 	);
 }

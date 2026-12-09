@@ -43,6 +43,8 @@ type IncomeExpenseTabProps = {
 	// (Gastos' existing behavior) so callers that only set cascadeDeleteWarning are unaffected.
 	cascadeHasLinkedPayments?: boolean;
 	attachmentsKind?: 'expense' | 'income';
+	/** Base name for the xlsx export filename (e.g. 'ingresos', 'gastos'). */
+	exportFilenameBase?: string;
 };
 
 // Generic orchestrator shared by Incomes and Expenses
@@ -57,6 +59,7 @@ export function IncomeExpenseTab({
 	cascadeDeleteWarning = false,
 	cascadeHasLinkedPayments = true,
 	attachmentsKind,
+	exportFilenameBase = 'export',
 }: IncomeExpenseTabProps) {
 	const [linkedPaymentsCount, setLinkedPaymentsCount] = useState<number | null>(null);
 	const [countLoading, setCountLoading] = useState(false);
@@ -178,6 +181,8 @@ export function IncomeExpenseTab({
 						addLabel={addLabel}
 						onAdd={state.handleAdd}
 						partyLabel={partyLabel}
+						exportRows={state.visibleEntries}
+						exportFilenameBase={exportFilenameBase}
 						dateFrom={state.dateFrom}
 						onDateFromChange={state.setDateFrom}
 						dateTo={state.dateTo}

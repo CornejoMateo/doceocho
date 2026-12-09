@@ -18,6 +18,7 @@ export function CollectionsTab({ categoriesConfig }: CollectionsTabProps) {
 			emptyLabel="No hay cobros registrados"
 			monthlyGridTitle="Cobros por mes"
 			categoriesConfig={categoriesConfig}
+			exportFilenameBase="cobros"
 		/>
 	);
 }

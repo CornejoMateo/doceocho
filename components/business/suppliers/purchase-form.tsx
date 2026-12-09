@@ -31,7 +31,7 @@ import {
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
 import { Plus, Trash2 } from 'lucide-react';
-import type { PerceptionFormRow } from '@/utils/perceptions';
+import type { PerceptionFormRow } from '@/helpers/income-expense/perceptions';
 
 interface PurchaseFormProps {
 	editingPurchase: SupplierExpenseListItem | null;
