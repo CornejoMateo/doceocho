@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
+import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 import { normalizePerceptions, type Perception } from '@/helpers/income-expense/perceptions';
 
 export type Expense = {
@@ -51,7 +52,7 @@ export type ExpenseInput = {
 
 const TABLE = 'expenses';
 const SELECT =
-	'*, voucher_types(name), works(name), suppliers(name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
+	'*, voucher_types(name), works(name), suppliers(name, business_name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
 
 function mapRow(row: any): ExpenseWithDetails {
 	const {
@@ -67,7 +68,7 @@ function mapRow(row: any): ExpenseWithDetails {
 		...rest,
 		voucher_type_name: voucher_types?.name ?? '',
 		work_name: works?.name ?? null,
-		supplier_name: suppliers?.name ?? '',
+		supplier_name: suppliers ? getSupplierDisplayName(suppliers) : '',
 		category_name: cash_flow_categories?.name ?? '',
 		payment_method_name: payment_methods?.name ?? null,
 		bank_account_name: bank_accounts ? `${bank_accounts.bank} - ${bank_accounts.name}` : null,

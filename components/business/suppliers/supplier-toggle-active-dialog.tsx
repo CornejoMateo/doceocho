@@ -12,6 +12,7 @@ import {
 	AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Supplier } from '@/lib/suppliers/suppliers';
+import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 
 interface SupplierToggleActiveDialogProps {
 	supplier: Supplier | null;
@@ -30,7 +31,7 @@ export function SupplierToggleActiveDialog({
 	if (supplier) last.current = supplier;
 	const shown = supplier ?? last.current;
 	const deactivating = shown?.is_active ?? true;
-	const name = shown ? `"${shown.name}"` : 'el proveedor';
+	const name = shown ? `"${getSupplierDisplayName(shown)}"` : 'el proveedor';
 
 	return (
 		<AlertDialog

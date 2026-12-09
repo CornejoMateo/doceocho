@@ -16,6 +16,7 @@ import { Card } from '@/components/ui/card';
 import { Edit, Ban, RotateCcw, Trash2 } from 'lucide-react';
 import { AddressLink } from '@/components/ui/address-link';
 import { Supplier } from '@/lib/suppliers/suppliers';
+import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 import { isValidEmail, formatCuit, getWhatsappUrl } from '@/lib/suppliers/validation';
 import { SUPPLIER_LABELS } from '@/constants/suppliers/suppliers';
 import type { SupplierAccountSummary } from '@/lib/suppliers/account-summary';
@@ -109,6 +110,7 @@ export function SuppliersTable({
 		const variant = withLabel ? 'outline' : 'ghost';
 		const size = withLabel ? 'default' : 'sm';
 		const cls = withLabel ? 'flex-1 gap-2' : '';
+		const displayName = getSupplierDisplayName(s);
 		return (
 			<div className="justify-center items-center flex gap-1">
 				<EditOnly edit="cash-flow.suppliers">
@@ -116,8 +118,8 @@ export function SuppliersTable({
 						variant={variant}
 						size={size}
 						className={cls}
-						aria-label={`Editar ${s.name}`}
-						title={`Editar ${s.name}`}
+						aria-label={`Editar ${displayName}`}
+						title={`Editar ${displayName}`}
 						onClick={(e) => {
 							e.stopPropagation();
 							onEdit(s);
@@ -133,8 +135,8 @@ export function SuppliersTable({
 						variant={variant}
 						size={size}
 						className={cls}
-						aria-label={`${s.is_active ? 'Desactivar' : 'Activar'} ${s.name}`}
-						title={`${s.is_active ? 'Desactivar' : 'Activar'} ${s.name}`}
+						aria-label={`${s.is_active ? 'Desactivar' : 'Activar'} ${displayName}`}
+						title={`${s.is_active ? 'Desactivar' : 'Activar'} ${displayName}`}
 						onClick={(e) => {
 							e.stopPropagation();
 							onToggleActive(s);
@@ -150,8 +152,8 @@ export function SuppliersTable({
 						variant={variant}
 						size={size}
 						className={`text-destructive ${cls}`}
-						aria-label={`Eliminar ${s.name}`}
-						title={`Eliminar ${s.name}`}
+						aria-label={`Eliminar ${displayName}`}
+						title={`Eliminar ${displayName}`}
 						onClick={(e) => {
 							e.stopPropagation();
 							onDelete(s);
@@ -210,11 +212,9 @@ export function SuppliersTable({
 									onKeyDown={(e) => handleRowKeyDown(e, s)}
 								>
 									<TableCell>
-										<div className="font-medium text-center">{s.name}</div>
-										{s.business_name && (
-											<div className="text-xs text-muted-foreground text-center">
-												{s.business_name}
-											</div>
+										<div className="font-medium text-center">{getSupplierDisplayName(s)}</div>
+										{s.business_name?.trim() && (
+											<div className="text-xs text-muted-foreground text-center">{s.name}</div>
 										)}
 									</TableCell>
 									<TableCell className="text-center">
@@ -257,9 +257,9 @@ export function SuppliersTable({
 					>
 						<div className="flex items-start justify-between gap-2">
 							<div>
-								<div className="font-medium">{s.name}</div>
-								{s.business_name && (
-									<div className="text-xs text-muted-foreground">{s.business_name}</div>
+								<div className="font-medium">{getSupplierDisplayName(s)}</div>
+								{s.business_name?.trim() && (
+									<div className="text-xs text-muted-foreground">{s.name}</div>
 								)}
 							</div>
 							{badge(s)}

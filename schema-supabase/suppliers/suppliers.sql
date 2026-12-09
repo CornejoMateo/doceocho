@@ -123,7 +123,7 @@ AS $$
     )
     SELECT
         s.id AS supplier_id,
-        s.name AS supplier_name,
+        COALESCE(NULLIF(TRIM(s.business_name), ''), s.name) AS supplier_name,
         COALESCE(pur.total_purchases_ars, 0) AS total_purchases_ars,
         COALESCE(pay.total_payments_ars, 0) AS total_payments_ars,
         COALESCE(pur.total_purchases_ars, 0)
