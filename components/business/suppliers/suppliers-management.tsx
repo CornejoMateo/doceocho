@@ -20,6 +20,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/components/provider/auth-provider';
 import { useSuppliers } from '@/hooks/suppliers/use-suppliers';
 import { Supplier, deleteSupplier, updateSupplier } from '@/lib/suppliers/suppliers';
+import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 import {
 	getSuppliersAccountsSummary,
 	type SupplierAccountSummary,
@@ -309,7 +310,7 @@ export function SuppliersManagement() {
 						onToggleActive={(supplier) => setToToggle((current) => current ?? supplier)}
 						onDelete={setToDelete}
 						onSupplierClick={(supplier) =>
-							setSelectedSupplier({ id: supplier.id, name: supplier.name })
+							setSelectedSupplier({ id: supplier.id, name: getSupplierDisplayName(supplier) })
 						}
 						balances={balances}
 						balancesLoading={balancesLoading}

@@ -13,6 +13,7 @@ import {
 	updateExpense,
 } from '@/lib/expenses/expenses';
 import { listSuppliers } from '@/lib/suppliers/suppliers';
+import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 
 function toEntry(row: ExpenseWithDetails): IncomeExpenseEntry {
 	return {
@@ -83,7 +84,7 @@ export function useExpenses(options?: { onCreated?: (id: number) => void }) {
 			const { data, error } = await listSuppliers();
 			if (error) return { data: null, error };
 			return {
-				data: (data ?? []).map((s) => ({ id: s.id, name: s.name })),
+				data: (data ?? []).map((s) => ({ id: s.id, name: getSupplierDisplayName(s) })),
 				error: null,
 			};
 		},

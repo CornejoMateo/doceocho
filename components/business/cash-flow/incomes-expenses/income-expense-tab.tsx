@@ -12,6 +12,7 @@ import { IncomeExpenseByCategory } from '@/components/business/cash-flow/incomes
 import { IncomeExpenseList } from '@/components/business/cash-flow/incomes-expenses/income-expense-list';
 import { IncomeExpenseFormDialog } from '@/components/business/cash-flow/incomes-expenses/income-expense-form-dialog';
 import { VoucherTypesConfig } from '@/components/business/cash-flow/incomes-expenses/voucher-types-config';
+import { PerceptionTypesConfig } from '@/components/business/cash-flow/incomes-expenses/perception-types-config';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
@@ -43,6 +44,8 @@ type IncomeExpenseTabProps = {
 	// (Gastos' existing behavior) so callers that only set cascadeDeleteWarning are unaffected.
 	cascadeHasLinkedPayments?: boolean;
 	attachmentsKind?: 'expense' | 'income';
+	/** Base name for the xlsx export filename (e.g. 'ingresos', 'gastos'). */
+	exportFilenameBase?: string;
 };
 
 // Generic orchestrator shared by Incomes and Expenses
@@ -57,6 +60,7 @@ export function IncomeExpenseTab({
 	cascadeDeleteWarning = false,
 	cascadeHasLinkedPayments = true,
 	attachmentsKind,
+	exportFilenameBase = 'export',
 }: IncomeExpenseTabProps) {
 	const [linkedPaymentsCount, setLinkedPaymentsCount] = useState<number | null>(null);
 	const [countLoading, setCountLoading] = useState(false);
@@ -169,6 +173,7 @@ export function IncomeExpenseTab({
 					</SelectContent>
 				</Select>
 				<VoucherTypesConfig />
+				<PerceptionTypesConfig />
 				{categoriesConfig}
 			</div>
 
@@ -178,6 +183,8 @@ export function IncomeExpenseTab({
 						addLabel={addLabel}
 						onAdd={state.handleAdd}
 						partyLabel={partyLabel}
+						exportRows={state.visibleEntries}
+						exportFilenameBase={exportFilenameBase}
 						dateFrom={state.dateFrom}
 						onDateFromChange={state.setDateFrom}
 						dateTo={state.dateTo}
@@ -267,10 +274,13 @@ export function IncomeExpenseTab({
 				setNetAmount={state.setNetAmount}
 				ivaPercent={state.ivaPercent}
 				setIvaPercent={state.setIvaPercent}
+				perceptionTypes={state.perceptionTypes}
+				activePerceptionTypes={state.activePerceptionTypes}
 				perceptionRows={state.perceptionRows}
 				addPerceptionRow={state.addPerceptionRow}
 				removePerceptionRow={state.removePerceptionRow}
-				setPerceptionName={state.setPerceptionName}
+				setPerceptionTypeId={state.setPerceptionTypeId}
+				setPerceptionOtherName={state.setPerceptionOtherName}
 				setPerceptionAmount={state.setPerceptionAmount}
 				totalAmount={state.totalAmount}
 				paymentMethodId={state.paymentMethodId}

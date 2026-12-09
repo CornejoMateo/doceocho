@@ -34,7 +34,11 @@ import {
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
 import { Plus, Trash2 } from 'lucide-react';
-import type { PerceptionFormRow } from '@/helpers/income-expense/perceptions';
+import {
+	OTHER_PERCEPTION_TYPE,
+	type PerceptionFormRow,
+} from '@/helpers/income-expense/perceptions';
+import type { PerceptionType } from '@/lib/perception-types/perception-types';
 
 // One permission key per kind; required map keeps every entry explicit (no hardcoded default).
 const ATTACHMENTS_EDIT_KEY: Record<'expense' | 'income', string> = {
@@ -76,10 +80,13 @@ type IncomeExpenseFormDialogProps = {
 	setNetAmount: (value: string) => void;
 	ivaPercent: number;
 	setIvaPercent: (value: number) => void;
+	perceptionTypes: PerceptionType[];
+	activePerceptionTypes: PerceptionType[];
 	perceptionRows: PerceptionFormRow[];
 	addPerceptionRow: () => void;
 	removePerceptionRow: (index: number) => void;
-	setPerceptionName: (index: number, value: string) => void;
+	setPerceptionTypeId: (index: number, value: string) => void;
+	setPerceptionOtherName: (index: number, value: string) => void;
 	setPerceptionAmount: (index: number, value: string) => void;
 	totalAmount: number;
 	paymentMethodId: string;
@@ -133,10 +140,13 @@ export function IncomeExpenseFormDialog({
 	setNetAmount,
 	ivaPercent,
 	setIvaPercent,
+	perceptionTypes,
+	activePerceptionTypes,
 	perceptionRows,
 	addPerceptionRow,
 	removePerceptionRow,
-	setPerceptionName,
+	setPerceptionTypeId,
+	setPerceptionOtherName,
 	setPerceptionAmount,
 	totalAmount,
 	paymentMethodId,
@@ -385,44 +395,76 @@ export function IncomeExpenseFormDialog({
 								Agregar percepción
 							</Button>
 						</div>
-						{perceptionRows.map((row, index) => (
-							<div key={index} className="flex gap-2">
-								<Input
-									placeholder="Percepción"
-									value={row.name}
-									onChange={(e) => setPerceptionName(index, e.target.value)}
-									maxLength={120}
-									aria-label={`Nombre de percepción ${index + 1}`}
-								/>
-								<Input
-									type="text"
-									placeholder="0,00"
-									className="w-32"
-									value={row.amountStr}
-									onChange={(e) => {
-										const formatted = formatNumber(e.target.value);
-										const [intPart, decPart] = formatted.split(',');
-										setPerceptionAmount(
-											index,
-											decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
-										);
-									}}
-									aria-invalid={!!errors.perceptions}
-									aria-label={`Monto de percepción ${index + 1}`}
-								/>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									aria-label="Quitar percepción"
-									onClick={() => removePerceptionRow(index)}
-								>
-									<Trash2 className="h-4 w-4" />
-								</Button>
-							</div>
-						))}
+						{activePerceptionTypes.length === 0 && (
+							<p className="text-muted-foreground text-xs">
+								No hay tipos de percepción, crealos en Configuración.
+							</p>
+						)}
+						{perceptionRows.map((row, index) => {
+							const perceptionTypeOptions = withInactiveSelected(
+								activePerceptionTypes,
+								perceptionTypes,
+								row.typeId,
+								!!editingEntry
+							);
+							return (
+								<div key={index} className="flex flex-wrap gap-2">
+									<Select value={row.typeId} onValueChange={(v) => setPerceptionTypeId(index, v)}>
+										<SelectTrigger
+											className="min-w-0 flex-1"
+											aria-label={`Tipo de percepción ${index + 1}`}
+										>
+											<SelectValue placeholder="Selecciona un tipo" />
+										</SelectTrigger>
+										<SelectContent>
+											{perceptionTypeOptions.map((type) => (
+												<SelectItem key={type.id} value={String(type.id)}>
+													{type.name}
+													{!type.is_active && ' (inactivo)'}
+												</SelectItem>
+											))}
+											<SelectItem value={OTHER_PERCEPTION_TYPE}>Otro</SelectItem>
+										</SelectContent>
+									</Select>
+									{row.typeId === OTHER_PERCEPTION_TYPE && (
+										<Input
+											placeholder="Nombre del tipo"
+											value={row.name}
+											onChange={(e) => setPerceptionOtherName(index, e.target.value)}
+											maxLength={120}
+											aria-label={`Nombre del tipo de percepción ${index + 1}`}
+										/>
+									)}
+									<Input
+										type="text"
+										placeholder="0,00"
+										className="w-32"
+										value={row.amountStr}
+										onChange={(e) => {
+											const formatted = formatNumber(e.target.value);
+											const [intPart, decPart] = formatted.split(',');
+											setPerceptionAmount(
+												index,
+												decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
+											);
+										}}
+										aria-invalid={!!errors.perceptions}
+										aria-label={`Monto de percepción ${index + 1}`}
+									/>
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon"
+										aria-label="Quitar percepción"
+										onClick={() => removePerceptionRow(index)}
+									>
+										<Trash2 className="h-4 w-4" />
+									</Button>
+								</div>
+							);
+						})}
 						{errors.perceptions && (
-							<FieldError message="Cada percepción necesita un monto mayor a 0" />
+							<FieldError message="Cada percepción necesita un tipo y un monto mayor a 0" />
 						)}
 					</div>
 

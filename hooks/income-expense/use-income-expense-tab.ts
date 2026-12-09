@@ -6,6 +6,11 @@ import { VoucherType, listVoucherTypes } from '@/lib/voucher-types/voucher-types
 import { Work, listWorks } from '@/lib/works/works';
 import { PaymentMethod, listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { BankAccount, listBankAccounts } from '@/lib/cash-flow/cash-flow';
+import {
+	PerceptionType,
+	createPerceptionType,
+	listPerceptionTypes,
+} from '@/lib/perception-types/perception-types';
 import { useToast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
 import { computeIvaAndTotal, IVA_RATES } from '@/constants/cashflow/iva';
@@ -22,6 +27,7 @@ import {
 	type PerceptionFormRow,
 	hasInvalidPerceptionRow,
 	rowsToPerceptions,
+	resolvePerceptionRows,
 	sumPerceptionRows,
 	perceptionsToRows,
 } from '@/helpers/income-expense/perceptions';
@@ -141,6 +147,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [parties, setParties] = useState<PartyOption[]>([]);
 	const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 	const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+	const [perceptionTypes, setPerceptionTypes] = useState<PerceptionType[]>([]);
 
 	const activeCategories = useMemo(() => categories.filter((c) => c.is_active), [categories]);
 	const activeVoucherTypes = useMemo(() => voucherTypes.filter((v) => v.is_active), [voucherTypes]);
@@ -149,6 +156,10 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		[paymentMethods]
 	);
 	const activeBankAccounts = useMemo(() => bankAccounts.filter((b) => b.is_active), [bankAccounts]);
+	const activePerceptionTypes = useMemo(
+		() => perceptionTypes.filter((p) => p.is_active),
+		[perceptionTypes]
+	);
 
 	const fetchEntries = async (targetYear: number) => {
 		const requestId = ++entriesRequestIdRef.current;
@@ -215,6 +226,12 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setBankAccounts(data ?? []);
 	};
 
+	const fetchPerceptionTypes = async () => {
+		const { data, error } = await listPerceptionTypes();
+		if (error) return;
+		setPerceptionTypes(data ?? []);
+	};
+
 	useEffect(() => {
 		void fetchCategories();
 		void fetchVoucherTypes();
@@ -222,6 +239,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		void fetchParties();
 		void fetchPaymentMethods();
 		void fetchBankAccounts();
+		void fetchPerceptionTypes();
 	}, []);
 
 	useEffect(() => {
@@ -298,13 +316,22 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	};
 
 	const addPerceptionRow = () =>
-		setPerceptionRows((prev) => [...prev, { name: '', amountStr: '' }]);
+		setPerceptionRows((prev) => [...prev, { typeId: '', name: '', amountStr: '' }]);
 	const removePerceptionRow = (index: number) =>
 		setPerceptionRows((prev) => prev.filter((_, i) => i !== index));
-	const setPerceptionName = (index: number, value: string) =>
+	// Switching type clears any leftover "Otro" name; name is only meaningful for OTHER_PERCEPTION_TYPE.
+	const setPerceptionTypeId = (index: number, value: string) => {
+		setPerceptionRows((prev) =>
+			prev.map((row, i) => (i === index ? { ...row, typeId: value, name: '' } : row))
+		);
+		clearError('perceptions');
+	};
+	const setPerceptionOtherName = (index: number, value: string) => {
 		setPerceptionRows((prev) =>
 			prev.map((row, i) => (i === index ? { ...row, name: value } : row))
 		);
+		clearError('perceptions');
+	};
 	const setPerceptionAmount = (index: number, value: string) => {
 		setPerceptionRows((prev) =>
 			prev.map((row, i) => (i === index ? { ...row, amountStr: value } : row))
@@ -402,6 +429,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		void fetchVoucherTypes();
 		void fetchPaymentMethods();
 		void fetchBankAccounts();
+		void fetchPerceptionTypes();
 	}, [isFormOpen]);
 
 	const handleSubmit = async (e: React.FormEvent) => {
@@ -423,6 +451,26 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		const stagedAtSubmit = stagedFiles;
 		setSaving(true);
 		try {
+			let resolvedPerceptionRows = perceptionRows;
+			try {
+				const resolved = await resolvePerceptionRows(
+					perceptionRows,
+					perceptionTypes,
+					(name) => createPerceptionType({ name }),
+					listPerceptionTypes
+				);
+				resolvedPerceptionRows = resolved.rows;
+				if (resolved.createdTypes.length > 0) {
+					setPerceptionTypes((prev) => [...prev, ...resolved.createdTypes]);
+				}
+			} catch (error) {
+				toast({
+					title: 'Error',
+					description: translateError(error) || 'No se pudo crear el tipo de percepción.',
+					variant: 'destructive',
+				});
+				return;
+			}
 			const payload: EntrySavePayload = {
 				date,
 				voucher_number: voucherNumber.trim() || null,
@@ -437,7 +485,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 				total_amount: totalAmount,
 				payment_method_id: paymentMethodId === 'none' ? null : Number(paymentMethodId),
 				bank_account_id: bankAccountId === 'none' ? null : Number(bankAccountId),
-				perceptions: rowsToPerceptions(perceptionRows),
+				perceptions: rowsToPerceptions(resolvedPerceptionRows),
 			};
 			if (editingEntry) {
 				const { error } = await config.updateEntry(editingEntry.id, payload);
@@ -542,6 +590,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		activePaymentMethods,
 		bankAccounts,
 		activeBankAccounts,
+		perceptionTypes,
+		activePerceptionTypes,
 		descriptionMaxLength,
 		summary,
 		dateFrom,
@@ -591,7 +641,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		perceptionRows,
 		addPerceptionRow,
 		removePerceptionRow,
-		setPerceptionName,
+		setPerceptionTypeId,
+		setPerceptionOtherName,
 		setPerceptionAmount,
 		totalAmount,
 		paymentMethodId,

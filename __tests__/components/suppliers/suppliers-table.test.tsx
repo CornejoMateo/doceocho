@@ -109,21 +109,23 @@ describe('SuppliersTable', () => {
 		expect(document.querySelector('a[href^="mailto:bad"]')).toBeNull();
 	});
 
-	it('includes the supplier name in the action aria-labels', () => {
+	it('includes the supplier display name (business_name, falling back to name) in the action aria-labels', () => {
 		setup();
-		expect(screen.getAllByLabelText('Editar Vidrios SA').length).toBeGreaterThan(0);
-		expect(screen.getAllByLabelText('Desactivar Vidrios SA').length).toBeGreaterThan(0);
+		expect(screen.getAllByLabelText('Editar Vidrios Sociedad Anonima').length).toBeGreaterThan(0);
+		expect(screen.getAllByLabelText('Desactivar Vidrios Sociedad Anonima').length).toBeGreaterThan(
+			0
+		);
 		expect(screen.getAllByLabelText('Activar Herrajes').length).toBeGreaterThan(0);
 		expect(screen.getAllByLabelText('Eliminar Herrajes').length).toBeGreaterThan(0);
 	});
 
 	it('calls the handlers with the supplier', () => {
 		const h = setup();
-		fireEvent.click(screen.getAllByLabelText('Editar Vidrios SA')[0]);
+		fireEvent.click(screen.getAllByLabelText('Editar Vidrios Sociedad Anonima')[0]);
 		expect(h.onEdit).toHaveBeenCalledWith(active);
 		fireEvent.click(screen.getAllByLabelText('Activar Herrajes')[0]);
 		expect(h.onToggleActive).toHaveBeenCalledWith(inactive);
-		fireEvent.click(screen.getAllByLabelText('Eliminar Vidrios SA')[0]);
+		fireEvent.click(screen.getAllByLabelText('Eliminar Vidrios Sociedad Anonima')[0]);
 		expect(h.onDelete).toHaveBeenCalledWith(active);
 	});
 
@@ -139,7 +141,9 @@ describe('SuppliersTable', () => {
 				{...defaultBalanceProps}
 			/>
 		);
-		screen.getAllByLabelText('Editar Vidrios SA').forEach((b) => expect(b).toBeDisabled());
+		screen
+			.getAllByLabelText('Editar Vidrios Sociedad Anonima')
+			.forEach((b) => expect(b).toBeDisabled());
 	});
 
 	it('calls onSupplierClick when a row is clicked, without triggering row actions', () => {
@@ -151,7 +155,7 @@ describe('SuppliersTable', () => {
 
 	it('does not call onSupplierClick when a row action button is clicked', () => {
 		const h = setup();
-		fireEvent.click(screen.getAllByLabelText('Editar Vidrios SA')[0]);
+		fireEvent.click(screen.getAllByLabelText('Editar Vidrios Sociedad Anonima')[0]);
 		expect(h.onEdit).toHaveBeenCalledWith(active);
 		expect(h.onSupplierClick).not.toHaveBeenCalled();
 	});
@@ -205,7 +209,7 @@ describe('SuppliersTable', () => {
 
 	it('ignores a keydown bubbling up from an inner action button', () => {
 		const h = setup();
-		const editButton = screen.getAllByLabelText('Editar Vidrios SA')[0];
+		const editButton = screen.getAllByLabelText('Editar Vidrios Sociedad Anonima')[0];
 		fireEvent.keyDown(editButton, { key: 'Enter' });
 		expect(h.onSupplierClick).not.toHaveBeenCalled();
 	});

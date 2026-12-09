@@ -11,6 +11,7 @@ import {
 	AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Supplier } from '@/lib/suppliers/suppliers';
+import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 
 interface SupplierDeleteDialogProps {
 	supplier: Supplier | null;
@@ -36,8 +37,8 @@ export function SupplierDeleteDialog({
 				<AlertDialogHeader>
 					<AlertDialogTitle>¿Eliminar proveedor?</AlertDialogTitle>
 					<AlertDialogDescription>
-						Se eliminará {supplier ? `"${supplier.name}"` : 'el proveedor'} de forma permanente. Si
-						solo querés dejar de usarlo, es mejor desactivarlo.
+						Se eliminará {supplier ? `"${getSupplierDisplayName(supplier)}"` : 'el proveedor'} de
+						forma permanente. Si solo querés dejar de usarlo, es mejor desactivarlo.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>

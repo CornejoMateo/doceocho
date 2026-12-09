@@ -20,6 +20,7 @@ export function IncomesTab({ categoriesConfig }: IncomesTabProps) {
 			cascadeDeleteWarning
 			cascadeHasLinkedPayments={false}
 			attachmentsKind="income"
+			exportFilenameBase="ingresos"
 		/>
 	);
 }

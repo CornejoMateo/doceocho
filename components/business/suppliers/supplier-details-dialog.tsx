@@ -99,6 +99,8 @@ export function SupplierDetailsDialog({
 		supplierId,
 		onSaved: refreshAfterMutation,
 		onChanged: markDirty,
+		perceptionTypes: paymentOptions.perceptionTypes,
+		onPerceptionTypeCreated: paymentOptions.addPerceptionType,
 	});
 
 	const dropExpandedPurchaseId = (purchaseId: number) => {
@@ -309,9 +311,12 @@ export function SupplierDetailsDialog({
 						onIvaPercentChange={forms.setPurchaseIvaPercent}
 						purchasePerceptionRows={forms.purchasePerceptionRows}
 						purchasePerceptionsError={forms.purchasePerceptionsError}
+						perceptionTypes={paymentOptions.perceptionTypes}
+						activePerceptionTypes={paymentOptions.activePerceptionTypes}
 						onAddPerceptionRow={forms.addPurchasePerceptionRow}
 						onRemovePerceptionRow={forms.removePurchasePerceptionRow}
-						onPerceptionNameChange={forms.setPurchasePerceptionName}
+						onPerceptionTypeIdChange={forms.setPurchasePerceptionTypeId}
+						onPerceptionOtherNameChange={forms.setPurchasePerceptionOtherName}
 						onPerceptionAmountChange={forms.setPurchasePerceptionAmount}
 						purchaseTotalAmount={forms.purchaseTotalAmount}
 						purchaseBankAccountId={forms.purchaseBankAccountId}
