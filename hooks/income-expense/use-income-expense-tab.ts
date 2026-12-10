@@ -182,6 +182,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const fetchEntries = async (targetYear: number) => {
 		const requestId = ++entriesRequestIdRef.current;
 		setLoadingList(true);
+		setLoadedYear(null);
 		try {
 			const { data, error } = await config.listEntries(targetYear);
 			if (error) throw error;

@@ -405,6 +405,14 @@ FOR INSERT
 TO authenticated
 WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
 
+DROP POLICY IF EXISTS "perception_types update by edit" ON public.perception_types;
+CREATE POLICY "perception_types update by edit"
+ON public.perception_types
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
+WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+
 DROP POLICY IF EXISTS "voucher_types update by edit" ON public.voucher_types;
 CREATE POLICY "voucher_types update by edit"
 ON public.voucher_types

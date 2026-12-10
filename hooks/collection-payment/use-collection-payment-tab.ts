@@ -171,6 +171,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 	const fetchEntries = async (targetYear: number) => {
 		const requestId = ++entriesRequestIdRef.current;
 		setLoadingList(true);
+		setLoadedYear(null);
 		try {
 			const { data, error } = await config.listEntries(targetYear);
 			if (error) throw error;
