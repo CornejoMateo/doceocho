@@ -31,7 +31,12 @@ import {
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
 import { Plus, Trash2 } from 'lucide-react';
-import type { PerceptionFormRow } from '@/helpers/income-expense/perceptions';
+import {
+	OTHER_PERCEPTION_TYPE,
+	type PerceptionFormRow,
+} from '@/helpers/income-expense/perceptions';
+import type { PerceptionType } from '@/lib/perception-types/perception-types';
+import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
 
 interface PurchaseFormProps {
 	editingPurchase: SupplierExpenseListItem | null;
@@ -40,6 +45,9 @@ interface PurchaseFormProps {
 	onDateChange: (value: string) => void;
 	purchaseVoucherTypeId: string;
 	onVoucherTypeIdChange: (value: string) => void;
+	purchaseVoucherTypeOtherName: string;
+	onVoucherTypeOtherNameChange: (value: string) => void;
+	purchaseVoucherTypeError: boolean;
 	voucherTypes: VoucherType[];
 	activeVoucherTypes: VoucherType[];
 	purchaseVoucherNumber: string;
@@ -49,6 +57,9 @@ interface PurchaseFormProps {
 	works: Work[];
 	purchaseCategoryId: string;
 	onCategoryIdChange: (value: string) => void;
+	purchaseCategoryOtherName: string;
+	onCategoryOtherNameChange: (value: string) => void;
+	purchaseCategoryError: boolean;
 	expenseCategories: CashFlowCategory[];
 	activeExpenseCategories: CashFlowCategory[];
 	purchaseDescription: string;
@@ -59,9 +70,12 @@ interface PurchaseFormProps {
 	onIvaPercentChange: (value: number) => void;
 	purchasePerceptionRows: PerceptionFormRow[];
 	purchasePerceptionsError: boolean;
+	perceptionTypes: PerceptionType[];
+	activePerceptionTypes: PerceptionType[];
 	onAddPerceptionRow: () => void;
 	onRemovePerceptionRow: (index: number) => void;
-	onPerceptionNameChange: (index: number, value: string) => void;
+	onPerceptionTypeIdChange: (index: number, value: string) => void;
+	onPerceptionOtherNameChange: (index: number, value: string) => void;
 	onPerceptionAmountChange: (index: number, value: string) => void;
 	purchaseTotalAmount: number;
 	purchaseBankAccountId: string;
@@ -86,6 +100,9 @@ export function PurchaseForm({
 	onDateChange,
 	purchaseVoucherTypeId,
 	onVoucherTypeIdChange,
+	purchaseVoucherTypeOtherName,
+	onVoucherTypeOtherNameChange,
+	purchaseVoucherTypeError,
 	voucherTypes,
 	activeVoucherTypes,
 	purchaseVoucherNumber,
@@ -95,6 +112,9 @@ export function PurchaseForm({
 	works,
 	purchaseCategoryId,
 	onCategoryIdChange,
+	purchaseCategoryOtherName,
+	onCategoryOtherNameChange,
+	purchaseCategoryError,
 	expenseCategories,
 	activeExpenseCategories,
 	purchaseDescription,
@@ -105,9 +125,12 @@ export function PurchaseForm({
 	onIvaPercentChange,
 	purchasePerceptionRows,
 	purchasePerceptionsError,
+	perceptionTypes,
+	activePerceptionTypes,
 	onAddPerceptionRow,
 	onRemovePerceptionRow,
-	onPerceptionNameChange,
+	onPerceptionTypeIdChange,
+	onPerceptionOtherNameChange,
 	onPerceptionAmountChange,
 	purchaseTotalAmount,
 	purchaseBankAccountId,
@@ -178,25 +201,41 @@ export function PurchaseForm({
 
 				<div className="space-y-2">
 					<Label htmlFor="purchase-voucher-type">Tipo de comprobante (opcional)</Label>
-					<Select
-						value={purchaseVoucherTypeId}
-						onValueChange={(v) =>
-							onVoucherTypeIdChange(v === NO_VOUCHER_TYPE ? NO_VOUCHER_TYPE : v)
-						}
-					>
-						<SelectTrigger id="purchase-voucher-type">
-							<SelectValue placeholder="Selecciona un tipo" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={NO_VOUCHER_TYPE}>Sin tipo de comprobante</SelectItem>
-							{voucherTypeOptions.map((voucherType) => (
-								<SelectItem key={voucherType.id} value={String(voucherType.id)}>
-									{voucherType.name}
-									{!voucherType.is_active && ' (inactivo)'}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<div className="flex flex-wrap gap-2">
+						<Select
+							value={purchaseVoucherTypeId}
+							onValueChange={(v) =>
+								onVoucherTypeIdChange(v === NO_VOUCHER_TYPE ? NO_VOUCHER_TYPE : v)
+							}
+						>
+							<SelectTrigger id="purchase-voucher-type" className="min-w-0 flex-1">
+								<SelectValue placeholder="Selecciona un tipo" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={NO_VOUCHER_TYPE}>Sin tipo de comprobante</SelectItem>
+								{voucherTypeOptions.map((voucherType) => (
+									<SelectItem key={voucherType.id} value={String(voucherType.id)}>
+										{voucherType.name}
+										{!voucherType.is_active && ' (inactivo)'}
+									</SelectItem>
+								))}
+								<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+							</SelectContent>
+						</Select>
+						{purchaseVoucherTypeId === OTHER_ENTITY_OPTION && (
+							<Input
+								placeholder="Nombre del tipo"
+								value={purchaseVoucherTypeOtherName}
+								onChange={(e) => onVoucherTypeOtherNameChange(e.target.value)}
+								maxLength={60}
+								aria-label="Nombre del tipo de comprobante"
+								aria-invalid={purchaseVoucherTypeError}
+							/>
+						)}
+					</div>
+					{purchaseVoucherTypeError && (
+						<p className="text-destructive text-xs">Ingresá un nombre para el tipo</p>
+					)}
 				</div>
 
 				<div className="space-y-2">
@@ -233,23 +272,39 @@ export function PurchaseForm({
 
 				<div className="space-y-2">
 					<Label htmlFor="purchase-category">Categoría (opcional)</Label>
-					<Select
-						value={purchaseCategoryId}
-						onValueChange={(v) => onCategoryIdChange(v === NO_CATEGORY ? NO_CATEGORY : v)}
-					>
-						<SelectTrigger id="purchase-category">
-							<SelectValue placeholder="Selecciona una categoría" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
-							{categoryOptions.map((category) => (
-								<SelectItem key={category.id} value={String(category.id)}>
-									{category.name}
-									{!category.is_active && ' (inactivo)'}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<div className="flex flex-wrap gap-2">
+						<Select
+							value={purchaseCategoryId}
+							onValueChange={(v) => onCategoryIdChange(v === NO_CATEGORY ? NO_CATEGORY : v)}
+						>
+							<SelectTrigger id="purchase-category" className="min-w-0 flex-1">
+								<SelectValue placeholder="Selecciona una categoría" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
+								{categoryOptions.map((category) => (
+									<SelectItem key={category.id} value={String(category.id)}>
+										{category.name}
+										{!category.is_active && ' (inactivo)'}
+									</SelectItem>
+								))}
+								<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+							</SelectContent>
+						</Select>
+						{purchaseCategoryId === OTHER_ENTITY_OPTION && (
+							<Input
+								placeholder="Nombre de la categoría"
+								value={purchaseCategoryOtherName}
+								onChange={(e) => onCategoryOtherNameChange(e.target.value)}
+								maxLength={60}
+								aria-label="Nombre de la categoría"
+								aria-invalid={purchaseCategoryError}
+							/>
+						)}
+					</div>
+					{purchaseCategoryError && (
+						<p className="text-destructive text-xs">Ingresá un nombre para la categoría</p>
+					)}
 				</div>
 
 				<div className="space-y-2">
@@ -313,44 +368,81 @@ export function PurchaseForm({
 							Agregar percepción
 						</Button>
 					</div>
-					{purchasePerceptionRows.map((row, index) => (
-						<div key={index} className="flex gap-2">
-							<Input
-								placeholder="Percepción"
-								value={row.name}
-								onChange={(e) => onPerceptionNameChange(index, e.target.value)}
-								maxLength={120}
-								aria-label={`Nombre de percepción ${index + 1}`}
-							/>
-							<Input
-								type="text"
-								placeholder="0,00"
-								className="w-32"
-								value={row.amountStr}
-								onChange={(e) => {
-									const formatted = formatNumber(e.target.value);
-									const [intPart, decPart] = formatted.split(',');
-									onPerceptionAmountChange(
-										index,
-										decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
-									);
-								}}
-								aria-invalid={purchasePerceptionsError}
-								aria-label={`Monto de percepción ${index + 1}`}
-							/>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								aria-label="Quitar percepción"
-								onClick={() => onRemovePerceptionRow(index)}
-							>
-								<Trash2 className="h-4 w-4" />
-							</Button>
-						</div>
-					))}
+					{activePerceptionTypes.length === 0 && (
+						<p className="text-muted-foreground text-xs">
+							No hay tipos de percepción, crealos en Configuración.
+						</p>
+					)}
+					{purchasePerceptionRows.map((row, index) => {
+						const perceptionTypeOptions = withInactiveSelected(
+							activePerceptionTypes,
+							perceptionTypes,
+							row.typeId,
+							!!editingPurchase
+						);
+						return (
+							<div key={index} className="flex flex-wrap gap-2">
+								<Select
+									value={row.typeId}
+									onValueChange={(v) => onPerceptionTypeIdChange(index, v)}
+								>
+									<SelectTrigger
+										className="min-w-0 flex-1"
+										aria-label={`Tipo de percepción ${index + 1}`}
+									>
+										<SelectValue placeholder="Selecciona un tipo" />
+									</SelectTrigger>
+									<SelectContent>
+										{perceptionTypeOptions.map((type) => (
+											<SelectItem key={type.id} value={String(type.id)}>
+												{type.name}
+												{!type.is_active && ' (inactivo)'}
+											</SelectItem>
+										))}
+										<SelectItem value={OTHER_PERCEPTION_TYPE}>Otro</SelectItem>
+									</SelectContent>
+								</Select>
+								{row.typeId === OTHER_PERCEPTION_TYPE && (
+									<Input
+										placeholder="Nombre del tipo"
+										value={row.name}
+										onChange={(e) => onPerceptionOtherNameChange(index, e.target.value)}
+										maxLength={120}
+										aria-label={`Nombre del tipo de percepción ${index + 1}`}
+									/>
+								)}
+								<Input
+									type="text"
+									placeholder="0,00"
+									className="w-32"
+									value={row.amountStr}
+									onChange={(e) => {
+										const formatted = formatNumber(e.target.value);
+										const [intPart, decPart] = formatted.split(',');
+										onPerceptionAmountChange(
+											index,
+											decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
+										);
+									}}
+									aria-invalid={purchasePerceptionsError}
+									aria-label={`Monto de percepción ${index + 1}`}
+								/>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									aria-label="Quitar percepción"
+									onClick={() => onRemovePerceptionRow(index)}
+								>
+									<Trash2 className="h-4 w-4" />
+								</Button>
+							</div>
+						);
+					})}
 					{purchasePerceptionsError && (
-						<p className="text-destructive text-xs">Cada percepción necesita un monto mayor a 0</p>
+						<p className="text-destructive text-xs">
+							Cada percepción necesita un tipo y un monto mayor a 0
+						</p>
 					)}
 				</div>
 

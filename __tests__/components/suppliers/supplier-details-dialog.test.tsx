@@ -18,6 +18,7 @@ import { listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { listCategories } from '@/lib/categories/categories';
 import { listWorks } from '@/lib/works/works';
 import { listVoucherTypes } from '@/lib/voucher-types/voucher-types';
+import { listPerceptionTypes, createPerceptionType } from '@/lib/perception-types/perception-types';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly, getLocalDate } from '@/utils/format-date';
 import { translateError } from '@/lib/error-translator';
@@ -124,6 +125,11 @@ jest.mock('@/lib/works/works', () => ({
 
 jest.mock('@/lib/voucher-types/voucher-types', () => ({
 	listVoucherTypes: jest.fn(),
+}));
+
+jest.mock('@/lib/perception-types/perception-types', () => ({
+	listPerceptionTypes: jest.fn(),
+	createPerceptionType: jest.fn(),
 }));
 
 const purchaseA = {
@@ -276,6 +282,8 @@ beforeEach(() => {
 	(listCategories as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(listWorks as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(listVoucherTypes as jest.Mock).mockResolvedValue({ data: [], error: null });
+	(listPerceptionTypes as jest.Mock).mockResolvedValue({ data: [], error: null });
+	(createPerceptionType as jest.Mock).mockResolvedValue({ data: null, error: null });
 	(listFilesByExpenseIds as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(listFilesByPaymentIds as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(listFilesWithUrlsByExpenseId as jest.Mock).mockResolvedValue({ data: [], error: null });

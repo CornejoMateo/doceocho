@@ -1,7 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CashFlowCategory, listCategories } from '@/lib/categories/categories';
+import {
+	CashFlowCategory,
+	createCategory,
+	listCategories,
+	reactivateCategory,
+} from '@/lib/categories/categories';
+import {
+	OTHER_ENTITY_OPTION,
+	resolveOtherEntity,
+	upsertById,
+} from '@/helpers/shared/resolve-other-entity';
 import {
 	FixedExpenseWithCategory,
 	createFixedExpense,
@@ -39,6 +49,7 @@ export function useFixedExpenses() {
 	const [isFormOpen, setIsFormOpen] = useState(false);
 	const [editingExpense, setEditingExpense] = useState<FixedExpenseWithCategory | null>(null);
 	const [categoryId, setCategoryId] = useState('');
+	const [categoryOtherName, setCategoryOtherName] = useState('');
 	const [netAmount, setNetAmount] = useState('');
 	const [ivaPercent, setIvaPercent] = useState<number>(IVA_RATES[0]);
 	const [description, setDescription] = useState('');
@@ -117,6 +128,7 @@ export function useFixedExpenses() {
 	const handleAdd = () => {
 		setEditingExpense(null);
 		setCategoryId('');
+		setCategoryOtherName('');
 		setNetAmount('');
 		setIvaPercent(IVA_RATES[0]);
 		setDescription('');
@@ -126,6 +138,7 @@ export function useFixedExpenses() {
 	const handleEdit = (expense: FixedExpenseWithCategory) => {
 		setEditingExpense(expense);
 		setCategoryId(String(expense.category_id));
+		setCategoryOtherName('');
 		setNetAmount(formatCurrencyWithoutSymbol(expense.net_amount));
 		setIvaPercent(expense.iva_percent);
 		setDescription(expense.description);
@@ -144,13 +157,27 @@ export function useFixedExpenses() {
 			!categoryId ||
 			!trimmedDescription ||
 			!Number.isFinite(parsedNetAmount) ||
-			parsedNetAmount <= 0
+			parsedNetAmount <= 0 ||
+			(categoryId === OTHER_ENTITY_OPTION && !categoryOtherName.trim())
 		)
 			return;
 		setSaving(true);
 		try {
+			let resolvedCategoryId = Number(categoryId);
+			if (categoryId === OTHER_ENTITY_OPTION) {
+				const resolvedCategory = await resolveOtherEntity(
+					categoryOtherName,
+					categories,
+					(name) => createCategory({ name, kind: 'expense' }),
+					() => listCategories('expense'),
+					reactivateCategory,
+					'cash_flow_categories_kind_name_unique_idx'
+				);
+				setCategories((prev) => upsertById(prev, [resolvedCategory]));
+				resolvedCategoryId = resolvedCategory.id;
+			}
 			const payload = {
-				category_id: Number(categoryId),
+				category_id: resolvedCategoryId,
 				net_amount: parsedNetAmount,
 				iva_percent: ivaPercent,
 				description: trimmedDescription,
@@ -249,7 +276,12 @@ export function useFixedExpenses() {
 		isFormOpen,
 		editingExpense,
 		categoryId,
-		setCategoryId,
+		setCategoryId: (value: string) => {
+			setCategoryId(value);
+			if (value !== OTHER_ENTITY_OPTION) setCategoryOtherName('');
+		},
+		categoryOtherName,
+		setCategoryOtherName,
 		netAmount,
 		setNetAmount,
 		ivaPercent,

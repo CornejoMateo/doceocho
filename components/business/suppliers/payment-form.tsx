@@ -26,6 +26,7 @@ import {
 	FileAttachments,
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
+import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
 
 interface PaymentFormProps {
 	editingPayment: PaymentWithDetails | null;
@@ -48,6 +49,9 @@ interface PaymentFormProps {
 	onReceiptNumberChange: (value: string) => void;
 	paymentCategoryId: string;
 	onCategoryIdChange: (value: string) => void;
+	paymentCategoryOtherName: string;
+	onCategoryOtherNameChange: (value: string) => void;
+	paymentCategoryError: boolean;
 	paymentCategories: CashFlowCategory[];
 	activePaymentCategories: CashFlowCategory[];
 	paymentDescription: string;
@@ -80,6 +84,9 @@ export function PaymentForm({
 	onReceiptNumberChange,
 	paymentCategoryId,
 	onCategoryIdChange,
+	paymentCategoryOtherName,
+	onCategoryOtherNameChange,
+	paymentCategoryError,
 	paymentCategories,
 	activePaymentCategories,
 	paymentDescription,
@@ -217,23 +224,39 @@ export function PaymentForm({
 
 				<div className="space-y-2">
 					<Label htmlFor="payment-category">Categoría (opcional)</Label>
-					<Select
-						value={paymentCategoryId}
-						onValueChange={(v) => onCategoryIdChange(v === NO_CATEGORY ? NO_CATEGORY : v)}
-					>
-						<SelectTrigger id="payment-category">
-							<SelectValue placeholder="Selecciona una categoría" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
-							{categoryOptions.map((category) => (
-								<SelectItem key={category.id} value={String(category.id)}>
-									{category.name}
-									{!category.is_active && ' (inactivo)'}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<div className="flex flex-wrap gap-2">
+						<Select
+							value={paymentCategoryId}
+							onValueChange={(v) => onCategoryIdChange(v === NO_CATEGORY ? NO_CATEGORY : v)}
+						>
+							<SelectTrigger id="payment-category" className="min-w-0 flex-1">
+								<SelectValue placeholder="Selecciona una categoría" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
+								{categoryOptions.map((category) => (
+									<SelectItem key={category.id} value={String(category.id)}>
+										{category.name}
+										{!category.is_active && ' (inactivo)'}
+									</SelectItem>
+								))}
+								<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+							</SelectContent>
+						</Select>
+						{paymentCategoryId === OTHER_ENTITY_OPTION && (
+							<Input
+								placeholder="Nombre de la categoría"
+								value={paymentCategoryOtherName}
+								onChange={(e) => onCategoryOtherNameChange(e.target.value)}
+								maxLength={60}
+								aria-label="Nombre de la categoría"
+								aria-invalid={paymentCategoryError}
+							/>
+						)}
+					</div>
+					{paymentCategoryError && (
+						<p className="text-destructive text-xs">Ingresá un nombre para la categoría</p>
+					)}
 				</div>
 
 				<div className="space-y-2">

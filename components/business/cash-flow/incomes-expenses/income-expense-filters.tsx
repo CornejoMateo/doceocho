@@ -5,13 +5,18 @@ import { Badge } from '@/components/ui/badge';
 import { Filter, Plus } from 'lucide-react';
 import { CashFlowCategory } from '@/lib/categories/categories';
 import { Work } from '@/lib/works/works';
-import { PartyOption } from '@/hooks/income-expense/use-income-expense-tab';
+import { PartyOption, IncomeExpenseEntry } from '@/hooks/income-expense/use-income-expense-tab';
 import { IncomeExpenseFilterDialog } from '@/components/business/cash-flow/incomes-expenses/income-expense-filter-dialog';
+import { CashFlowExportButton } from '@/components/business/cash-flow/cash-flow-export-button';
+import { buildIncomeExpenseXlsxTable } from '@/helpers/cash-flow/cash-flow-export';
 
 type IncomeExpenseFiltersProps = {
 	addLabel: string;
 	onAdd: () => void;
 	partyLabel: string;
+	exportRows?: IncomeExpenseEntry[];
+	exportFilenameBase?: string;
+	canExport?: boolean;
 	dateFrom: string;
 	onDateFromChange: (value: string) => void;
 	dateTo: string;
@@ -37,6 +42,9 @@ export function IncomeExpenseFilters({
 	addLabel,
 	onAdd,
 	partyLabel,
+	exportRows = [],
+	exportFilenameBase = 'export',
+	canExport = true,
 	dateFrom,
 	onDateFromChange,
 	dateTo,
@@ -87,6 +95,12 @@ export function IncomeExpenseFilters({
 					{addLabel}
 				</Button>
 			</EditOnly>
+
+			<CashFlowExportButton
+				buildTable={() => buildIncomeExpenseXlsxTable(exportRows, partyLabel)}
+				filenameBase={exportFilenameBase}
+				disabled={!canExport || exportRows.length === 0}
+			/>
 
 			<IncomeExpenseFilterDialog
 				open={filterDialogOpen}

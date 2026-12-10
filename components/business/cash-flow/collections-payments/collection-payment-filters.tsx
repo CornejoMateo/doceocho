@@ -7,12 +7,20 @@ import { CashFlowCategory } from '@/lib/categories/categories';
 import { Work } from '@/lib/works/works';
 import { PaymentMethod } from '@/lib/payment-methods/payment-methods';
 import { PartyOption } from '@/hooks/income-expense/use-income-expense-tab';
+import { CollectionPaymentEntry } from '@/hooks/collection-payment/use-collection-payment-tab';
 import { CollectionPaymentFilterDialog } from '@/components/business/cash-flow/collections-payments/collection-payment-filter-dialog';
+import { CashFlowExportButton } from '@/components/business/cash-flow/cash-flow-export-button';
+import { buildCollectionPaymentXlsxTable } from '@/helpers/cash-flow/cash-flow-export';
 
 type CollectionPaymentFiltersProps = {
 	addLabel: string;
 	onAdd: () => void;
 	partyLabel: string;
+	hideParty?: boolean;
+	exportRows?: CollectionPaymentEntry[];
+	exportFilenameBase?: string;
+	// False while the selected year's entries are loading/failed, so a stale previous year can't be exported.
+	canExport?: boolean;
 	dateFrom: string;
 	onDateFromChange: (value: string) => void;
 	dateTo: string;
@@ -41,6 +49,10 @@ export function CollectionPaymentFilters({
 	addLabel,
 	onAdd,
 	partyLabel,
+	hideParty = false,
+	exportRows = [],
+	exportFilenameBase = 'export',
+	canExport = true,
 	dateFrom,
 	onDateFromChange,
 	dateTo,
@@ -94,6 +106,12 @@ export function CollectionPaymentFilters({
 					{addLabel}
 				</Button>
 			</EditOnly>
+
+			<CashFlowExportButton
+				buildTable={() => buildCollectionPaymentXlsxTable(exportRows, partyLabel, hideParty)}
+				filenameBase={exportFilenameBase}
+				disabled={!canExport || exportRows.length === 0}
+			/>
 
 			<CollectionPaymentFilterDialog
 				open={filterDialogOpen}

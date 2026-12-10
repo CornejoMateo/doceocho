@@ -1,8 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CashFlowCategory, CategoryKind, listCategories } from '@/lib/categories/categories';
+import {
+	CashFlowCategory,
+	CategoryKind,
+	createCategory,
+	listCategories,
+	reactivateCategory,
+} from '@/lib/categories/categories';
 import { Work, listWorks } from '@/lib/works/works';
+import {
+	OTHER_ENTITY_OPTION,
+	resolveOtherEntity,
+	upsertById,
+} from '@/helpers/shared/resolve-other-entity';
 import { PaymentMethod, listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { BankAccount, listBankAccounts } from '@/lib/cash-flow/cash-flow';
 import { PartyOption } from '@/hooks/income-expense/use-income-expense-tab';
@@ -73,7 +84,7 @@ export type EntryPrefill = {
 export type LinkedEntityExclude = { purchaseId: number; amount: number };
 
 export type CollectionPaymentFormErrors = Partial<
-	Record<'date' | 'partyId' | 'purchaseId' | 'paymentMethodId' | 'amount', boolean>
+	Record<'date' | 'partyId' | 'purchaseId' | 'paymentMethodId' | 'amount' | 'category', boolean>
 >;
 
 type UseCollectionPaymentTabConfig = {
@@ -130,6 +141,9 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 
 	const [entries, setEntries] = useState<CollectionPaymentEntry[]>([]);
 	const [loadingList, setLoadingList] = useState(false);
+	// Year of the last successful, still-current fetch; null/stale until then, so export can't run
+	// against a previous year's entries while a new year is loading or after a failed fetch.
+	const [loadedYear, setLoadedYear] = useState<number | null>(null);
 	const entriesRequestIdRef = useRef(0);
 	const formSessionRef = useRef(0);
 	const submittingRef = useRef(false);
@@ -157,11 +171,13 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 	const fetchEntries = async (targetYear: number) => {
 		const requestId = ++entriesRequestIdRef.current;
 		setLoadingList(true);
+		setLoadedYear(null);
 		try {
 			const { data, error } = await config.listEntries(targetYear);
 			if (error) throw error;
 			if (requestId !== entriesRequestIdRef.current) return;
 			setEntries(data ?? []);
+			setLoadedYear(targetYear);
 		} catch (error) {
 			if (requestId !== entriesRequestIdRef.current) return;
 			toast({
@@ -314,6 +330,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 	const [workId, setWorkId] = useState('');
 	const [partyId, setPartyId] = useState('');
 	const [categoryId, setCategoryId] = useState('');
+	const [categoryOtherName, setCategoryOtherName] = useState('');
 	const [description, setDescription] = useState('');
 	const [amount, setAmount] = useState('');
 	const paymentMethodOptional = !!config.paymentMethodOptional;
@@ -391,6 +408,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		setPurchaseId('');
 		setPurchases([]);
 		setCategoryId('');
+		setCategoryOtherName('');
 		setDescription('');
 		setAmount('');
 		setPaymentMethodId(paymentMethodOptional ? 'none' : '');
@@ -443,6 +461,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 					: ''
 		);
 		setCategoryId(entry.category_id ? String(entry.category_id) : '');
+		setCategoryOtherName('');
 		setDescription(entry.description ?? '');
 		setAmount(formatCurrencyWithoutSymbol(entry.amount));
 		setPaymentMethodId(
@@ -502,6 +521,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) nextErrors.amount = true;
 		if (!config.hideParty && !partyOptional && !partyId) nextErrors.partyId = true;
 		if (partyOptional && partyId && !purchaseId) nextErrors.purchaseId = true;
+		if (categoryId === OTHER_ENTITY_OPTION && !categoryOtherName.trim()) nextErrors.category = true;
 		if (Object.keys(nextErrors).length > 0) {
 			setErrors(nextErrors);
 			toast({ title: 'Completá los campos obligatorios', variant: 'destructive' });
@@ -513,6 +533,28 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		const stagedAtSubmit = stagedFiles;
 		setSaving(true);
 		try {
+			let resolvedCategoryId = categoryId ? Number(categoryId) : null;
+			if (categoryId === OTHER_ENTITY_OPTION) {
+				try {
+					const resolvedCategory = await resolveOtherEntity(
+						categoryOtherName,
+						categories,
+						(name) => createCategory({ name, kind: config.categoryKind }),
+						() => listCategories(config.categoryKind),
+						reactivateCategory,
+						'cash_flow_categories_kind_name_unique_idx'
+					);
+					setCategories((prev) => upsertById(prev, [resolvedCategory]));
+					resolvedCategoryId = resolvedCategory.id;
+				} catch (error) {
+					toast({
+						title: 'Error',
+						description: translateError(error) || 'No se pudo crear la categoría.',
+						variant: 'destructive',
+					});
+					return;
+				}
+			}
 			const isLinkedEntityRoute = partyOptional && !!partyId;
 			const trimmedDescription = description.trim();
 			const normalizedDescription = trimmedDescription.slice(
@@ -526,7 +568,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 				party_id: partyId ? Number(partyId) : null,
 				purchase_supplier_id: partyOptional && partyId ? Number(purchaseId) : null,
 				balance_id: partyOptional && partyId ? Number(purchaseId) : null,
-				category_id: categoryId ? Number(categoryId) : null,
+				category_id: resolvedCategoryId,
 				description: normalizedDescription || null,
 				amount: parsedAmount,
 				// 'none'/'' (optional, cleared) must resolve to null, never Number('none') === NaN.
@@ -634,6 +676,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		purchasesLoading,
 		descriptionMaxLength,
 		loadingList,
+		canExport: !loadingList && loadedYear === year,
 		entries,
 		visibleEntries,
 		fetchEntries,
@@ -682,7 +725,16 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 			clearError('purchaseId');
 		},
 		categoryId,
-		setCategoryId,
+		setCategoryId: (value: string) => {
+			setCategoryId(value);
+			if (value !== OTHER_ENTITY_OPTION) setCategoryOtherName('');
+			clearError('category');
+		},
+		categoryOtherName,
+		setCategoryOtherName: (value: string) => {
+			setCategoryOtherName(value);
+			clearError('category');
+		},
 		description,
 		setDescription,
 		amount,

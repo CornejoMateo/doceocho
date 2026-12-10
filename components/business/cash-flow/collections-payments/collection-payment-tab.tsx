@@ -33,6 +33,7 @@ type CollectionPaymentTabProps = {
 	categoriesConfig: React.ReactNode;
 	// Pagos-only; Cobros never sets this (unified-expenses-payments-single-table.md).
 	attachmentsKind?: 'payment';
+	exportFilenameBase?: string;
 };
 
 // Generic orchestrator shared by Collections and Payments
@@ -45,6 +46,7 @@ export function CollectionPaymentTab({
 	monthlyGridTitle,
 	categoriesConfig,
 	attachmentsKind,
+	exportFilenameBase = 'export',
 }: CollectionPaymentTabProps) {
 	// Pagos-only (attachmentsKind === 'payment'): opens the read-only detail dialog for a row.
 	// Stores only the id and re-derives the entry from the live, unfiltered list on every render,
@@ -102,6 +104,10 @@ export function CollectionPaymentTab({
 						addLabel={addLabel}
 						onAdd={state.handleAdd}
 						partyLabel={partyLabel}
+						hideParty={state.hideParty}
+						exportRows={state.visibleEntries}
+						exportFilenameBase={exportFilenameBase}
+						canExport={state.canExport}
 						dateFrom={state.dateFrom}
 						onDateFromChange={state.setDateFrom}
 						dateTo={state.dateTo}
@@ -189,6 +195,8 @@ export function CollectionPaymentTab({
 				setPartyId={state.setPartyId}
 				categoryId={state.categoryId}
 				setCategoryId={state.setCategoryId}
+				categoryOtherName={state.categoryOtherName}
+				setCategoryOtherName={state.setCategoryOtherName}
 				description={state.description}
 				setDescription={state.setDescription}
 				amount={state.amount}

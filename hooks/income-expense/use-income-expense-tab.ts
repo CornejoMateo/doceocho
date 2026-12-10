@@ -1,11 +1,33 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CashFlowCategory, CategoryKind, listCategories } from '@/lib/categories/categories';
-import { VoucherType, listVoucherTypes } from '@/lib/voucher-types/voucher-types';
+import {
+	CashFlowCategory,
+	CategoryKind,
+	createCategory,
+	listCategories,
+	reactivateCategory,
+} from '@/lib/categories/categories';
+import {
+	VoucherType,
+	createVoucherType,
+	listVoucherTypes,
+	reactivateVoucherType,
+} from '@/lib/voucher-types/voucher-types';
 import { Work, listWorks } from '@/lib/works/works';
 import { PaymentMethod, listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { BankAccount, listBankAccounts } from '@/lib/cash-flow/cash-flow';
+import {
+	PerceptionType,
+	createPerceptionType,
+	listPerceptionTypes,
+	reactivatePerceptionType,
+} from '@/lib/perception-types/perception-types';
+import {
+	OTHER_ENTITY_OPTION,
+	resolveOtherEntity,
+	upsertById,
+} from '@/helpers/shared/resolve-other-entity';
 import { useToast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
 import { computeIvaAndTotal, IVA_RATES } from '@/constants/cashflow/iva';
@@ -22,6 +44,7 @@ import {
 	type PerceptionFormRow,
 	hasInvalidPerceptionRow,
 	rowsToPerceptions,
+	resolvePerceptionRows,
 	sumPerceptionRows,
 	perceptionsToRows,
 } from '@/helpers/income-expense/perceptions';
@@ -63,7 +86,7 @@ export type IncomeExpenseEntry = {
 
 // Boolean flags for fields that fail validation on submit; drives inline field errors in the dialog.
 export type IncomeExpenseFormErrors = Partial<
-	Record<'date' | 'netAmount' | 'perceptions', boolean>
+	Record<'date' | 'netAmount' | 'perceptions' | 'category' | 'voucherType', boolean>
 >;
 
 // Optional overrides applied over the blank defaults when opening the create form (e.g. from a fixed expense).
@@ -131,6 +154,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 
 	const [entries, setEntries] = useState<IncomeExpenseEntry[]>([]);
 	const [loadingList, setLoadingList] = useState(false);
+	const [loadedYear, setLoadedYear] = useState<number | null>(null);
 	const entriesRequestIdRef = useRef(0);
 	const formSessionRef = useRef(0);
 	const submittingRef = useRef(false);
@@ -141,6 +165,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [parties, setParties] = useState<PartyOption[]>([]);
 	const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 	const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+	const [perceptionTypes, setPerceptionTypes] = useState<PerceptionType[]>([]);
 
 	const activeCategories = useMemo(() => categories.filter((c) => c.is_active), [categories]);
 	const activeVoucherTypes = useMemo(() => voucherTypes.filter((v) => v.is_active), [voucherTypes]);
@@ -149,15 +174,21 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		[paymentMethods]
 	);
 	const activeBankAccounts = useMemo(() => bankAccounts.filter((b) => b.is_active), [bankAccounts]);
+	const activePerceptionTypes = useMemo(
+		() => perceptionTypes.filter((p) => p.is_active),
+		[perceptionTypes]
+	);
 
 	const fetchEntries = async (targetYear: number) => {
 		const requestId = ++entriesRequestIdRef.current;
 		setLoadingList(true);
+		setLoadedYear(null);
 		try {
 			const { data, error } = await config.listEntries(targetYear);
 			if (error) throw error;
 			if (requestId !== entriesRequestIdRef.current) return;
 			setEntries(data ?? []);
+			setLoadedYear(targetYear);
 		} catch (error) {
 			if (requestId !== entriesRequestIdRef.current) return;
 			toast({
@@ -215,6 +246,12 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setBankAccounts(data ?? []);
 	};
 
+	const fetchPerceptionTypes = async () => {
+		const { data, error } = await listPerceptionTypes();
+		if (error) return;
+		setPerceptionTypes(data ?? []);
+	};
+
 	useEffect(() => {
 		void fetchCategories();
 		void fetchVoucherTypes();
@@ -222,6 +259,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		void fetchParties();
 		void fetchPaymentMethods();
 		void fetchBankAccounts();
+		void fetchPerceptionTypes();
 	}, []);
 
 	useEffect(() => {
@@ -284,6 +322,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [workId, setWorkId] = useState('');
 	const [partyId, setPartyId] = useState('');
 	const [categoryId, setCategoryId] = useState('');
+	const [categoryOtherName, setCategoryOtherName] = useState('');
+	const [voucherTypeOtherName, setVoucherTypeOtherName] = useState('');
 	const [description, setDescription] = useState('');
 	const [netAmount, setNetAmount] = useState('');
 	const [ivaPercent, setIvaPercent] = useState<number>(IVA_RATES[0]);
@@ -298,13 +338,22 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	};
 
 	const addPerceptionRow = () =>
-		setPerceptionRows((prev) => [...prev, { name: '', amountStr: '' }]);
+		setPerceptionRows((prev) => [...prev, { typeId: '', name: '', amountStr: '' }]);
 	const removePerceptionRow = (index: number) =>
 		setPerceptionRows((prev) => prev.filter((_, i) => i !== index));
-	const setPerceptionName = (index: number, value: string) =>
+	// Switching type clears any leftover "Otro" name; name is only meaningful for OTHER_PERCEPTION_TYPE.
+	const setPerceptionTypeId = (index: number, value: string) => {
+		setPerceptionRows((prev) =>
+			prev.map((row, i) => (i === index ? { ...row, typeId: value, name: '' } : row))
+		);
+		clearError('perceptions');
+	};
+	const setPerceptionOtherName = (index: number, value: string) => {
 		setPerceptionRows((prev) =>
 			prev.map((row, i) => (i === index ? { ...row, name: value } : row))
 		);
+		clearError('perceptions');
+	};
 	const setPerceptionAmount = (index: number, value: string) => {
 		setPerceptionRows((prev) =>
 			prev.map((row, i) => (i === index ? { ...row, amountStr: value } : row))
@@ -322,9 +371,11 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setDate(getLocalDate());
 		setVoucherNumber('');
 		setVoucherTypeId('');
+		setVoucherTypeOtherName('');
 		setWorkId('');
 		setPartyId('');
 		setCategoryId('');
+		setCategoryOtherName('');
 		setDescription('');
 		setNetAmount('');
 		setIvaPercent(IVA_RATES[0]);
@@ -357,9 +408,11 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setDate(entry.date);
 		setVoucherNumber(entry.voucher_number ?? '');
 		setVoucherTypeId(entry.voucher_type_id ? String(entry.voucher_type_id) : '');
+		setVoucherTypeOtherName('');
 		setWorkId(entry.work_id ? String(entry.work_id) : '');
 		setPartyId(entry.party_id ? String(entry.party_id) : '');
 		setCategoryId(entry.category_id ? String(entry.category_id) : '');
+		setCategoryOtherName('');
 		setDescription(entry.description ?? '');
 		setNetAmount(formatCurrencyWithoutSymbol(entry.net_amount));
 		setIvaPercent(entry.iva_percent);
@@ -402,6 +455,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		void fetchVoucherTypes();
 		void fetchPaymentMethods();
 		void fetchBankAccounts();
+		void fetchPerceptionTypes();
 	}, [isFormOpen]);
 
 	const handleSubmit = async (e: React.FormEvent) => {
@@ -412,6 +466,9 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		if (!date) nextErrors.date = true;
 		if (!Number.isFinite(parsedNetAmount) || parsedNetAmount < 0) nextErrors.netAmount = true;
 		if (hasInvalidPerceptionRow(perceptionRows)) nextErrors.perceptions = true;
+		if (categoryId === OTHER_ENTITY_OPTION && !categoryOtherName.trim()) nextErrors.category = true;
+		if (voucherTypeId === OTHER_ENTITY_OPTION && !voucherTypeOtherName.trim())
+			nextErrors.voucherType = true;
 		if (Object.keys(nextErrors).length > 0) {
 			setErrors(nextErrors);
 			toast({ title: 'Completá los campos obligatorios', variant: 'destructive' });
@@ -423,13 +480,60 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		const stagedAtSubmit = stagedFiles;
 		setSaving(true);
 		try {
+			let resolvedPerceptionRows = perceptionRows;
+			let resolvedVoucherTypeId = voucherTypeId ? Number(voucherTypeId) : null;
+			let resolvedCategoryId = categoryId ? Number(categoryId) : null;
+			try {
+				const resolved = await resolvePerceptionRows(
+					perceptionRows,
+					perceptionTypes,
+					(name) => createPerceptionType({ name }),
+					listPerceptionTypes,
+					reactivatePerceptionType
+				);
+				resolvedPerceptionRows = resolved.rows;
+				if (resolved.createdTypes.length > 0) {
+					setPerceptionTypes((prev) => upsertById(prev, resolved.createdTypes));
+				}
+				if (voucherTypeId === OTHER_ENTITY_OPTION) {
+					const resolvedVoucherType = await resolveOtherEntity(
+						voucherTypeOtherName,
+						voucherTypes,
+						(name) => createVoucherType({ name }),
+						listVoucherTypes,
+						reactivateVoucherType,
+						'voucher_types_name_unique_idx'
+					);
+					setVoucherTypes((prev) => upsertById(prev, [resolvedVoucherType]));
+					resolvedVoucherTypeId = resolvedVoucherType.id;
+				}
+				if (categoryId === OTHER_ENTITY_OPTION) {
+					const resolvedCategory = await resolveOtherEntity(
+						categoryOtherName,
+						categories,
+						(name) => createCategory({ name, kind: config.categoryKind }),
+						() => listCategories(config.categoryKind),
+						reactivateCategory,
+						'cash_flow_categories_kind_name_unique_idx'
+					);
+					setCategories((prev) => upsertById(prev, [resolvedCategory]));
+					resolvedCategoryId = resolvedCategory.id;
+				}
+			} catch (error) {
+				toast({
+					title: 'Error',
+					description: translateError(error) || 'No se pudo crear el registro.',
+					variant: 'destructive',
+				});
+				return;
+			}
 			const payload: EntrySavePayload = {
 				date,
 				voucher_number: voucherNumber.trim() || null,
-				voucher_type_id: voucherTypeId ? Number(voucherTypeId) : null,
+				voucher_type_id: resolvedVoucherTypeId,
 				work_id: workId ? Number(workId) : null,
 				party_id: partyId ? Number(partyId) : null,
-				category_id: categoryId ? Number(categoryId) : null,
+				category_id: resolvedCategoryId,
 				description: description.trim().slice(0, descriptionMaxLength) || null,
 				net_amount: parsedNetAmount,
 				iva_percent: ivaPercent,
@@ -437,7 +541,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 				total_amount: totalAmount,
 				payment_method_id: paymentMethodId === 'none' ? null : Number(paymentMethodId),
 				bank_account_id: bankAccountId === 'none' ? null : Number(bankAccountId),
-				perceptions: rowsToPerceptions(perceptionRows),
+				perceptions: rowsToPerceptions(resolvedPerceptionRows),
 			};
 			if (editingEntry) {
 				const { error } = await config.updateEntry(editingEntry.id, payload);
@@ -529,6 +633,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setYear,
 		yearOptions,
 		loadingList,
+		canExport: !loadingList && loadedYear === year,
 		entries,
 		visibleEntries,
 		fetchEntries,
@@ -542,6 +647,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		activePaymentMethods,
 		bankAccounts,
 		activeBankAccounts,
+		perceptionTypes,
+		activePerceptionTypes,
 		descriptionMaxLength,
 		summary,
 		dateFrom,
@@ -570,13 +677,31 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		voucherNumber,
 		setVoucherNumber,
 		voucherTypeId,
-		setVoucherTypeId,
+		setVoucherTypeId: (value: string) => {
+			setVoucherTypeId(value);
+			if (value !== OTHER_ENTITY_OPTION) setVoucherTypeOtherName('');
+			clearError('voucherType');
+		},
+		voucherTypeOtherName,
+		setVoucherTypeOtherName: (value: string) => {
+			setVoucherTypeOtherName(value);
+			clearError('voucherType');
+		},
 		workId,
 		setWorkId,
 		partyId,
 		setPartyId,
 		categoryId,
-		setCategoryId,
+		setCategoryId: (value: string) => {
+			setCategoryId(value);
+			if (value !== OTHER_ENTITY_OPTION) setCategoryOtherName('');
+			clearError('category');
+		},
+		categoryOtherName,
+		setCategoryOtherName: (value: string) => {
+			setCategoryOtherName(value);
+			clearError('category');
+		},
 		description,
 		setDescription,
 		netAmount,
@@ -591,7 +716,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		perceptionRows,
 		addPerceptionRow,
 		removePerceptionRow,
-		setPerceptionName,
+		setPerceptionTypeId,
+		setPerceptionOtherName,
 		setPerceptionAmount,
 		totalAmount,
 		paymentMethodId,
