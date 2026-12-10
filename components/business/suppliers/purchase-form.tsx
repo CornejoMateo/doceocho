@@ -36,6 +36,7 @@ import {
 	type PerceptionFormRow,
 } from '@/helpers/income-expense/perceptions';
 import type { PerceptionType } from '@/lib/perception-types/perception-types';
+import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
 
 interface PurchaseFormProps {
 	editingPurchase: SupplierExpenseListItem | null;
@@ -44,6 +45,9 @@ interface PurchaseFormProps {
 	onDateChange: (value: string) => void;
 	purchaseVoucherTypeId: string;
 	onVoucherTypeIdChange: (value: string) => void;
+	purchaseVoucherTypeOtherName: string;
+	onVoucherTypeOtherNameChange: (value: string) => void;
+	purchaseVoucherTypeError: boolean;
 	voucherTypes: VoucherType[];
 	activeVoucherTypes: VoucherType[];
 	purchaseVoucherNumber: string;
@@ -53,6 +57,9 @@ interface PurchaseFormProps {
 	works: Work[];
 	purchaseCategoryId: string;
 	onCategoryIdChange: (value: string) => void;
+	purchaseCategoryOtherName: string;
+	onCategoryOtherNameChange: (value: string) => void;
+	purchaseCategoryError: boolean;
 	expenseCategories: CashFlowCategory[];
 	activeExpenseCategories: CashFlowCategory[];
 	purchaseDescription: string;
@@ -93,6 +100,9 @@ export function PurchaseForm({
 	onDateChange,
 	purchaseVoucherTypeId,
 	onVoucherTypeIdChange,
+	purchaseVoucherTypeOtherName,
+	onVoucherTypeOtherNameChange,
+	purchaseVoucherTypeError,
 	voucherTypes,
 	activeVoucherTypes,
 	purchaseVoucherNumber,
@@ -102,6 +112,9 @@ export function PurchaseForm({
 	works,
 	purchaseCategoryId,
 	onCategoryIdChange,
+	purchaseCategoryOtherName,
+	onCategoryOtherNameChange,
+	purchaseCategoryError,
 	expenseCategories,
 	activeExpenseCategories,
 	purchaseDescription,
@@ -188,25 +201,41 @@ export function PurchaseForm({
 
 				<div className="space-y-2">
 					<Label htmlFor="purchase-voucher-type">Tipo de comprobante (opcional)</Label>
-					<Select
-						value={purchaseVoucherTypeId}
-						onValueChange={(v) =>
-							onVoucherTypeIdChange(v === NO_VOUCHER_TYPE ? NO_VOUCHER_TYPE : v)
-						}
-					>
-						<SelectTrigger id="purchase-voucher-type">
-							<SelectValue placeholder="Selecciona un tipo" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={NO_VOUCHER_TYPE}>Sin tipo de comprobante</SelectItem>
-							{voucherTypeOptions.map((voucherType) => (
-								<SelectItem key={voucherType.id} value={String(voucherType.id)}>
-									{voucherType.name}
-									{!voucherType.is_active && ' (inactivo)'}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<div className="flex flex-wrap gap-2">
+						<Select
+							value={purchaseVoucherTypeId}
+							onValueChange={(v) =>
+								onVoucherTypeIdChange(v === NO_VOUCHER_TYPE ? NO_VOUCHER_TYPE : v)
+							}
+						>
+							<SelectTrigger id="purchase-voucher-type" className="min-w-0 flex-1">
+								<SelectValue placeholder="Selecciona un tipo" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={NO_VOUCHER_TYPE}>Sin tipo de comprobante</SelectItem>
+								{voucherTypeOptions.map((voucherType) => (
+									<SelectItem key={voucherType.id} value={String(voucherType.id)}>
+										{voucherType.name}
+										{!voucherType.is_active && ' (inactivo)'}
+									</SelectItem>
+								))}
+								<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+							</SelectContent>
+						</Select>
+						{purchaseVoucherTypeId === OTHER_ENTITY_OPTION && (
+							<Input
+								placeholder="Nombre del tipo"
+								value={purchaseVoucherTypeOtherName}
+								onChange={(e) => onVoucherTypeOtherNameChange(e.target.value)}
+								maxLength={60}
+								aria-label="Nombre del tipo de comprobante"
+								aria-invalid={purchaseVoucherTypeError}
+							/>
+						)}
+					</div>
+					{purchaseVoucherTypeError && (
+						<p className="text-destructive text-xs">Ingresá un nombre para el tipo</p>
+					)}
 				</div>
 
 				<div className="space-y-2">
@@ -243,23 +272,39 @@ export function PurchaseForm({
 
 				<div className="space-y-2">
 					<Label htmlFor="purchase-category">Categoría (opcional)</Label>
-					<Select
-						value={purchaseCategoryId}
-						onValueChange={(v) => onCategoryIdChange(v === NO_CATEGORY ? NO_CATEGORY : v)}
-					>
-						<SelectTrigger id="purchase-category">
-							<SelectValue placeholder="Selecciona una categoría" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
-							{categoryOptions.map((category) => (
-								<SelectItem key={category.id} value={String(category.id)}>
-									{category.name}
-									{!category.is_active && ' (inactivo)'}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<div className="flex flex-wrap gap-2">
+						<Select
+							value={purchaseCategoryId}
+							onValueChange={(v) => onCategoryIdChange(v === NO_CATEGORY ? NO_CATEGORY : v)}
+						>
+							<SelectTrigger id="purchase-category" className="min-w-0 flex-1">
+								<SelectValue placeholder="Selecciona una categoría" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
+								{categoryOptions.map((category) => (
+									<SelectItem key={category.id} value={String(category.id)}>
+										{category.name}
+										{!category.is_active && ' (inactivo)'}
+									</SelectItem>
+								))}
+								<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+							</SelectContent>
+						</Select>
+						{purchaseCategoryId === OTHER_ENTITY_OPTION && (
+							<Input
+								placeholder="Nombre de la categoría"
+								value={purchaseCategoryOtherName}
+								onChange={(e) => onCategoryOtherNameChange(e.target.value)}
+								maxLength={60}
+								aria-label="Nombre de la categoría"
+								aria-invalid={purchaseCategoryError}
+							/>
+						)}
+					</div>
+					{purchaseCategoryError && (
+						<p className="text-destructive text-xs">Ingresá un nombre para la categoría</p>
+					)}
 				</div>
 
 				<div className="space-y-2">

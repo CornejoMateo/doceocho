@@ -19,6 +19,8 @@ type CollectionPaymentFiltersProps = {
 	hideParty?: boolean;
 	exportRows?: CollectionPaymentEntry[];
 	exportFilenameBase?: string;
+	// False while the selected year's entries are loading/failed, so a stale previous year can't be exported.
+	canExport?: boolean;
 	dateFrom: string;
 	onDateFromChange: (value: string) => void;
 	dateTo: string;
@@ -50,6 +52,7 @@ export function CollectionPaymentFilters({
 	hideParty = false,
 	exportRows = [],
 	exportFilenameBase = 'export',
+	canExport = true,
 	dateFrom,
 	onDateFromChange,
 	dateTo,
@@ -107,7 +110,7 @@ export function CollectionPaymentFilters({
 			<CashFlowExportButton
 				buildTable={() => buildCollectionPaymentXlsxTable(exportRows, partyLabel, hideParty)}
 				filenameBase={exportFilenameBase}
-				disabled={exportRows.length === 0}
+				disabled={!canExport || exportRows.length === 0}
 			/>
 
 			<CollectionPaymentFilterDialog

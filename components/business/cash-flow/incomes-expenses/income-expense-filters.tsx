@@ -16,6 +16,7 @@ type IncomeExpenseFiltersProps = {
 	partyLabel: string;
 	exportRows?: IncomeExpenseEntry[];
 	exportFilenameBase?: string;
+	canExport?: boolean;
 	dateFrom: string;
 	onDateFromChange: (value: string) => void;
 	dateTo: string;
@@ -43,6 +44,7 @@ export function IncomeExpenseFilters({
 	partyLabel,
 	exportRows = [],
 	exportFilenameBase = 'export',
+	canExport = true,
 	dateFrom,
 	onDateFromChange,
 	dateTo,
@@ -97,7 +99,7 @@ export function IncomeExpenseFilters({
 			<CashFlowExportButton
 				buildTable={() => buildIncomeExpenseXlsxTable(exportRows, partyLabel)}
 				filenameBase={exportFilenameBase}
-				disabled={exportRows.length === 0}
+				disabled={!canExport || exportRows.length === 0}
 			/>
 
 			<IncomeExpenseFilterDialog

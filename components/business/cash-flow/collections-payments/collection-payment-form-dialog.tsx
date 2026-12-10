@@ -33,6 +33,7 @@ import {
 	FileAttachments,
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
+import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
 
 type CollectionPaymentFormDialogProps = {
 	open: boolean;
@@ -58,6 +59,8 @@ type CollectionPaymentFormDialogProps = {
 	setPartyId: (value: string) => void;
 	categoryId: string;
 	setCategoryId: (value: string) => void;
+	categoryOtherName: string;
+	setCategoryOtherName: (value: string) => void;
 	description: string;
 	setDescription: (value: string) => void;
 	amount: string;
@@ -125,6 +128,8 @@ export function CollectionPaymentFormDialog({
 	setPartyId,
 	categoryId,
 	setCategoryId,
+	categoryOtherName,
+	setCategoryOtherName,
 	description,
 	setDescription,
 	amount,
@@ -339,23 +344,37 @@ export function CollectionPaymentFormDialog({
 
 					<div className="space-y-2">
 						<Label htmlFor="cp-category">Categoría (opcional)</Label>
-						<Select
-							value={categoryId || NO_CATEGORY}
-							onValueChange={(v) => setCategoryId(v === NO_CATEGORY ? '' : v)}
-						>
-							<SelectTrigger id="cp-category">
-								<SelectValue placeholder="Sin categoría" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
-								{categoryOptions.map((category) => (
-									<SelectItem key={category.id} value={String(category.id)}>
-										{category.name}
-										{!category.is_active && ' (inactivo)'}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<div className="flex flex-wrap gap-2">
+							<Select
+								value={categoryId || NO_CATEGORY}
+								onValueChange={(v) => setCategoryId(v === NO_CATEGORY ? '' : v)}
+							>
+								<SelectTrigger id="cp-category" className="min-w-0 flex-1">
+									<SelectValue placeholder="Sin categoría" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
+									{categoryOptions.map((category) => (
+										<SelectItem key={category.id} value={String(category.id)}>
+											{category.name}
+											{!category.is_active && ' (inactivo)'}
+										</SelectItem>
+									))}
+									<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+								</SelectContent>
+							</Select>
+							{categoryId === OTHER_ENTITY_OPTION && (
+								<Input
+									placeholder="Nombre de la categoría"
+									value={categoryOtherName}
+									onChange={(e) => setCategoryOtherName(e.target.value)}
+									maxLength={60}
+									aria-label="Nombre de la categoría"
+									aria-invalid={!!errors.category}
+								/>
+							)}
+						</div>
+						{errors.category && <FieldError message="Ingresá un nombre para la categoría" />}
 					</div>
 
 					{showExpenseLink && (

@@ -39,6 +39,7 @@ import {
 	type PerceptionFormRow,
 } from '@/helpers/income-expense/perceptions';
 import type { PerceptionType } from '@/lib/perception-types/perception-types';
+import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
 
 // One permission key per kind; required map keeps every entry explicit (no hardcoded default).
 const ATTACHMENTS_EDIT_KEY: Record<'expense' | 'income', string> = {
@@ -68,12 +69,16 @@ type IncomeExpenseFormDialogProps = {
 	setVoucherNumber: (value: string) => void;
 	voucherTypeId: string;
 	setVoucherTypeId: (value: string) => void;
+	voucherTypeOtherName: string;
+	setVoucherTypeOtherName: (value: string) => void;
 	workId: string;
 	setWorkId: (value: string) => void;
 	partyId: string;
 	setPartyId: (value: string) => void;
 	categoryId: string;
 	setCategoryId: (value: string) => void;
+	categoryOtherName: string;
+	setCategoryOtherName: (value: string) => void;
 	description: string;
 	setDescription: (value: string) => void;
 	netAmount: string;
@@ -128,12 +133,16 @@ export function IncomeExpenseFormDialog({
 	setVoucherNumber,
 	voucherTypeId,
 	setVoucherTypeId,
+	voucherTypeOtherName,
+	setVoucherTypeOtherName,
 	workId,
 	setWorkId,
 	partyId,
 	setPartyId,
 	categoryId,
 	setCategoryId,
+	categoryOtherName,
+	setCategoryOtherName,
 	description,
 	setDescription,
 	netAmount,
@@ -254,23 +263,37 @@ export function IncomeExpenseFormDialog({
 
 					<div className="space-y-2">
 						<Label htmlFor="ie-voucher-type">Tipo de comprobante (opcional)</Label>
-						<Select
-							value={voucherTypeId}
-							onValueChange={(v) => setVoucherTypeId(v === 'none' ? '' : v)}
-						>
-							<SelectTrigger id="ie-voucher-type">
-								<SelectValue placeholder="Selecciona un tipo" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">Sin tipo de comprobante</SelectItem>
-								{voucherTypeOptions.map((voucherType) => (
-									<SelectItem key={voucherType.id} value={String(voucherType.id)}>
-										{voucherType.name}
-										{!voucherType.is_active && ' (inactivo)'}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<div className="flex flex-wrap gap-2">
+							<Select
+								value={voucherTypeId}
+								onValueChange={(v) => setVoucherTypeId(v === 'none' ? '' : v)}
+							>
+								<SelectTrigger id="ie-voucher-type" className="min-w-0 flex-1">
+									<SelectValue placeholder="Selecciona un tipo" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="none">Sin tipo de comprobante</SelectItem>
+									{voucherTypeOptions.map((voucherType) => (
+										<SelectItem key={voucherType.id} value={String(voucherType.id)}>
+											{voucherType.name}
+											{!voucherType.is_active && ' (inactivo)'}
+										</SelectItem>
+									))}
+									<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+								</SelectContent>
+							</Select>
+							{voucherTypeId === OTHER_ENTITY_OPTION && (
+								<Input
+									placeholder="Nombre del tipo"
+									value={voucherTypeOtherName}
+									onChange={(e) => setVoucherTypeOtherName(e.target.value)}
+									maxLength={60}
+									aria-label="Nombre del tipo de comprobante"
+									aria-invalid={!!errors.voucherType}
+								/>
+							)}
+						</div>
+						{errors.voucherType && <FieldError message="Ingresá un nombre para el tipo" />}
 					</div>
 
 					<div className="space-y-2">
@@ -319,20 +342,37 @@ export function IncomeExpenseFormDialog({
 
 					<div className="space-y-2">
 						<Label htmlFor="ie-category">Categoría (opcional)</Label>
-						<Select value={categoryId} onValueChange={(v) => setCategoryId(v === 'none' ? '' : v)}>
-							<SelectTrigger id="ie-category">
-								<SelectValue placeholder="Selecciona una categoría" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">Sin categoría</SelectItem>
-								{categoryOptions.map((category) => (
-									<SelectItem key={category.id} value={String(category.id)}>
-										{category.name}
-										{!category.is_active && ' (inactivo)'}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<div className="flex flex-wrap gap-2">
+							<Select
+								value={categoryId}
+								onValueChange={(v) => setCategoryId(v === 'none' ? '' : v)}
+							>
+								<SelectTrigger id="ie-category" className="min-w-0 flex-1">
+									<SelectValue placeholder="Selecciona una categoría" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="none">Sin categoría</SelectItem>
+									{categoryOptions.map((category) => (
+										<SelectItem key={category.id} value={String(category.id)}>
+											{category.name}
+											{!category.is_active && ' (inactivo)'}
+										</SelectItem>
+									))}
+									<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+								</SelectContent>
+							</Select>
+							{categoryId === OTHER_ENTITY_OPTION && (
+								<Input
+									placeholder="Nombre de la categoría"
+									value={categoryOtherName}
+									onChange={(e) => setCategoryOtherName(e.target.value)}
+									maxLength={60}
+									aria-label="Nombre de la categoría"
+									aria-invalid={!!errors.category}
+								/>
+							)}
+						</div>
+						{errors.category && <FieldError message="Ingresá un nombre para la categoría" />}
 					</div>
 
 					<div className="space-y-2">

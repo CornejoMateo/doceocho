@@ -19,6 +19,7 @@ import { CashFlowCategory } from '@/lib/categories/categories';
 import { FixedExpenseWithCategory } from '@/lib/fixed-expenses/fixed-expenses';
 import { IVA_RATES } from '@/constants/cashflow/iva';
 import { formatCurrency, formatNumber } from '@/utils/formats-money';
+import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
 
 type FixedExpenseFormDialogProps = {
 	open: boolean;
@@ -27,6 +28,8 @@ type FixedExpenseFormDialogProps = {
 	activeCategories: CashFlowCategory[];
 	categoryId: string;
 	setCategoryId: (value: string) => void;
+	categoryOtherName: string;
+	setCategoryOtherName: (value: string) => void;
 	description: string;
 	setDescription: (value: string) => void;
 	netAmount: string;
@@ -45,6 +48,8 @@ export function FixedExpenseFormDialog({
 	activeCategories,
 	categoryId,
 	setCategoryId,
+	categoryOtherName,
+	setCategoryOtherName,
 	description,
 	setDescription,
 	netAmount,
@@ -69,18 +74,31 @@ export function FixedExpenseFormDialog({
 				<form onSubmit={onSubmit} className="space-y-4">
 					<div className="space-y-2">
 						<Label htmlFor="fixed-expense-category">Categoría</Label>
-						<Select value={categoryId} onValueChange={setCategoryId} required>
-							<SelectTrigger id="fixed-expense-category">
-								<SelectValue placeholder="Selecciona una categoría" />
-							</SelectTrigger>
-							<SelectContent>
-								{activeCategories.map((category) => (
-									<SelectItem key={category.id} value={String(category.id)}>
-										{category.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<div className="flex flex-wrap gap-2">
+							<Select value={categoryId} onValueChange={setCategoryId} required>
+								<SelectTrigger id="fixed-expense-category" className="min-w-0 flex-1">
+									<SelectValue placeholder="Selecciona una categoría" />
+								</SelectTrigger>
+								<SelectContent>
+									{activeCategories.map((category) => (
+										<SelectItem key={category.id} value={String(category.id)}>
+											{category.name}
+										</SelectItem>
+									))}
+									<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+								</SelectContent>
+							</Select>
+							{categoryId === OTHER_ENTITY_OPTION && (
+								<Input
+									placeholder="Nombre de la categoría"
+									value={categoryOtherName}
+									onChange={(e) => setCategoryOtherName(e.target.value)}
+									maxLength={60}
+									aria-label="Nombre de la categoría"
+									required
+								/>
+							)}
+						</div>
 					</div>
 					<div className="space-y-2">
 						<Label htmlFor="fixed-expense-description">Concepto</Label>

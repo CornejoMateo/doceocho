@@ -27,8 +27,22 @@ import {
 import {
 	createPerceptionType,
 	listPerceptionTypes,
+	reactivatePerceptionType,
 	type PerceptionType,
 } from '@/lib/perception-types/perception-types';
+import {
+	createCategory,
+	listCategories,
+	reactivateCategory,
+	type CashFlowCategory,
+} from '@/lib/categories/categories';
+import {
+	createVoucherType,
+	listVoucherTypes,
+	reactivateVoucherType,
+	type VoucherType,
+} from '@/lib/voucher-types/voucher-types';
+import { OTHER_ENTITY_OPTION, resolveOtherEntity } from '@/helpers/shared/resolve-other-entity';
 
 export type ViewState = 'detail' | 'purchase-form' | 'payment-form';
 
@@ -44,9 +58,15 @@ interface UsePurchasePaymentFormsArgs {
 	supplierId: number | null;
 	onSaved: (ctx: MutationContext) => void | Promise<void>;
 	onChanged?: () => void;
-	// Perception types catalog, owned by the caller (useSupplierPaymentOptions), used to resolve "Otro" rows.
+	// Catalogs owned by the caller (useSupplierPaymentOptions), used to resolve "Otro" selections.
 	perceptionTypes: PerceptionType[];
 	onPerceptionTypeCreated: (type: PerceptionType) => void;
+	expenseCategories: CashFlowCategory[];
+	onExpenseCategoryCreated: (category: CashFlowCategory) => void;
+	paymentCategories: CashFlowCategory[];
+	onPaymentCategoryCreated: (category: CashFlowCategory) => void;
+	voucherTypes: VoucherType[];
+	onVoucherTypeCreated: (voucherType: VoucherType) => void;
 }
 
 export function usePurchasePaymentForms({
@@ -55,16 +75,26 @@ export function usePurchasePaymentForms({
 	onChanged,
 	perceptionTypes,
 	onPerceptionTypeCreated,
+	expenseCategories,
+	onExpenseCategoryCreated,
+	paymentCategories,
+	onPaymentCategoryCreated,
+	voucherTypes,
+	onVoucherTypeCreated,
 }: UsePurchasePaymentFormsArgs) {
 	const { toast } = useToast();
 	const [view, setView] = useState<ViewState>('detail');
 
 	const [editingPurchase, setEditingPurchase] = useState<SupplierExpenseListItem | null>(null);
 	const [purchaseDate, setPurchaseDate] = useState(getLocalDate());
-	const [purchaseVoucherTypeId, setPurchaseVoucherTypeId] = useState(NO_VOUCHER_TYPE);
+	const [purchaseVoucherTypeId, setPurchaseVoucherTypeIdState] = useState(NO_VOUCHER_TYPE);
+	const [purchaseVoucherTypeOtherName, setPurchaseVoucherTypeOtherNameState] = useState('');
+	const [purchaseVoucherTypeError, setPurchaseVoucherTypeError] = useState(false);
 	const [purchaseVoucherNumber, setPurchaseVoucherNumber] = useState('');
 	const [purchaseWorkId, setPurchaseWorkId] = useState(NO_WORK);
-	const [purchaseCategoryId, setPurchaseCategoryId] = useState(NO_CATEGORY);
+	const [purchaseCategoryId, setPurchaseCategoryIdState] = useState(NO_CATEGORY);
+	const [purchaseCategoryOtherName, setPurchaseCategoryOtherNameState] = useState('');
+	const [purchaseCategoryError, setPurchaseCategoryError] = useState(false);
 	const [purchaseDescription, setPurchaseDescription] = useState('');
 	const [purchaseNetAmount, setPurchaseNetAmount] = useState('');
 	const [purchaseIvaPercent, setPurchaseIvaPercent] = useState<number>(IVA_RATES[0]);
@@ -100,6 +130,34 @@ export function usePurchasePaymentForms({
 		setPurchasePerceptionsError(false);
 	};
 
+	const setPurchaseVoucherTypeId = (value: string) => {
+		setPurchaseVoucherTypeIdState(value);
+		if (value !== OTHER_ENTITY_OPTION) setPurchaseVoucherTypeOtherNameState('');
+		setPurchaseVoucherTypeError(false);
+	};
+	const setPurchaseVoucherTypeOtherName = (value: string) => {
+		setPurchaseVoucherTypeOtherNameState(value);
+		setPurchaseVoucherTypeError(false);
+	};
+	const setPurchaseCategoryId = (value: string) => {
+		setPurchaseCategoryIdState(value);
+		if (value !== OTHER_ENTITY_OPTION) setPurchaseCategoryOtherNameState('');
+		setPurchaseCategoryError(false);
+	};
+	const setPurchaseCategoryOtherName = (value: string) => {
+		setPurchaseCategoryOtherNameState(value);
+		setPurchaseCategoryError(false);
+	};
+	const setPaymentCategoryId = (value: string) => {
+		setPaymentCategoryIdState(value);
+		if (value !== OTHER_ENTITY_OPTION) setPaymentCategoryOtherNameState('');
+		setPaymentCategoryError(false);
+	};
+	const setPaymentCategoryOtherName = (value: string) => {
+		setPaymentCategoryOtherNameState(value);
+		setPaymentCategoryError(false);
+	};
+
 	const [activePurchaseForPayment, setActivePurchaseForPayment] =
 		useState<SupplierExpenseListItem | null>(null);
 	const [editingPayment, setEditingPayment] = useState<PaymentWithDetails | null>(null);
@@ -108,7 +166,9 @@ export function usePurchasePaymentForms({
 	const [paymentBankAccountId, setPaymentBankAccountId] = useState(NO_BANK_ACCOUNT);
 	const [paymentMethodIdValue, setPaymentMethodIdValue] = useState(NO_PAYMENT_METHOD);
 	const [paymentReceiptNumber, setPaymentReceiptNumber] = useState('');
-	const [paymentCategoryId, setPaymentCategoryId] = useState(NO_CATEGORY);
+	const [paymentCategoryId, setPaymentCategoryIdState] = useState(NO_CATEGORY);
+	const [paymentCategoryOtherName, setPaymentCategoryOtherNameState] = useState('');
+	const [paymentCategoryError, setPaymentCategoryError] = useState(false);
 	const [paymentDescription, setPaymentDescription] = useState('');
 	const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 	const [stagedPaymentFiles, setStagedPaymentFiles] = useState<StagedFile[]>([]);
@@ -288,23 +348,70 @@ export function usePurchasePaymentForms({
 			});
 			return;
 		}
+		if (purchaseVoucherTypeId === OTHER_ENTITY_OPTION && !purchaseVoucherTypeOtherName.trim()) {
+			setPurchaseVoucherTypeError(true);
+			toast({
+				title: 'Datos incompletos',
+				description: 'Ingresá un nombre para el tipo de comprobante.',
+				variant: 'destructive',
+			});
+			return;
+		}
+		if (purchaseCategoryId === OTHER_ENTITY_OPTION && !purchaseCategoryOtherName.trim()) {
+			setPurchaseCategoryError(true);
+			toast({
+				title: 'Datos incompletos',
+				description: 'Ingresá un nombre para la categoría.',
+				variant: 'destructive',
+			});
+			return;
+		}
 		setPurchasePerceptionsError(false);
 		setIsSubmittingPurchase(true);
 		try {
 			let resolvedPurchasePerceptionRows = purchasePerceptionRows;
+			let resolvedVoucherTypeId =
+				purchaseVoucherTypeId === NO_VOUCHER_TYPE ? null : Number(purchaseVoucherTypeId);
+			let resolvedCategoryId =
+				purchaseCategoryId === NO_CATEGORY ? null : Number(purchaseCategoryId);
 			try {
 				const resolved = await resolvePerceptionRows(
 					purchasePerceptionRows,
 					perceptionTypes,
 					(name) => createPerceptionType({ name }),
-					listPerceptionTypes
+					listPerceptionTypes,
+					reactivatePerceptionType
 				);
 				resolvedPurchasePerceptionRows = resolved.rows;
 				resolved.createdTypes.forEach(onPerceptionTypeCreated);
+				if (purchaseVoucherTypeId === OTHER_ENTITY_OPTION) {
+					const resolvedVoucherType = await resolveOtherEntity(
+						purchaseVoucherTypeOtherName,
+						voucherTypes,
+						(name) => createVoucherType({ name }),
+						listVoucherTypes,
+						reactivateVoucherType,
+						'voucher_types_name_unique_idx'
+					);
+					onVoucherTypeCreated(resolvedVoucherType);
+					resolvedVoucherTypeId = resolvedVoucherType.id;
+				}
+				if (purchaseCategoryId === OTHER_ENTITY_OPTION) {
+					const resolvedCategory = await resolveOtherEntity(
+						purchaseCategoryOtherName,
+						expenseCategories,
+						(name) => createCategory({ name, kind: 'expense' }),
+						() => listCategories('expense'),
+						reactivateCategory,
+						'cash_flow_categories_kind_name_unique_idx'
+					);
+					onExpenseCategoryCreated(resolvedCategory);
+					resolvedCategoryId = resolvedCategory.id;
+				}
 			} catch (error) {
 				toast({
 					title: 'Error',
-					description: translateError(error) || 'No se pudo crear el tipo de percepción.',
+					description: translateError(error) || 'No se pudo crear el registro.',
 					variant: 'destructive',
 				});
 				return;
@@ -312,10 +419,9 @@ export function usePurchasePaymentForms({
 			const payload = {
 				date: purchaseDate,
 				voucher_number: purchaseVoucherNumber.trim() || null,
-				voucher_type_id:
-					purchaseVoucherTypeId === NO_VOUCHER_TYPE ? null : Number(purchaseVoucherTypeId),
+				voucher_type_id: resolvedVoucherTypeId,
 				work_id: purchaseWorkId === NO_WORK ? null : Number(purchaseWorkId),
-				category_id: purchaseCategoryId === NO_CATEGORY ? null : Number(purchaseCategoryId),
+				category_id: resolvedCategoryId,
 				description: purchaseDescription.trim() || null,
 				net_amount: parsedPurchaseNetAmount,
 				iva_percent: purchaseIvaPercent,
@@ -385,8 +491,40 @@ export function usePurchasePaymentForms({
 			});
 			return;
 		}
+		if (paymentCategoryId === OTHER_ENTITY_OPTION && !paymentCategoryOtherName.trim()) {
+			setPaymentCategoryError(true);
+			toast({
+				title: 'Datos incompletos',
+				description: 'Ingresá un nombre para la categoría.',
+				variant: 'destructive',
+			});
+			return;
+		}
 		setIsSubmittingPayment(true);
 		try {
+			let resolvedPaymentCategoryId =
+				paymentCategoryId === NO_CATEGORY ? null : Number(paymentCategoryId);
+			if (paymentCategoryId === OTHER_ENTITY_OPTION) {
+				try {
+					const resolvedCategory = await resolveOtherEntity(
+						paymentCategoryOtherName,
+						paymentCategories,
+						(name) => createCategory({ name, kind: 'payment' }),
+						() => listCategories('payment'),
+						reactivateCategory,
+						'cash_flow_categories_kind_name_unique_idx'
+					);
+					onPaymentCategoryCreated(resolvedCategory);
+					resolvedPaymentCategoryId = resolvedCategory.id;
+				} catch (error) {
+					toast({
+						title: 'Error',
+						description: translateError(error) || 'No se pudo crear la categoría.',
+						variant: 'destructive',
+					});
+					return;
+				}
+			}
 			const payload = {
 				date: paymentDate,
 				amount: roundToTwoDecimals(parsedAmount),
@@ -397,7 +535,7 @@ export function usePurchasePaymentForms({
 				expense_id: activePurchaseForPayment.id,
 				description: paymentDescription.trim() || null,
 				receipt_number: paymentReceiptNumber.trim() || null,
-				category_id: paymentCategoryId === NO_CATEGORY ? null : Number(paymentCategoryId),
+				category_id: resolvedPaymentCategoryId,
 				// Obra isn't asked here: it's inherited from the purchase, not chosen per-payment.
 				work_id: activePurchaseForPayment.work_id ?? null,
 			};
@@ -459,12 +597,18 @@ export function usePurchasePaymentForms({
 		setPurchaseDate,
 		purchaseVoucherTypeId,
 		setPurchaseVoucherTypeId,
+		purchaseVoucherTypeOtherName,
+		setPurchaseVoucherTypeOtherName,
+		purchaseVoucherTypeError,
 		purchaseVoucherNumber,
 		setPurchaseVoucherNumber,
 		purchaseWorkId,
 		setPurchaseWorkId,
 		purchaseCategoryId,
 		setPurchaseCategoryId,
+		purchaseCategoryOtherName,
+		setPurchaseCategoryOtherName,
+		purchaseCategoryError,
 		purchaseDescription,
 		setPurchaseDescription,
 		purchaseNetAmount,
@@ -501,6 +645,9 @@ export function usePurchasePaymentForms({
 		setPaymentReceiptNumber,
 		paymentCategoryId,
 		setPaymentCategoryId,
+		paymentCategoryOtherName,
+		setPaymentCategoryOtherName,
+		paymentCategoryError,
 		paymentDescription,
 		setPaymentDescription,
 		isSubmittingPayment,

@@ -1,7 +1,13 @@
 import { roundToTwoDecimals, parseArsToNumber } from '@/utils/formats-money';
+import {
+	OTHER_ENTITY_OPTION,
+	resolveOtherEntity,
+	upsertById,
+	type OtherEntityLike,
+} from '@/helpers/shared/resolve-other-entity';
 
 // Sentinel typeId for the "Otro" row option (manual name, not yet in the catalog).
-export const OTHER_PERCEPTION_TYPE = '__other__';
+export const OTHER_PERCEPTION_TYPE = OTHER_ENTITY_OPTION;
 
 // One tax perception line on an income/expense: a catalog type (id) + a name snapshot + amount (>0, 2 decimals).
 // type_id is null for legacy rows saved before the perception-types catalog existed (free-text name only).
@@ -12,7 +18,7 @@ export type Perception = { type_id: number | null; name: string | null; amount: 
 // formatted string, like netAmount.
 export type PerceptionFormRow = { typeId: string; name: string; amountStr: string };
 
-export type PerceptionTypeLike = { id: number; name: string };
+export type PerceptionTypeLike = OtherEntityLike;
 
 export function sumPerceptions(perceptions: Perception[]): number {
 	return roundToTwoDecimals(perceptions.reduce((sum, p) => sum + Number(p.amount || 0), 0));
@@ -33,9 +39,12 @@ export function normalizePerceptions(perceptions: Perception[]): Perception[] {
 
 export function perceptionsToRows(perceptions: Perception[]): PerceptionFormRow[] {
 	// Legacy rows with no type_id start unselected on edit — the user must pick a type (or "Otro").
+	// Keep the saved name snapshot (not '') so a type missing from the loaded catalog — catalog fetch
+	// failed, or a non-admin read was RLS-blocked — doesn't lose its name on an unrelated edit;
+	// resolvePerceptionRows overrides it with the catalog name once the type is actually found.
 	return perceptions.map((p) => ({
 		typeId: p.type_id ? String(p.type_id) : '',
-		name: '',
+		name: p.name ?? '',
 		amountStr: amountToInputString(p.amount),
 	}));
 }
@@ -45,9 +54,6 @@ function amountToInputString(amount: number): string {
 	return amount.toFixed(2).replace('.', ',');
 }
 
-// Converts form rows to persisted Perceptions; drops rows the user left completely empty.
-// Rows must already be resolved (see resolvePerceptionRows) — every non-empty row's typeId should be
-// either empty (dropped if amount is also empty) or a real numeric id, never OTHER_PERCEPTION_TYPE.
 export function rowsToPerceptions(rows: PerceptionFormRow[]): Perception[] {
 	return rows
 		.filter((r) => r.typeId.trim() !== '' || r.amountStr.trim() !== '')
@@ -72,24 +78,14 @@ export function hasInvalidPerceptionRow(rows: PerceptionFormRow[]): boolean {
 	});
 }
 
-// True for a Postgres unique-violation (23505), with a defense-in-depth message/details fallback —
-// mirrors isDuplicateTaxIdError in helpers/suppliers/suppliers.ts.
-function isDuplicateNameError(error: any): boolean {
-	if (error?.code === '23505') return true;
-	const msg = String(error?.message ?? '');
-	const details = String(error?.details ?? '');
-	const constraint = String(error?.constraint ?? '');
-	return [msg, details, constraint].some((v) => v.includes('perception_types_name_unique_idx'));
-}
-
 export async function resolvePerceptionRows<T extends PerceptionTypeLike>(
 	rows: PerceptionFormRow[],
 	existingTypes: T[],
 	createType: (name: string) => Promise<{ data: T | null; error: any }>,
-	listExisting: () => Promise<{ data: T[] | null; error: any }>
+	listExisting: () => Promise<{ data: T[] | null; error: any }>,
+	reactivateType: (id: number) => Promise<{ data: T | null; error: any }>
 ): Promise<{ rows: PerceptionFormRow[]; createdTypes: T[] }> {
-	const byId = new Map(existingTypes.map((t) => [t.id, t]));
-	const byLowerName = new Map(existingTypes.map((t) => [t.name.trim().toLowerCase(), t]));
+	let pool = [...existingTypes];
 	const createdTypes: T[] = [];
 	const resolvedRows = [...rows];
 
@@ -99,30 +95,24 @@ export async function resolvePerceptionRows<T extends PerceptionTypeLike>(
 			const trimmedName = row.name.trim();
 			if (!trimmedName) continue; // left to hasInvalidPerceptionRow to flag
 			const key = trimmedName.toLowerCase();
-			let match = byLowerName.get(key);
-			if (!match) {
-				const { data, error } = await createType(trimmedName);
-				if (data) {
-					match = data;
-				} else if (isDuplicateNameError(error)) {
-					const { data: refreshed, error: refetchError } = await listExisting();
-					const found = refetchError
-						? undefined
-						: (refreshed ?? []).find((t) => t.name.trim().toLowerCase() === key);
-					if (!found) throw error;
-					match = found;
-				} else {
-					throw error ?? new Error('No se pudo crear el tipo de percepción.');
-				}
-				byLowerName.set(key, match);
-				byId.set(match.id, match);
-				createdTypes.push(match);
+			let resolved = pool.find((t) => t.name.trim().toLowerCase() === key && t.is_active !== false);
+			if (!resolved) {
+				resolved = await resolveOtherEntity(
+					trimmedName,
+					pool,
+					createType,
+					listExisting,
+					reactivateType,
+					'perception_types_name_unique_idx'
+				);
+				pool = upsertById(pool, [resolved]);
+				createdTypes.push(resolved);
 			}
-			resolvedRows[i] = { ...row, typeId: String(match.id), name: match.name };
+			resolvedRows[i] = { ...row, typeId: String(resolved.id), name: resolved.name };
 			continue;
 		}
 		if (row.typeId === '') continue;
-		const existing = byId.get(Number(row.typeId));
+		const existing = pool.find((t) => t.id === Number(row.typeId));
 		if (existing) resolvedRows[i] = { ...row, name: existing.name };
 	}
 

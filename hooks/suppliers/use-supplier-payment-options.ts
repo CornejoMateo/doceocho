@@ -5,6 +5,7 @@ import { listCategories, type CashFlowCategory } from '@/lib/categories/categori
 import { listWorks, type Work } from '@/lib/works/works';
 import { listVoucherTypes, type VoucherType } from '@/lib/voucher-types/voucher-types';
 import { listPerceptionTypes, type PerceptionType } from '@/lib/perception-types/perception-types';
+import { upsertById } from '@/helpers/shared/resolve-other-entity';
 
 // Loaded once per dialog open; mutations don't need fresh bank accounts/methods/categories/works.
 export function useSupplierPaymentOptions(open: boolean) {
@@ -51,9 +52,19 @@ export function useSupplierPaymentOptions(open: boolean) {
 		};
 	}, [open]);
 
-	// Lets a submit flow that just created a perception type via "Otro" append it locally, without refetching.
+	// Lets a submit flow that just created/reactivated an "Otro" entity update its catalog locally,
+	// without refetching (upsert so a reactivated-and-reused entity replaces its stale local copy).
 	const addPerceptionType = (type: PerceptionType) => {
-		setPerceptionTypes((prev) => [...prev, type]);
+		setPerceptionTypes((prev) => upsertById(prev, [type]));
+	};
+	const addExpenseCategory = (category: CashFlowCategory) => {
+		setExpenseCategories((prev) => upsertById(prev, [category]));
+	};
+	const addPaymentCategory = (category: CashFlowCategory) => {
+		setPaymentCategories((prev) => upsertById(prev, [category]));
+	};
+	const addVoucherType = (voucherType: VoucherType) => {
+		setVoucherTypes((prev) => upsertById(prev, [voucherType]));
 	};
 
 	const bankAccountById = useMemo(
@@ -111,5 +122,8 @@ export function useSupplierPaymentOptions(open: boolean) {
 		perceptionTypes,
 		activePerceptionTypes,
 		addPerceptionType,
+		addExpenseCategory,
+		addPaymentCategory,
+		addVoucherType,
 	};
 }

@@ -69,6 +69,8 @@ export function AddPaymentFromExpenseDialog({
 			setPartyId={paymentsState.setPartyId}
 			categoryId={paymentsState.categoryId}
 			setCategoryId={paymentsState.setCategoryId}
+			categoryOtherName={paymentsState.categoryOtherName}
+			setCategoryOtherName={paymentsState.setCategoryOtherName}
 			description={paymentsState.description}
 			setDescription={paymentsState.setDescription}
 			amount={paymentsState.amount}

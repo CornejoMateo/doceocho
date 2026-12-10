@@ -47,6 +47,8 @@ export function FixedExpensesTab() {
 				activeCategories={expensesState.activeCategories}
 				categoryId={expensesState.categoryId}
 				setCategoryId={expensesState.setCategoryId}
+				categoryOtherName={expensesState.categoryOtherName}
+				setCategoryOtherName={expensesState.setCategoryOtherName}
 				description={expensesState.description}
 				setDescription={expensesState.setDescription}
 				netAmount={expensesState.netAmount}

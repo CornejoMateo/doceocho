@@ -107,6 +107,7 @@ export function CollectionPaymentTab({
 						hideParty={state.hideParty}
 						exportRows={state.visibleEntries}
 						exportFilenameBase={exportFilenameBase}
+						canExport={state.canExport}
 						dateFrom={state.dateFrom}
 						onDateFromChange={state.setDateFrom}
 						dateTo={state.dateTo}
@@ -194,6 +195,8 @@ export function CollectionPaymentTab({
 				setPartyId={state.setPartyId}
 				categoryId={state.categoryId}
 				setCategoryId={state.setCategoryId}
+				categoryOtherName={state.categoryOtherName}
+				setCategoryOtherName={state.setCategoryOtherName}
 				description={state.description}
 				setDescription={state.setDescription}
 				amount={state.amount}

@@ -117,6 +117,8 @@ function baseProps(over: Partial<React.ComponentProps<typeof CollectionPaymentFo
 		setPartyId: jest.fn(),
 		categoryId: '',
 		setCategoryId: jest.fn(),
+		categoryOtherName: '',
+		setCategoryOtherName: jest.fn(),
 		description: '',
 		setDescription: jest.fn(),
 		amount: '',

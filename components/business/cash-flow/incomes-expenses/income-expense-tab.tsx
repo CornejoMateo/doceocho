@@ -185,6 +185,7 @@ export function IncomeExpenseTab({
 						partyLabel={partyLabel}
 						exportRows={state.visibleEntries}
 						exportFilenameBase={exportFilenameBase}
+						canExport={state.canExport}
 						dateFrom={state.dateFrom}
 						onDateFromChange={state.setDateFrom}
 						dateTo={state.dateTo}
@@ -262,12 +263,16 @@ export function IncomeExpenseTab({
 				setVoucherNumber={state.setVoucherNumber}
 				voucherTypeId={state.voucherTypeId}
 				setVoucherTypeId={state.setVoucherTypeId}
+				voucherTypeOtherName={state.voucherTypeOtherName}
+				setVoucherTypeOtherName={state.setVoucherTypeOtherName}
 				workId={state.workId}
 				setWorkId={state.setWorkId}
 				partyId={state.partyId}
 				setPartyId={state.setPartyId}
 				categoryId={state.categoryId}
 				setCategoryId={state.setCategoryId}
+				categoryOtherName={state.categoryOtherName}
+				setCategoryOtherName={state.setCategoryOtherName}
 				description={state.description}
 				setDescription={state.setDescription}
 				netAmount={state.netAmount}

@@ -101,6 +101,12 @@ export function SupplierDetailsDialog({
 		onChanged: markDirty,
 		perceptionTypes: paymentOptions.perceptionTypes,
 		onPerceptionTypeCreated: paymentOptions.addPerceptionType,
+		expenseCategories: paymentOptions.expenseCategories,
+		onExpenseCategoryCreated: paymentOptions.addExpenseCategory,
+		paymentCategories: paymentOptions.paymentCategories,
+		onPaymentCategoryCreated: paymentOptions.addPaymentCategory,
+		voucherTypes: paymentOptions.voucherTypes,
+		onVoucherTypeCreated: paymentOptions.addVoucherType,
 	});
 
 	const dropExpandedPurchaseId = (purchaseId: number) => {
@@ -292,6 +298,9 @@ export function SupplierDetailsDialog({
 						onDateChange={forms.setPurchaseDate}
 						purchaseVoucherTypeId={forms.purchaseVoucherTypeId}
 						onVoucherTypeIdChange={forms.setPurchaseVoucherTypeId}
+						purchaseVoucherTypeOtherName={forms.purchaseVoucherTypeOtherName}
+						onVoucherTypeOtherNameChange={forms.setPurchaseVoucherTypeOtherName}
+						purchaseVoucherTypeError={forms.purchaseVoucherTypeError}
 						voucherTypes={paymentOptions.voucherTypes}
 						activeVoucherTypes={paymentOptions.activeVoucherTypes}
 						purchaseVoucherNumber={forms.purchaseVoucherNumber}
@@ -301,6 +310,9 @@ export function SupplierDetailsDialog({
 						works={paymentOptions.works}
 						purchaseCategoryId={forms.purchaseCategoryId}
 						onCategoryIdChange={forms.setPurchaseCategoryId}
+						purchaseCategoryOtherName={forms.purchaseCategoryOtherName}
+						onCategoryOtherNameChange={forms.setPurchaseCategoryOtherName}
+						purchaseCategoryError={forms.purchaseCategoryError}
 						expenseCategories={paymentOptions.expenseCategories}
 						activeExpenseCategories={paymentOptions.activeExpenseCategories}
 						purchaseDescription={forms.purchaseDescription}
@@ -357,6 +369,9 @@ export function SupplierDetailsDialog({
 						onReceiptNumberChange={forms.setPaymentReceiptNumber}
 						paymentCategoryId={forms.paymentCategoryId}
 						onCategoryIdChange={forms.setPaymentCategoryId}
+						paymentCategoryOtherName={forms.paymentCategoryOtherName}
+						onCategoryOtherNameChange={forms.setPaymentCategoryOtherName}
+						paymentCategoryError={forms.paymentCategoryError}
 						paymentCategories={paymentOptions.paymentCategories}
 						activePaymentCategories={paymentOptions.activePaymentCategories}
 						paymentDescription={forms.paymentDescription}

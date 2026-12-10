@@ -74,12 +74,16 @@ export function AddExpenseFromFixedExpenseDialog({
 			setVoucherNumber={expensesState.setVoucherNumber}
 			voucherTypeId={expensesState.voucherTypeId}
 			setVoucherTypeId={expensesState.setVoucherTypeId}
+			voucherTypeOtherName={expensesState.voucherTypeOtherName}
+			setVoucherTypeOtherName={expensesState.setVoucherTypeOtherName}
 			workId={expensesState.workId}
 			setWorkId={expensesState.setWorkId}
 			partyId={expensesState.partyId}
 			setPartyId={expensesState.setPartyId}
 			categoryId={expensesState.categoryId}
 			setCategoryId={expensesState.setCategoryId}
+			categoryOtherName={expensesState.categoryOtherName}
+			setCategoryOtherName={expensesState.setCategoryOtherName}
 			description={expensesState.description}
 			setDescription={expensesState.setDescription}
 			netAmount={expensesState.netAmount}

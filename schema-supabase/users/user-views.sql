@@ -154,6 +154,15 @@ USING (
     public.can_view('cash-flow')
 );
 
+DROP POLICY IF EXISTS "perception_types select by view" ON public.perception_types;
+CREATE POLICY "perception_types select by view"
+ON public.perception_types
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('cash-flow')
+);
+
 DROP POLICY IF EXISTS "fixed_expenses select by view" ON public.fixed_expenses;
 CREATE POLICY "fixed_expenses select by view"
 ON public.fixed_expenses
