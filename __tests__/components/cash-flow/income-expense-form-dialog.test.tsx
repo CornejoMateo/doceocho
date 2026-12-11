@@ -123,6 +123,8 @@ function baseProps(over: Partial<React.ComponentProps<typeof IncomeExpenseFormDi
 		activeBankAccounts: BANK_ACCOUNTS,
 		date: '2026-01-10',
 		setDate: jest.fn(),
+		dueDate: '',
+		setDueDate: jest.fn(),
 		voucherNumber: '',
 		setVoucherNumber: jest.fn(),
 		voucherTypeId: '',
@@ -277,6 +279,7 @@ describe('IncomeExpenseFormDialog', () => {
 			bank_account_id: null,
 			bank_account_name: null,
 			perceptions: [],
+			due_date: null,
 		};
 		render(
 			<IncomeExpenseFormDialog

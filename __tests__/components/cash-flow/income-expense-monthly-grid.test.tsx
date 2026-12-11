@@ -28,6 +28,7 @@ function makeEntry(over: Partial<IncomeExpenseEntry>): IncomeExpenseEntry {
 		bank_account_id: null,
 		bank_account_name: null,
 		perceptions: [],
+		due_date: null,
 		...over,
 	};
 }
