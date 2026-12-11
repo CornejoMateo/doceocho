@@ -434,6 +434,12 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		}
 	};
 
+	// From the "+ Nueva obra" modal: adds the new work to the list and selects it.
+	const handleWorkCreated = (work: Work) => {
+		setWorks((prev) => upsertById(prev, [work]));
+		setWorkId(String(work.id));
+	};
+
 	const uploadStagedFiles = async (staged: StagedFile[], entityId: number): Promise<number> => {
 		const uploadFile = config.attachmentsKind ? UPLOAD_FILE_BY_KIND[config.attachmentsKind] : null;
 		if (!uploadFile) return 0;
@@ -730,6 +736,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		handleAdd,
 		handleEdit,
 		handleFormOpenChange,
+		handleWorkCreated,
 		handleSubmit,
 		entryToDelete,
 		setEntryToDelete,

@@ -13,6 +13,11 @@ jest.mock('@/components/ui/use-toast', () => ({
 	useToast: () => ({ toast: mockToast }),
 }));
 
+// Non-admin by default: keeps the new "+ Nueva obra" button out of these pre-existing assertions.
+jest.mock('@/components/provider/auth-provider', () => ({
+	useAuth: () => ({ user: null }),
+}));
+
 jest.mock('@/lib/fixed-expenses/fixed-expenses', () => ({
 	listFixedExpenses: jest.fn(),
 	createFixedExpense: jest.fn(),

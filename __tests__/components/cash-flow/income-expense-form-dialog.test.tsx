@@ -11,6 +11,11 @@ import type {
 } from '@/hooks/income-expense/use-income-expense-tab';
 import { formatCurrency } from '@/utils/formats-money';
 
+// Non-admin by default: keeps the new "+ Nueva obra" button out of these pre-existing assertions.
+jest.mock('@/components/provider/auth-provider', () => ({
+	useAuth: () => ({ user: null }),
+}));
+
 jest.mock('@/components/ui/select', () => ({
 	Select: ({ children, onValueChange }: any) => (
 		<select data-testid="select-native" onChange={(e) => onValueChange?.(e.target.value)}>

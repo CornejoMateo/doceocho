@@ -490,6 +490,12 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		}
 	};
 
+	// From the "+ Nueva obra" modal: adds the new work to the list and selects it.
+	const handleWorkCreated = (work: Work) => {
+		setWorks((prev) => upsertById(prev, [work]));
+		setWorkId(String(work.id));
+	};
+
 	const uploadStagedFiles = async (staged: StagedFile[], entityId: number): Promise<number> => {
 		let failed = 0;
 		for (const entry of staged) {
@@ -762,6 +768,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		handleAdd,
 		handleEdit,
 		handleFormOpenChange,
+		handleWorkCreated,
 		handleSubmit,
 		entryToDelete,
 		setEntryToDelete,

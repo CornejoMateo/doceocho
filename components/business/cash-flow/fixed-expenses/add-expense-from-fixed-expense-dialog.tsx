@@ -110,6 +110,7 @@ export function AddExpenseFromFixedExpenseDialog({
 			stagedFiles={expensesState.stagedFiles}
 			onStagedFilesChange={expensesState.setStagedFiles}
 			descriptionMaxLength={expensesState.descriptionMaxLength}
+			onWorkCreated={expensesState.handleWorkCreated}
 		/>
 	);
 }

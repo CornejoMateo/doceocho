@@ -299,6 +299,7 @@ export function IncomeExpenseTab({
 				stagedFiles={state.stagedFiles}
 				onStagedFilesChange={state.setStagedFiles}
 				descriptionMaxLength={state.descriptionMaxLength}
+				onWorkCreated={state.handleWorkCreated}
 			/>
 
 			<ConfirmDialog

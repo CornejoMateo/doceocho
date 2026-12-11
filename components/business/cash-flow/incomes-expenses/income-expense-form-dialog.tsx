@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import {
 	Dialog,
 	DialogContent,
@@ -28,6 +31,7 @@ import {
 import { IVA_RATES } from '@/constants/cashflow/iva';
 import { formatCurrency, formatNumber } from '@/utils/formats-money';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
+import { CreateWorkModal } from '@/components/business/cash-flow/shared/create-work-modal';
 import { withInactiveSelected } from '@/utils/select-options';
 import {
 	FileAttachments,
@@ -40,6 +44,8 @@ import {
 } from '@/helpers/income-expense/perceptions';
 import type { PerceptionType } from '@/lib/perception-types/perception-types';
 import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
+import { useAuth } from '@/components/provider/auth-provider';
+import { isAdminRole } from '@/constants/users/user-role';
 
 // One permission key per kind; required map keeps every entry explicit (no hardcoded default).
 const ATTACHMENTS_EDIT_KEY: Record<'expense' | 'income', string> = {
@@ -105,6 +111,7 @@ type IncomeExpenseFormDialogProps = {
 	stagedFiles?: StagedFile[];
 	onStagedFilesChange?: (files: StagedFile[]) => void;
 	descriptionMaxLength?: number;
+	onWorkCreated?: (work: Work) => void;
 };
 
 function FieldError({ message }: { message: string }) {
@@ -169,7 +176,11 @@ export function IncomeExpenseFormDialog({
 	stagedFiles = [],
 	onStagedFilesChange,
 	descriptionMaxLength = 300,
+	onWorkCreated = () => {},
 }: IncomeExpenseFormDialogProps) {
+	const { user } = useAuth();
+	const isAdmin = isAdminRole(user?.role);
+	const [createWorkOpen, setCreateWorkOpen] = useState(false);
 	const filterWorksByParty = partyLabel === 'Cliente';
 	const selectedPartyId = partyId ? Number(partyId) : null;
 	const filteredWorks =
@@ -335,6 +346,11 @@ export function IncomeExpenseFormDialog({
 							{workId && (
 								<Button type="button" variant="outline" onClick={() => setWorkId('')}>
 									Quitar
+								</Button>
+							)}
+							{isAdmin && (
+								<Button type="button" variant="outline" onClick={() => setCreateWorkOpen(true)}>
+									+ Nueva obra
 								</Button>
 							)}
 						</div>
@@ -569,6 +585,17 @@ export function IncomeExpenseFormDialog({
 						</Button>
 					</div>
 				</form>
+				<CreateWorkModal
+					open={createWorkOpen}
+					onOpenChange={setCreateWorkOpen}
+					clientId={filterWorksByParty && selectedPartyId ? selectedPartyId : null}
+					onCreated={(work) => {
+						if (filterWorksByParty && !selectedPartyId && work.client_id != null) {
+							handlePartyChange(String(work.client_id));
+						}
+						onWorkCreated(work);
+					}}
+				/>
 			</DialogContent>
 		</Dialog>
 	);

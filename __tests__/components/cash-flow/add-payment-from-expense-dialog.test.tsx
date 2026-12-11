@@ -9,6 +9,11 @@ import { listWorks } from '@/lib/works/works';
 import { listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { listBankAccounts } from '@/lib/cash-flow/cash-flow';
 
+// Non-admin by default: keeps the new "+ Nueva obra" button out of these pre-existing assertions.
+jest.mock('@/components/provider/auth-provider', () => ({
+	useAuth: () => ({ user: null }),
+}));
+
 // Real usePayments + useCollectionPaymentTab run here; only the data-layer calls they make are mocked.
 jest.mock('@/lib/payments/payments', () => ({
 	listPayments: jest.fn(),
