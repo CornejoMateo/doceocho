@@ -43,6 +43,9 @@ interface PurchaseFormProps {
 	supplierName: string;
 	purchaseDate: string;
 	onDateChange: (value: string) => void;
+	purchaseDueDate: string;
+	onDueDateChange: (value: string) => void;
+	purchaseDueDateError: boolean;
 	purchaseVoucherTypeId: string;
 	onVoucherTypeIdChange: (value: string) => void;
 	purchaseVoucherTypeOtherName: string;
@@ -98,6 +101,9 @@ export function PurchaseForm({
 	supplierName,
 	purchaseDate,
 	onDateChange,
+	purchaseDueDate,
+	onDueDateChange,
+	purchaseDueDateError,
 	purchaseVoucherTypeId,
 	onVoucherTypeIdChange,
 	purchaseVoucherTypeOtherName,
@@ -188,64 +194,82 @@ export function PurchaseForm({
 				</DialogDescription>
 			</DialogHeader>
 			<form onSubmit={onSubmit} className="min-w-0 space-y-4">
-				<div className="space-y-2">
-					<Label htmlFor="purchase-date">Fecha</Label>
-					<Input
-						id="purchase-date"
-						type="date"
-						value={purchaseDate}
-						onChange={(e) => onDateChange(e.target.value)}
-						required
-					/>
-				</div>
-
-				<div className="space-y-2">
-					<Label htmlFor="purchase-voucher-type">Tipo de comprobante (opcional)</Label>
-					<div className="flex flex-wrap gap-2">
-						<Select
-							value={purchaseVoucherTypeId}
-							onValueChange={(v) =>
-								onVoucherTypeIdChange(v === NO_VOUCHER_TYPE ? NO_VOUCHER_TYPE : v)
-							}
-						>
-							<SelectTrigger id="purchase-voucher-type" className="min-w-0 flex-1">
-								<SelectValue placeholder="Selecciona un tipo" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value={NO_VOUCHER_TYPE}>Sin tipo de comprobante</SelectItem>
-								{voucherTypeOptions.map((voucherType) => (
-									<SelectItem key={voucherType.id} value={String(voucherType.id)}>
-										{voucherType.name}
-										{!voucherType.is_active && ' (inactivo)'}
-									</SelectItem>
-								))}
-								<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
-							</SelectContent>
-						</Select>
-						{purchaseVoucherTypeId === OTHER_ENTITY_OPTION && (
-							<Input
-								placeholder="Nombre del tipo"
-								value={purchaseVoucherTypeOtherName}
-								onChange={(e) => onVoucherTypeOtherNameChange(e.target.value)}
-								maxLength={60}
-								aria-label="Nombre del tipo de comprobante"
-								aria-invalid={purchaseVoucherTypeError}
-							/>
+				<div className="grid gap-4 sm:grid-cols-2">
+					<div className="space-y-2">
+						<Label htmlFor="purchase-voucher-type">Tipo de comprobante (opcional)</Label>
+						<div className="flex flex-wrap gap-2">
+							<Select
+								value={purchaseVoucherTypeId}
+								onValueChange={(v) =>
+									onVoucherTypeIdChange(v === NO_VOUCHER_TYPE ? NO_VOUCHER_TYPE : v)
+								}
+							>
+								<SelectTrigger id="purchase-voucher-type" className="min-w-0 flex-1">
+									<SelectValue placeholder="Selecciona un tipo" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value={NO_VOUCHER_TYPE}>Sin tipo de comprobante</SelectItem>
+									{voucherTypeOptions.map((voucherType) => (
+										<SelectItem key={voucherType.id} value={String(voucherType.id)}>
+											{voucherType.name}
+											{!voucherType.is_active && ' (inactivo)'}
+										</SelectItem>
+									))}
+									<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+								</SelectContent>
+							</Select>
+							{purchaseVoucherTypeId === OTHER_ENTITY_OPTION && (
+								<Input
+									placeholder="Nombre del tipo"
+									value={purchaseVoucherTypeOtherName}
+									onChange={(e) => onVoucherTypeOtherNameChange(e.target.value)}
+									maxLength={60}
+									aria-label="Nombre del tipo de comprobante"
+									aria-invalid={purchaseVoucherTypeError}
+								/>
+							)}
+						</div>
+						{purchaseVoucherTypeError && (
+							<p className="text-destructive text-xs">Ingresá un nombre para el tipo</p>
 						)}
 					</div>
-					{purchaseVoucherTypeError && (
-						<p className="text-destructive text-xs">Ingresá un nombre para el tipo</p>
-					)}
+					<div className="space-y-2">
+						<Label htmlFor="purchase-voucher-number">N° comprobante (opcional)</Label>
+						<Input
+							id="purchase-voucher-number"
+							value={purchaseVoucherNumber}
+							onChange={(e) => onVoucherNumberChange(e.target.value)}
+							maxLength={60}
+						/>
+					</div>
 				</div>
 
-				<div className="space-y-2">
-					<Label htmlFor="purchase-voucher-number">N° comprobante (opcional)</Label>
-					<Input
-						id="purchase-voucher-number"
-						value={purchaseVoucherNumber}
-						onChange={(e) => onVoucherNumberChange(e.target.value)}
-						maxLength={60}
-					/>
+				<div className="grid gap-4 sm:grid-cols-2">
+					<div className="space-y-2">
+						<Label htmlFor="purchase-date">Fecha</Label>
+						<Input
+							id="purchase-date"
+							type="date"
+							value={purchaseDate}
+							onChange={(e) => onDateChange(e.target.value)}
+							required
+						/>
+					</div>
+					<div className="space-y-2">
+						<Label htmlFor="purchase-due-date">Fecha de vencimiento (opcional)</Label>
+						<Input
+							id="purchase-due-date"
+							type="date"
+							value={purchaseDueDate}
+							onChange={(e) => onDueDateChange(e.target.value)}
+							aria-invalid={purchaseDueDateError}
+						/>
+						{purchaseDueDateError && (
+							<p className="text-destructive text-xs">
+								No puede ser anterior a la fecha de la compra
+							</p>
+						)}
+					</div>
 				</div>
 
 				<div className="space-y-2">

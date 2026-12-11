@@ -112,6 +112,7 @@ export function PurchaseCard({
 						<div className="min-w-0">
 							<p className="text-xs text-muted-foreground">
 								{formatDateOnly(purchase.date)}
+								{purchase.due_date && ` · Vence ${formatDateOnly(purchase.due_date)}`}
 								{purchaseFileCount > 0 && ` · ${pluralFiles(purchaseFileCount)}`}
 							</p>
 							{purchase.description && (

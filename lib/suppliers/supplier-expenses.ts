@@ -26,6 +26,7 @@ export type SupplierExpenseListItem = {
 	perceptions: Perception[];
 	perceptions_amount: number;
 	total_amount: number;
+	due_date: string | null;
 	totalPaidArs: number;
 	balanceArs: number;
 };
@@ -61,6 +62,7 @@ type ListSupplierPurchasesRow = {
 	perceptions: Perception[] | null;
 	perceptions_amount: number | string;
 	total_amount: number | string;
+	due_date: string | null;
 	total_paid_ars: number | string;
 	balance_ars: number | string;
 	total_count: number | string;
@@ -89,6 +91,7 @@ function mapListSupplierPurchasesRow(row: ListSupplierPurchasesRow): SupplierExp
 		perceptions: row.perceptions ?? [],
 		perceptions_amount: normalizeMoney(Number(row.perceptions_amount)),
 		total_amount: normalizeMoney(Number(row.total_amount)),
+		due_date: row.due_date,
 		totalPaidArs: normalizeMoney(Number(row.total_paid_ars)),
 		balanceArs: normalizeMoney(Number(row.balance_ars)),
 	};
