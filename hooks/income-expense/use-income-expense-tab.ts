@@ -162,6 +162,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [categories, setCategories] = useState<CashFlowCategory[]>([]);
 	const [voucherTypes, setVoucherTypes] = useState<VoucherType[]>([]);
 	const [works, setWorks] = useState<Work[]>([]);
+	const pinnedWorksRef = useRef<Map<number, Work>>(new Map());
 	const [parties, setParties] = useState<PartyOption[]>([]);
 	const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 	const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
@@ -216,7 +217,12 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const fetchWorks = async () => {
 		const { data, error } = await listWorks();
 		if (error) return;
-		setWorks(data ?? []);
+		const fetched = data ?? [];
+		const fetchedIds = new Set(fetched.map((w) => w.id));
+		const stillPinned = Array.from(pinnedWorksRef.current.values()).filter(
+			(w) => !fetchedIds.has(w.id)
+		);
+		setWorks([...fetched, ...stillPinned]);
 	};
 
 	const fetchParties = async () => {
@@ -436,6 +442,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 
 	// From the "+ Nueva obra" modal: adds the new work to the list and selects it.
 	const handleWorkCreated = (work: Work) => {
+		pinnedWorksRef.current.set(work.id, work);
 		setWorks((prev) => upsertById(prev, [work]));
 		setWorkId(String(work.id));
 	};

@@ -9,6 +9,7 @@ import {
 	DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { WorkForm } from '@/components/business/works/work-form';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
 import { Work } from '@/lib/works/works';
@@ -31,20 +32,48 @@ export function CreateWorkModal({ open, onOpenChange, clientId, onCreated }: Cre
 	const { toast } = useToast();
 	const needsClientPicker = clientId == null;
 	const [clients, setClients] = useState<Client[]>([]);
+	const [clientsLoading, setClientsLoading] = useState(false);
+	const [clientsLoadError, setClientsLoadError] = useState(false);
 	const [pickedClientId, setPickedClientId] = useState('');
 	const [clientError, setClientError] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const submittingRef = useRef(false);
+	const clientsRequestIdRef = useRef(0);
+
+	const fetchClients = () => {
+		const requestId = ++clientsRequestIdRef.current;
+		setClientsLoading(true);
+		setClientsLoadError(false);
+		listClients()
+			.then(({ data, error }) => {
+				if (requestId !== clientsRequestIdRef.current) return;
+				if (error || !data) {
+					setClientsLoadError(true);
+					setClients([]);
+					return;
+				}
+				setClients(data);
+			})
+			.catch(() => {
+				if (requestId !== clientsRequestIdRef.current) return;
+				setClientsLoadError(true);
+				setClients([]);
+			})
+			.finally(() => {
+				if (requestId === clientsRequestIdRef.current) setClientsLoading(false);
+			});
+	};
 
 	useEffect(() => {
 		if (!open || !needsClientPicker) return;
-		void listClients().then(({ data }) => setClients(data ?? []));
+		fetchClients();
 	}, [open, needsClientPicker]);
 
 	useEffect(() => {
 		if (!open) {
 			setPickedClientId('');
 			setClientError(false);
+			setClientsLoadError(false);
 		}
 	}, [open]);
 
@@ -117,12 +146,21 @@ export function CreateWorkModal({ open, onOpenChange, clientId, onCreated }: Cre
 								setClientError(false);
 							}}
 							options={clientOptions}
-							placeholder="Selecciona un/a cliente"
+							placeholder={clientsLoading ? 'Cargando clientes...' : 'Selecciona un/a cliente'}
 							searchPlaceholder="Buscar cliente..."
-							emptyLabel="No se encontraron clientes"
+							emptyLabel={clientsLoading ? 'Cargando clientes...' : 'No se encontraron clientes'}
 							invalid={clientError}
+							disabled={clientsLoading || clientsLoadError}
 						/>
 						{clientError && <p className="text-destructive text-xs">Elegí un cliente</p>}
+						{clientsLoadError && (
+							<div className="flex items-center gap-2">
+								<p className="text-destructive text-xs">No se pudieron cargar los clientes.</p>
+								<Button type="button" variant="outline" size="sm" onClick={fetchClients}>
+									Reintentar
+								</Button>
+							</div>
+						)}
 					</div>
 				)}
 				<WorkForm
