@@ -735,6 +735,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setPartyId: (value: string) => {
 			setPartyId(value);
 			if (!dueDateTouched) setDueDate(suggestDueDate(date, value));
+			clearError('dueDate');
 		},
 		categoryId,
 		setCategoryId: (value: string) => {

@@ -12,6 +12,7 @@ import { buildPendingExpensesXlsxTable } from '@/helpers/cash-flow/cash-flow-exp
 
 type PendingExpensesFiltersProps = {
 	exportRows: PendingExpense[];
+	canExport: boolean;
 	dateFrom: string;
 	onDateFromChange: (value: string) => void;
 	dateTo: string;
@@ -19,12 +20,21 @@ type PendingExpensesFiltersProps = {
 	workId: string;
 	onWorkIdChange: (value: string) => void;
 	works: Work[];
+	worksLoading: boolean;
+	worksError: boolean;
+	onRetryWorks: () => void;
 	supplierId: string;
 	onSupplierIdChange: (value: string) => void;
 	suppliers: { id: number; name: string }[];
+	suppliersLoading: boolean;
+	suppliersError: boolean;
+	onRetrySuppliers: () => void;
 	categoryId: string;
 	onCategoryIdChange: (value: string) => void;
 	categories: CashFlowCategory[];
+	categoriesLoading: boolean;
+	categoriesError: boolean;
+	onRetryCategories: () => void;
 	dueStatus: DueStatusFilter;
 	onDueStatusChange: (value: DueStatusFilter) => void;
 	search: string;
@@ -37,6 +47,7 @@ type PendingExpensesFiltersProps = {
 
 export function PendingExpensesFilters({
 	exportRows,
+	canExport,
 	dateFrom,
 	onDateFromChange,
 	dateTo,
@@ -44,12 +55,21 @@ export function PendingExpensesFilters({
 	workId,
 	onWorkIdChange,
 	works,
+	worksLoading,
+	worksError,
+	onRetryWorks,
 	supplierId,
 	onSupplierIdChange,
 	suppliers,
+	suppliersLoading,
+	suppliersError,
+	onRetrySuppliers,
 	categoryId,
 	onCategoryIdChange,
 	categories,
+	categoriesLoading,
+	categoriesError,
+	onRetryCategories,
 	dueStatus,
 	onDueStatusChange,
 	search,
@@ -86,7 +106,7 @@ export function PendingExpensesFilters({
 			<CashFlowExportButton
 				buildTable={() => buildPendingExpensesXlsxTable(exportRows)}
 				filenameBase="pendientes-de-pago"
-				disabled={exportRows.length === 0}
+				disabled={!canExport || exportRows.length === 0}
 			/>
 
 			<PendingExpensesFilterDialog
@@ -99,12 +119,21 @@ export function PendingExpensesFilters({
 				workId={workId}
 				onWorkIdChange={onWorkIdChange}
 				works={works}
+				worksLoading={worksLoading}
+				worksError={worksError}
+				onRetryWorks={onRetryWorks}
 				supplierId={supplierId}
 				onSupplierIdChange={onSupplierIdChange}
 				suppliers={suppliers}
+				suppliersLoading={suppliersLoading}
+				suppliersError={suppliersError}
+				onRetrySuppliers={onRetrySuppliers}
 				categoryId={categoryId}
 				onCategoryIdChange={onCategoryIdChange}
 				categories={categories}
+				categoriesLoading={categoriesLoading}
+				categoriesError={categoriesError}
+				onRetryCategories={onRetryCategories}
 				dueStatus={dueStatus}
 				onDueStatusChange={onDueStatusChange}
 				onClear={onClear}

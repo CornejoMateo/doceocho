@@ -30,12 +30,21 @@ type PendingExpensesFilterDialogProps = {
 	workId: string;
 	onWorkIdChange: (value: string) => void;
 	works: Work[];
+	worksLoading: boolean;
+	worksError: boolean;
+	onRetryWorks: () => void;
 	supplierId: string;
 	onSupplierIdChange: (value: string) => void;
 	suppliers: { id: number; name: string }[];
+	suppliersLoading: boolean;
+	suppliersError: boolean;
+	onRetrySuppliers: () => void;
 	categoryId: string;
 	onCategoryIdChange: (value: string) => void;
 	categories: CashFlowCategory[];
+	categoriesLoading: boolean;
+	categoriesError: boolean;
+	onRetryCategories: () => void;
 	dueStatus: DueStatusFilter;
 	onDueStatusChange: (value: DueStatusFilter) => void;
 	onClear: () => void;
@@ -51,6 +60,17 @@ const DUE_STATUS_LABELS: Record<DueStatusFilter, string> = {
 	due_30: 'Vence en 30 días',
 };
 
+function LookupRetry({ message, onRetry }: { message: string; onRetry: () => void }) {
+	return (
+		<div className="flex items-center justify-between gap-2 text-xs text-destructive">
+			<span>{message}</span>
+			<Button type="button" variant="outline" size="sm" onClick={onRetry}>
+				Reintentar
+			</Button>
+		</div>
+	);
+}
+
 export function PendingExpensesFilterDialog({
 	open,
 	onOpenChange,
@@ -61,12 +81,21 @@ export function PendingExpensesFilterDialog({
 	workId,
 	onWorkIdChange,
 	works,
+	worksLoading,
+	worksError,
+	onRetryWorks,
 	supplierId,
 	onSupplierIdChange,
 	suppliers,
+	suppliersLoading,
+	suppliersError,
+	onRetrySuppliers,
 	categoryId,
 	onCategoryIdChange,
 	categories,
+	categoriesLoading,
+	categoriesError,
+	onRetryCategories,
 	dueStatus,
 	onDueStatusChange,
 	onClear,
@@ -86,9 +115,10 @@ export function PendingExpensesFilterDialog({
 						<Select
 							value={supplierId || ALL}
 							onValueChange={(v) => onSupplierIdChange(v === ALL ? '' : v)}
+							disabled={suppliersError}
 						>
 							<SelectTrigger id="pending-filter-supplier">
-								<SelectValue placeholder="Todos" />
+								<SelectValue placeholder={suppliersLoading ? 'Cargando...' : 'Todos'} />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value={ALL}>Todos</SelectItem>
@@ -100,6 +130,12 @@ export function PendingExpensesFilterDialog({
 								))}
 							</SelectContent>
 						</Select>
+						{suppliersError && (
+							<LookupRetry
+								message="No se pudieron cargar los proveedores"
+								onRetry={onRetrySuppliers}
+							/>
+						)}
 					</div>
 					<div className="space-y-1">
 						<Label htmlFor="pending-filter-due-status">Estado de vencimiento</Label>
@@ -121,9 +157,13 @@ export function PendingExpensesFilterDialog({
 					</div>
 					<div className="space-y-1">
 						<Label htmlFor="pending-filter-work">Obra</Label>
-						<Select value={workId || ALL} onValueChange={(v) => onWorkIdChange(v === ALL ? '' : v)}>
+						<Select
+							value={workId || ALL}
+							onValueChange={(v) => onWorkIdChange(v === ALL ? '' : v)}
+							disabled={worksError}
+						>
 							<SelectTrigger id="pending-filter-work">
-								<SelectValue placeholder="Todas" />
+								<SelectValue placeholder={worksLoading ? 'Cargando...' : 'Todas'} />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value={ALL}>Todas</SelectItem>
@@ -134,15 +174,19 @@ export function PendingExpensesFilterDialog({
 								))}
 							</SelectContent>
 						</Select>
+						{worksError && (
+							<LookupRetry message="No se pudieron cargar las obras" onRetry={onRetryWorks} />
+						)}
 					</div>
 					<div className="space-y-1">
 						<Label htmlFor="pending-filter-category">Categoría</Label>
 						<Select
 							value={categoryId || ALL}
 							onValueChange={(v) => onCategoryIdChange(v === ALL ? '' : v)}
+							disabled={categoriesError}
 						>
 							<SelectTrigger id="pending-filter-category">
-								<SelectValue placeholder="Todas" />
+								<SelectValue placeholder={categoriesLoading ? 'Cargando...' : 'Todas'} />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value={ALL}>Todas</SelectItem>
@@ -153,6 +197,12 @@ export function PendingExpensesFilterDialog({
 								))}
 							</SelectContent>
 						</Select>
+						{categoriesError && (
+							<LookupRetry
+								message="No se pudieron cargar las categorías"
+								onRetry={onRetryCategories}
+							/>
+						)}
 					</div>
 					<div className="space-y-1">
 						<Label htmlFor="pending-filter-date-from">Fecha comprobante desde</Label>

@@ -36,12 +36,86 @@ export function usePendingExpenses() {
 	const [entries, setEntries] = useState<PendingExpense[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [loadError, setLoadError] = useState(false);
+	const [loadedOnce, setLoadedOnce] = useState(false);
 	const [suppliers, setSuppliers] = useState<{ id: number; name: string }[]>([]);
+	const [suppliersLoading, setSuppliersLoading] = useState(false);
+	const [suppliersError, setSuppliersError] = useState(false);
+	const suppliersRequestIdRef = useRef(0);
 	const [works, setWorks] = useState<Work[]>([]);
+	const [worksLoading, setWorksLoading] = useState(false);
+	const [worksError, setWorksError] = useState(false);
+	const worksRequestIdRef = useRef(0);
 	const [categories, setCategories] = useState<CashFlowCategory[]>([]);
+	const [categoriesLoading, setCategoriesLoading] = useState(false);
+	const [categoriesError, setCategoriesError] = useState(false);
+	const categoriesRequestIdRef = useRef(0);
+	const [today, setToday] = useState(() => getLocalDate());
 	const requestIdRef = useRef(0);
 
+	const refreshToday = () => {
+		const next = getLocalDate();
+		setToday((prev) => (prev === next ? prev : next));
+	};
+
+	const fetchSuppliers = async () => {
+		const requestId = ++suppliersRequestIdRef.current;
+		setSuppliersLoading(true);
+		setSuppliersError(false);
+		try {
+			const { data, error } = await listSuppliers();
+			if (error) throw error;
+			if (requestId !== suppliersRequestIdRef.current) return;
+			setSuppliers((data ?? []).map((s) => ({ id: s.id, name: getSupplierDisplayName(s) })));
+		} catch {
+			if (requestId !== suppliersRequestIdRef.current) return;
+			setSuppliersError(true);
+		} finally {
+			if (requestId === suppliersRequestIdRef.current) setSuppliersLoading(false);
+		}
+	};
+
+	const fetchWorks = async () => {
+		const requestId = ++worksRequestIdRef.current;
+		setWorksLoading(true);
+		setWorksError(false);
+		try {
+			const { data, error } = await listWorks();
+			if (error) throw error;
+			if (requestId !== worksRequestIdRef.current) return;
+			setWorks(data ?? []);
+		} catch {
+			if (requestId !== worksRequestIdRef.current) return;
+			setWorksError(true);
+		} finally {
+			if (requestId === worksRequestIdRef.current) setWorksLoading(false);
+		}
+	};
+
+	const fetchCategories = async () => {
+		const requestId = ++categoriesRequestIdRef.current;
+		setCategoriesLoading(true);
+		setCategoriesError(false);
+		try {
+			const { data, error } = await listCategories('expense');
+			if (error) throw error;
+			if (requestId !== categoriesRequestIdRef.current) return;
+			setCategories(data ?? []);
+		} catch {
+			if (requestId !== categoriesRequestIdRef.current) return;
+			setCategoriesError(true);
+		} finally {
+			if (requestId === categoriesRequestIdRef.current) setCategoriesLoading(false);
+		}
+	};
+
+	const retryFailedLookups = () => {
+		if (suppliersError) void fetchSuppliers();
+		if (worksError) void fetchWorks();
+		if (categoriesError) void fetchCategories();
+	};
+
 	const fetchEntries = async () => {
+		refreshToday();
 		const requestId = ++requestIdRef.current;
 		setLoading(true);
 		setLoadError(false);
@@ -50,6 +124,7 @@ export function usePendingExpenses() {
 			if (error) throw error;
 			if (requestId !== requestIdRef.current) return;
 			setEntries(data ?? []);
+			setLoadedOnce(true);
 		} catch (error) {
 			if (requestId !== requestIdRef.current) return;
 			setLoadError(true);
@@ -64,13 +139,16 @@ export function usePendingExpenses() {
 		}
 	};
 
+	const retryAll = () => {
+		void fetchEntries();
+		retryFailedLookups();
+	};
+
 	useEffect(() => {
 		void fetchEntries();
-		void listSuppliers().then(({ data }) =>
-			setSuppliers((data ?? []).map((s) => ({ id: s.id, name: getSupplierDisplayName(s) })))
-		);
-		void listWorks().then(({ data }) => setWorks(data ?? []));
-		void listCategories('expense').then(({ data }) => setCategories(data ?? []));
+		void fetchSuppliers();
+		void fetchWorks();
+		void fetchCategories();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
@@ -92,6 +170,20 @@ export function usePendingExpenses() {
 			.subscribe();
 		return () => {
 			supabase.removeChannel(channel);
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+
+	useEffect(() => {
+		const handleVisibilityChange = () => {
+			if (document.visibilityState === 'visible') refreshToday();
+		};
+		const handleFocus = () => refreshToday();
+		document.addEventListener('visibilitychange', handleVisibilityChange);
+		window.addEventListener('focus', handleFocus);
+		return () => {
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
+			window.removeEventListener('focus', handleFocus);
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
@@ -122,8 +214,6 @@ export function usePendingExpenses() {
 		setDateFrom('');
 		setDateTo('');
 	};
-
-	const today = useMemo(() => getLocalDate(), []);
 
 	const visibleEntries = useMemo(() => {
 		return entries.filter((entry) => {
@@ -179,16 +269,29 @@ export function usePendingExpenses() {
 		[visibleEntries]
 	);
 
+	const canExport = !loading && !loadError && loadedOnce;
+
 	return {
 		loading,
 		loadError,
+		canExport,
 		entries,
 		visibleEntries,
 		groups,
 		grandTotal,
 		suppliers,
+		suppliersLoading,
+		suppliersError,
+		retrySuppliers: fetchSuppliers,
 		works,
+		worksLoading,
+		worksError,
+		retryWorks: fetchWorks,
 		categories,
+		categoriesLoading,
+		categoriesError,
+		retryCategories: fetchCategories,
+		retryFailedLookups,
 		supplierFilter,
 		setSupplierFilter,
 		dueStatusFilter,
@@ -207,6 +310,6 @@ export function usePendingExpenses() {
 		activeFilterCount,
 		filterDialogOpen,
 		setFilterDialogOpen,
-		refetch: fetchEntries,
+		refetch: retryAll,
 	};
 }

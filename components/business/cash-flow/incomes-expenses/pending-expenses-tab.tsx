@@ -11,6 +11,7 @@ export function PendingExpensesTab() {
 		<div className="space-y-4 min-w-0">
 			<PendingExpensesFilters
 				exportRows={state.visibleEntries}
+				canExport={state.canExport}
 				dateFrom={state.dateFrom}
 				onDateFromChange={state.setDateFrom}
 				dateTo={state.dateTo}
@@ -18,12 +19,21 @@ export function PendingExpensesTab() {
 				workId={state.workFilter}
 				onWorkIdChange={state.setWorkFilter}
 				works={state.works}
+				worksLoading={state.worksLoading}
+				worksError={state.worksError}
+				onRetryWorks={state.retryWorks}
 				supplierId={state.supplierFilter}
 				onSupplierIdChange={state.setSupplierFilter}
 				suppliers={state.suppliers}
+				suppliersLoading={state.suppliersLoading}
+				suppliersError={state.suppliersError}
+				onRetrySuppliers={state.retrySuppliers}
 				categoryId={state.categoryFilter}
 				onCategoryIdChange={state.setCategoryFilter}
 				categories={state.categories}
+				categoriesLoading={state.categoriesLoading}
+				categoriesError={state.categoriesError}
+				onRetryCategories={state.retryCategories}
 				dueStatus={state.dueStatusFilter}
 				onDueStatusChange={state.setDueStatusFilter}
 				search={state.search}

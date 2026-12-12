@@ -149,6 +149,7 @@ export function usePurchasePaymentForms({
 					: ''
 			);
 		}
+		setPurchaseDueDateError(false);
 	};
 	const setPurchaseVoucherTypeId = (value: string) => {
 		setPurchaseVoucherTypeIdState(value);
