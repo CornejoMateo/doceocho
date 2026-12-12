@@ -70,6 +70,8 @@ export function AddExpenseFromFixedExpenseDialog({
 			activeBankAccounts={expensesState.activeBankAccounts}
 			date={expensesState.date}
 			setDate={expensesState.setDate}
+			dueDate={expensesState.dueDate}
+			setDueDate={expensesState.setDueDate}
 			voucherNumber={expensesState.voucherNumber}
 			setVoucherNumber={expensesState.setVoucherNumber}
 			voucherTypeId={expensesState.voucherTypeId}
@@ -110,6 +112,7 @@ export function AddExpenseFromFixedExpenseDialog({
 			stagedFiles={expensesState.stagedFiles}
 			onStagedFilesChange={expensesState.setStagedFiles}
 			descriptionMaxLength={expensesState.descriptionMaxLength}
+			onWorkCreated={expensesState.handleWorkCreated}
 		/>
 	);
 }

@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import {
 	Dialog,
 	DialogContent,
@@ -28,12 +31,15 @@ import {
 } from '@/hooks/collection-payment/use-collection-payment-tab';
 import { formatNumber } from '@/utils/formats-money';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
+import { CreateWorkModal } from '@/components/business/cash-flow/shared/create-work-modal';
 import { withInactiveSelected } from '@/utils/select-options';
 import {
 	FileAttachments,
 	type StagedFile,
 } from '@/components/business/shared/attachments/file-attachments';
 import { OTHER_ENTITY_OPTION } from '@/helpers/shared/resolve-other-entity';
+import { useAuth } from '@/components/provider/auth-provider';
+import { isAdminRole } from '@/constants/users/user-role';
 
 type CollectionPaymentFormDialogProps = {
 	open: boolean;
@@ -94,6 +100,7 @@ type CollectionPaymentFormDialogProps = {
 	// Only meaningful when attachmentsKind is set; staged-attachments-on-create.md.
 	stagedFiles?: StagedFile[];
 	onStagedFilesChange?: (files: StagedFile[]) => void;
+	onWorkCreated?: (work: Work) => void;
 };
 
 const NO_CATEGORY = '__none__';
@@ -158,7 +165,11 @@ export function CollectionPaymentFormDialog({
 	attachmentsKind,
 	stagedFiles = [],
 	onStagedFilesChange,
+	onWorkCreated = () => {},
 }: CollectionPaymentFormDialogProps) {
+	const { user } = useAuth();
+	const isAdmin = isAdminRole(user?.role);
+	const [createWorkOpen, setCreateWorkOpen] = useState(false);
 	// Works only belong to a client, so filtering by counterpart only makes sense for Cliente (not Proveedor).
 	const filterWorksByParty = partyLabel === 'Cliente';
 	const selectedPartyId = partyId ? Number(partyId) : null;
@@ -339,6 +350,11 @@ export function CollectionPaymentFormDialog({
 									Quitar
 								</Button>
 							)}
+							{isAdmin && (
+								<Button type="button" variant="outline" onClick={() => setCreateWorkOpen(true)}>
+									+ Nueva obra
+								</Button>
+							)}
 						</div>
 					</div>
 
@@ -493,6 +509,22 @@ export function CollectionPaymentFormDialog({
 						</Button>
 					</div>
 				</form>
+				<CreateWorkModal
+					open={createWorkOpen}
+					onOpenChange={setCreateWorkOpen}
+					clientId={filterWorksByParty && selectedPartyId ? selectedPartyId : null}
+					onCreated={(work) => {
+						if (
+							filterWorksByParty &&
+							!selectedPartyId &&
+							!partyDisabled &&
+							work.client_id != null
+						) {
+							handlePartyChange(String(work.client_id));
+						}
+						onWorkCreated(work);
+					}}
+				/>
 			</DialogContent>
 		</Dialog>
 	);

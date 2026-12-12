@@ -185,6 +185,7 @@ export function IncomeExpenseTab({
 						partyLabel={partyLabel}
 						exportRows={state.visibleEntries}
 						exportFilenameBase={exportFilenameBase}
+						showDueDate={attachmentsKind === 'expense'}
 						canExport={state.canExport}
 						dateFrom={state.dateFrom}
 						onDateFromChange={state.setDateFrom}
@@ -211,6 +212,7 @@ export function IncomeExpenseTab({
 						entries={state.visibleEntries}
 						loading={state.loadingList}
 						partyLabel={partyLabel}
+						showDueDate={attachmentsKind === 'expense'}
 						emptyLabel={emptyLabel}
 						onEdit={state.handleEdit}
 						onAskDelete={state.setEntryToDelete}
@@ -259,6 +261,8 @@ export function IncomeExpenseTab({
 				activeBankAccounts={state.activeBankAccounts}
 				date={state.date}
 				setDate={state.setDate}
+				dueDate={state.dueDate}
+				setDueDate={state.setDueDate}
 				voucherNumber={state.voucherNumber}
 				setVoucherNumber={state.setVoucherNumber}
 				voucherTypeId={state.voucherTypeId}
@@ -299,6 +303,7 @@ export function IncomeExpenseTab({
 				stagedFiles={state.stagedFiles}
 				onStagedFilesChange={state.setStagedFiles}
 				descriptionMaxLength={state.descriptionMaxLength}
+				onWorkCreated={state.handleWorkCreated}
 			/>
 
 			<ConfirmDialog

@@ -38,12 +38,14 @@ function toEntry(row: ExpenseWithDetails): IncomeExpenseEntry {
 		bank_account_id: row.bank_account_id,
 		bank_account_name: row.bank_account_name,
 		perceptions: row.perceptions,
+		due_date: row.due_date,
 	};
 }
 
 function toExpenseInput(input: EntrySavePayload) {
 	return {
 		date: input.date,
+		due_date: input.due_date,
 		voucher_number: input.voucher_number,
 		voucher_type_id: input.voucher_type_id,
 		work_id: input.work_id,
@@ -84,7 +86,11 @@ export function useExpenses(options?: { onCreated?: (id: number) => void }) {
 			const { data, error } = await listSuppliers();
 			if (error) return { data: null, error };
 			return {
-				data: (data ?? []).map((s) => ({ id: s.id, name: getSupplierDisplayName(s) })),
+				data: (data ?? []).map((s) => ({
+					id: s.id,
+					name: getSupplierDisplayName(s),
+					paymentTermsDays: s.payment_terms_days,
+				})),
 				error: null,
 			};
 		},

@@ -19,8 +19,10 @@ create table public.expenses (
   bank_account_id bigint null,
   perceptions jsonb not null default '[]'::jsonb,
   perceptions_amount numeric not null default 0,
+  due_date date null,
   constraint expenses_pkey primary key (id),
   constraint expenses_kind_check check (kind = 'expense'),
+  constraint expenses_due_date_check check (due_date is null or due_date >= date),
   constraint expenses_voucher_type_id_fkey foreign key (voucher_type_id) references public.voucher_types (id) on delete restrict,
   constraint expenses_work_id_fkey foreign key (work_id) references public.works (id) on delete set null,
   constraint expenses_supplier_id_fkey foreign key (supplier_id) references public.suppliers (id) on delete restrict,
@@ -326,3 +328,108 @@ create trigger trg_expenses_compute_iva_and_total
 before insert or update on public.expenses
 for each row
 execute function public.expenses_compute_iva_and_total();
+
+------ RUN PRODUCTION ------
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS due_date date null;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'expenses_due_date_check'
+          AND conrelid = 'public.expenses'::regclass
+    ) THEN
+        ALTER TABLE public.expenses
+          ADD CONSTRAINT expenses_due_date_check
+          CHECK (due_date is null or due_date >= date) NOT VALID;
+    END IF;
+END $$;
+ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_due_date_check;
+
+------ RPC: all expenses with a pending balance, across every year ("Pendientes de pago") ------
+
+CREATE OR REPLACE FUNCTION public.list_pending_expenses(
+  p_limit int DEFAULT 1000,
+  p_offset int DEFAULT 0
+)
+RETURNS TABLE (
+  id bigint,
+  date date,
+  voucher_number text,
+  voucher_type_id bigint,
+  voucher_type_name text,
+  due_date date,
+  work_id bigint,
+  work_name text,
+  supplier_id bigint,
+  supplier_name text,
+  category_id bigint,
+  category_name text,
+  total_amount numeric,
+  total_paid_ars numeric,
+  balance_ars numeric,
+  total_count bigint
+)
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+STABLE
+AS $$
+DECLARE
+  v_limit int := LEAST(GREATEST(COALESCE(p_limit, 1000), 1), 1000);
+  v_offset int := GREATEST(COALESCE(p_offset, 0), 0);
+BEGIN
+  RETURN QUERY
+  WITH payments_agg AS (
+    SELECT pp.expense_id, SUM(pp.amount) AS total_paid
+    FROM public.payments pp
+    WHERE pp.expense_id IS NOT NULL
+    GROUP BY pp.expense_id
+  ),
+  pending AS (
+    SELECT
+      e.id,
+      e.date,
+      e.voucher_number,
+      e.voucher_type_id,
+      e.due_date,
+      e.work_id,
+      e.supplier_id,
+      e.category_id,
+      e.total_amount,
+      COALESCE(pa.total_paid, 0) AS total_paid_ars,
+      e.total_amount - COALESCE(pa.total_paid, 0) AS balance_ars
+    FROM public.expenses e
+    LEFT JOIN payments_agg pa ON pa.expense_id = e.id
+    WHERE e.total_amount - COALESCE(pa.total_paid, 0) > 0
+  )
+  SELECT
+    p.id,
+    p.date,
+    p.voucher_number,
+    p.voucher_type_id,
+    vt.name AS voucher_type_name,
+    p.due_date,
+    p.work_id,
+    w.name AS work_name,
+    p.supplier_id,
+    (CASE WHEN s.id IS NULL THEN NULL ELSE COALESCE(NULLIF(TRIM(s.business_name), ''), s.name) END) AS supplier_name,
+    p.category_id,
+    c.name AS category_name,
+    p.total_amount,
+    p.total_paid_ars,
+    p.balance_ars,
+    COUNT(*) OVER() AS total_count
+  FROM pending p
+  LEFT JOIN public.voucher_types vt ON vt.id = p.voucher_type_id
+  LEFT JOIN public.works w ON w.id = p.work_id
+  LEFT JOIN public.suppliers s ON s.id = p.supplier_id
+  LEFT JOIN public.cash_flow_categories c ON c.id = p.category_id
+  ORDER BY p.date DESC, p.id DESC
+  LIMIT v_limit
+  OFFSET v_offset;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_pending_expenses(int, int) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_pending_expenses(int, int) TO authenticated;

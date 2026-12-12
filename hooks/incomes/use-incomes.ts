@@ -37,6 +37,7 @@ function toEntry(row: IncomeWithDetails): IncomeExpenseEntry {
 		bank_account_id: row.bank_account_id,
 		bank_account_name: row.bank_account_name,
 		perceptions: row.perceptions,
+		due_date: null,
 	};
 }
 

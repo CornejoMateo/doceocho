@@ -227,6 +227,7 @@ function DialogHarness() {
 			<SupplierDetailsDialog
 				supplierId={3}
 				supplierName="Vidrios SA"
+				supplierPaymentTermsDays={null}
 				open={open}
 				onOpenChange={setOpen}
 			/>
@@ -425,6 +426,7 @@ describe('SupplierDetailsDialog', () => {
 						<SupplierDetailsDialog
 							supplierId={supplierId}
 							supplierName="Vidrios SA"
+							supplierPaymentTermsDays={null}
 							open={true}
 							onOpenChange={() => {}}
 						/>

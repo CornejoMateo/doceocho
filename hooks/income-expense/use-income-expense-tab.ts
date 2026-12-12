@@ -36,7 +36,7 @@ import {
 	parseArsToNumber,
 	roundToTwoDecimals,
 } from '@/utils/formats-money';
-import { getLocalDate } from '@/utils/format-date';
+import { addDaysToDateOnly, getLocalDate } from '@/utils/format-date';
 import { FUTURE_YEARS_AHEAD, PAST_YEARS_BACK } from '@/constants/cashflow/fixed-expenses';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
 import {
@@ -57,7 +57,12 @@ const UPLOAD_FILE_BY_KIND = {
 	income: uploadFileIncome,
 } as const;
 
-export type PartyOption = { id: number; name: string; isSettled?: boolean };
+export type PartyOption = {
+	id: number;
+	name: string;
+	isSettled?: boolean;
+	paymentTermsDays?: number | null;
+};
 
 // Normalized shape shared by incomes and expenses; party_* is client/supplier depending on kind.
 export type IncomeExpenseEntry = {
@@ -82,11 +87,12 @@ export type IncomeExpenseEntry = {
 	bank_account_id: number | null;
 	bank_account_name: string | null;
 	perceptions: Perception[];
+	due_date: string | null;
 };
 
 // Boolean flags for fields that fail validation on submit; drives inline field errors in the dialog.
 export type IncomeExpenseFormErrors = Partial<
-	Record<'date' | 'netAmount' | 'perceptions' | 'category' | 'voucherType', boolean>
+	Record<'date' | 'netAmount' | 'perceptions' | 'category' | 'voucherType' | 'dueDate', boolean>
 >;
 
 // Optional overrides applied over the blank defaults when opening the create form (e.g. from a fixed expense).
@@ -113,6 +119,7 @@ export type EntrySavePayload = {
 	payment_method_id: number | null;
 	bank_account_id: number | null;
 	perceptions: Perception[];
+	due_date: string | null;
 };
 
 type UseIncomeExpenseTabConfig = {
@@ -162,6 +169,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [categories, setCategories] = useState<CashFlowCategory[]>([]);
 	const [voucherTypes, setVoucherTypes] = useState<VoucherType[]>([]);
 	const [works, setWorks] = useState<Work[]>([]);
+	const pinnedWorksRef = useRef<Map<number, Work>>(new Map());
 	const [parties, setParties] = useState<PartyOption[]>([]);
 	const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 	const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
@@ -216,7 +224,12 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const fetchWorks = async () => {
 		const { data, error } = await listWorks();
 		if (error) return;
-		setWorks(data ?? []);
+		const fetched = data ?? [];
+		const fetchedIds = new Set(fetched.map((w) => w.id));
+		const stillPinned = Array.from(pinnedWorksRef.current.values()).filter(
+			(w) => !fetchedIds.has(w.id)
+		);
+		setWorks([...fetched, ...stillPinned]);
 	};
 
 	const fetchParties = async () => {
@@ -317,6 +330,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [isFormOpen, setIsFormOpen] = useState(false);
 	const [editingEntry, setEditingEntry] = useState<IncomeExpenseEntry | null>(null);
 	const [date, setDate] = useState(getLocalDate());
+	const [dueDate, setDueDate] = useState('');
+	const [dueDateTouched, setDueDateTouched] = useState(false);
 	const [voucherNumber, setVoucherNumber] = useState('');
 	const [voucherTypeId, setVoucherTypeId] = useState('');
 	const [workId, setWorkId] = useState('');
@@ -367,8 +382,16 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const totalAmount = roundToTwoDecimals(parsedNetAmount + ivaAmount + perceptionsTotal);
 	const descriptionMaxLength = config.descriptionMaxLength ?? 300;
 
+	const suggestDueDate = (dateValue: string, partyIdValue: string): string => {
+		const termsDays = parties.find((p) => String(p.id) === partyIdValue)?.paymentTermsDays;
+		if (!dateValue || termsDays == null) return '';
+		return addDaysToDateOnly(dateValue, termsDays);
+	};
+
 	const resetForm = () => {
 		setDate(getLocalDate());
+		setDueDate('');
+		setDueDateTouched(false);
 		setVoucherNumber('');
 		setVoucherTypeId('');
 		setVoucherTypeOtherName('');
@@ -406,6 +429,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		formSessionRef.current += 1;
 		setEditingEntry(entry);
 		setDate(entry.date);
+		setDueDate(entry.due_date ?? '');
+		setDueDateTouched(true);
 		setVoucherNumber(entry.voucher_number ?? '');
 		setVoucherTypeId(entry.voucher_type_id ? String(entry.voucher_type_id) : '');
 		setVoucherTypeOtherName('');
@@ -432,6 +457,13 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			setEditingEntry(null);
 			setStagedFiles([]);
 		}
+	};
+
+	// From the "+ Nueva obra" modal: adds the new work to the list and selects it.
+	const handleWorkCreated = (work: Work) => {
+		pinnedWorksRef.current.set(work.id, work);
+		setWorks((prev) => upsertById(prev, [work]));
+		setWorkId(String(work.id));
 	};
 
 	const uploadStagedFiles = async (staged: StagedFile[], entityId: number): Promise<number> => {
@@ -464,6 +496,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		submittingRef.current = true;
 		const nextErrors: IncomeExpenseFormErrors = {};
 		if (!date) nextErrors.date = true;
+		if (dueDate && date && dueDate < date) nextErrors.dueDate = true;
 		if (!Number.isFinite(parsedNetAmount) || parsedNetAmount < 0) nextErrors.netAmount = true;
 		if (hasInvalidPerceptionRow(perceptionRows)) nextErrors.perceptions = true;
 		if (categoryId === OTHER_ENTITY_OPTION && !categoryOtherName.trim()) nextErrors.category = true;
@@ -529,6 +562,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			}
 			const payload: EntrySavePayload = {
 				date,
+				due_date: dueDate || null,
 				voucher_number: voucherNumber.trim() || null,
 				voucher_type_id: resolvedVoucherTypeId,
 				work_id: workId ? Number(workId) : null,
@@ -673,6 +707,14 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setDate: (value: string) => {
 			setDate(value);
 			clearError('date');
+			clearError('dueDate');
+			if (!dueDateTouched) setDueDate(suggestDueDate(value, partyId));
+		},
+		dueDate,
+		setDueDate: (value: string) => {
+			setDueDate(value);
+			setDueDateTouched(true);
+			clearError('dueDate');
 		},
 		voucherNumber,
 		setVoucherNumber,
@@ -690,7 +732,10 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		workId,
 		setWorkId,
 		partyId,
-		setPartyId,
+		setPartyId: (value: string) => {
+			setPartyId(value);
+			if (!dueDateTouched) setDueDate(suggestDueDate(date, value));
+		},
 		categoryId,
 		setCategoryId: (value: string) => {
 			setCategoryId(value);
@@ -730,6 +775,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		handleAdd,
 		handleEdit,
 		handleFormOpenChange,
+		handleWorkCreated,
 		handleSubmit,
 		entryToDelete,
 		setEntryToDelete,
