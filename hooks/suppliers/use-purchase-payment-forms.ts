@@ -14,7 +14,7 @@ import type { PaymentWithDetails } from '@/lib/payments/payments';
 import { uploadFileExpense } from '@/lib/expenses/files-expenses';
 import { uploadFilePayment } from '@/lib/payments/files-payments';
 import { pluralFiles, attachments, notAttachments } from '@/helpers/attachments/attachments';
-import { getLocalDate } from '@/utils/format-date';
+import { addDaysToDateOnly, getLocalDate } from '@/utils/format-date';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
 import {
 	type PerceptionFormRow,
@@ -56,6 +56,7 @@ type MutationContext = { kind: 'purchase' | 'payment'; purchaseId: number };
 
 interface UsePurchasePaymentFormsArgs {
 	supplierId: number | null;
+	supplierPaymentTermsDays: number | null;
 	onSaved: (ctx: MutationContext) => void | Promise<void>;
 	onChanged?: () => void;
 	// Catalogs owned by the caller (useSupplierPaymentOptions), used to resolve "Otro" selections.
@@ -71,6 +72,7 @@ interface UsePurchasePaymentFormsArgs {
 
 export function usePurchasePaymentForms({
 	supplierId,
+	supplierPaymentTermsDays,
 	onSaved,
 	onChanged,
 	perceptionTypes,
@@ -86,7 +88,10 @@ export function usePurchasePaymentForms({
 	const [view, setView] = useState<ViewState>('detail');
 
 	const [editingPurchase, setEditingPurchase] = useState<SupplierExpenseListItem | null>(null);
-	const [purchaseDate, setPurchaseDate] = useState(getLocalDate());
+	const [purchaseDate, setPurchaseDateState] = useState(getLocalDate());
+	const [purchaseDueDate, setPurchaseDueDateState] = useState('');
+	const [purchaseDueDateError, setPurchaseDueDateError] = useState(false);
+	const [purchaseDueDateTouched, setPurchaseDueDateTouched] = useState(false);
 	const [purchaseVoucherTypeId, setPurchaseVoucherTypeIdState] = useState(NO_VOUCHER_TYPE);
 	const [purchaseVoucherTypeOtherName, setPurchaseVoucherTypeOtherNameState] = useState('');
 	const [purchaseVoucherTypeError, setPurchaseVoucherTypeError] = useState(false);
@@ -130,6 +135,21 @@ export function usePurchasePaymentForms({
 		setPurchasePerceptionsError(false);
 	};
 
+	const setPurchaseDueDate = (value: string) => {
+		setPurchaseDueDateState(value);
+		setPurchaseDueDateError(false);
+		setPurchaseDueDateTouched(true);
+	};
+	const setPurchaseDate = (value: string) => {
+		setPurchaseDateState(value);
+		if (!purchaseDueDateTouched) {
+			setPurchaseDueDateState(
+				value && supplierPaymentTermsDays != null
+					? addDaysToDateOnly(value, supplierPaymentTermsDays)
+					: ''
+			);
+		}
+	};
 	const setPurchaseVoucherTypeId = (value: string) => {
 		setPurchaseVoucherTypeIdState(value);
 		if (value !== OTHER_ENTITY_OPTION) setPurchaseVoucherTypeOtherNameState('');
@@ -186,7 +206,9 @@ export function usePurchasePaymentForms({
 
 	const resetFormState = () => {
 		setEditingPurchase(null);
+		setPurchaseDueDateTouched(false);
 		setPurchaseDate(getLocalDate());
+		setPurchaseDueDateError(false);
 		setPurchaseVoucherTypeId(NO_VOUCHER_TYPE);
 		setPurchaseVoucherNumber('');
 		setPurchaseWorkId(NO_WORK);
@@ -230,7 +252,9 @@ export function usePurchasePaymentForms({
 
 	const handleNewPurchase = () => {
 		setEditingPurchase(null);
+		setPurchaseDueDateTouched(false);
 		setPurchaseDate(getLocalDate());
+		setPurchaseDueDateError(false);
 		setPurchaseVoucherTypeId(NO_VOUCHER_TYPE);
 		setPurchaseVoucherNumber('');
 		setPurchaseWorkId(NO_WORK);
@@ -249,6 +273,8 @@ export function usePurchasePaymentForms({
 	const handleEditPurchase = (purchase: SupplierExpenseListItem) => {
 		setEditingPurchase(purchase);
 		setPurchaseDate(purchase.date);
+		setPurchaseDueDate(purchase.due_date ?? '');
+		setPurchaseDueDateError(false);
 		setPurchaseVoucherTypeId(
 			purchase.voucher_type_id ? String(purchase.voucher_type_id) : NO_VOUCHER_TYPE
 		);
@@ -348,6 +374,16 @@ export function usePurchasePaymentForms({
 			});
 			return;
 		}
+		if (purchaseDueDate && purchaseDate && purchaseDueDate < purchaseDate) {
+			setPurchaseDueDateError(true);
+			toast({
+				title: 'Datos incompletos',
+				description: 'El vencimiento no puede ser anterior a la fecha de la compra.',
+				variant: 'destructive',
+			});
+			return;
+		}
+		setPurchaseDueDateError(false);
 		if (purchaseVoucherTypeId === OTHER_ENTITY_OPTION && !purchaseVoucherTypeOtherName.trim()) {
 			setPurchaseVoucherTypeError(true);
 			toast({
@@ -418,6 +454,7 @@ export function usePurchasePaymentForms({
 			}
 			const payload = {
 				date: purchaseDate,
+				due_date: purchaseDueDate || null,
 				voucher_number: purchaseVoucherNumber.trim() || null,
 				voucher_type_id: resolvedVoucherTypeId,
 				work_id: purchaseWorkId === NO_WORK ? null : Number(purchaseWorkId),
@@ -595,6 +632,9 @@ export function usePurchasePaymentForms({
 		editingPurchase,
 		purchaseDate,
 		setPurchaseDate,
+		purchaseDueDate,
+		setPurchaseDueDate,
+		purchaseDueDateError,
 		purchaseVoucherTypeId,
 		setPurchaseVoucherTypeId,
 		purchaseVoucherTypeOtherName,

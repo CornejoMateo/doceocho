@@ -1,5 +1,6 @@
 import type { IncomeExpenseEntry } from '@/hooks/income-expense/use-income-expense-tab';
 import type { CollectionPaymentEntry } from '@/hooks/collection-payment/use-collection-payment-tab';
+import type { PendingExpense } from '@/lib/expenses/expenses';
 import type { ExportColumn } from '@/utils/export-columns';
 import { roundToTwoDecimals } from '@/utils/formats-money';
 
@@ -62,10 +63,22 @@ export function buildPerceptionColumns(
 /** Fixed + dynamic (perceptions) columns, in export order, for Ingresos/Gastos. `partyLabel` is "Cliente"/"Proveedor". */
 export function incomeExpenseColumns(
 	partyLabel: string,
-	perceptionColumns: ExportColumn<IncomeExpenseEntry>[]
+	perceptionColumns: ExportColumn<IncomeExpenseEntry>[],
+	showDueDate = false
 ): ExportColumn<IncomeExpenseEntry>[] {
 	return [
 		{ key: 'date', label: 'Fecha', align: 'center', accessor: (e) => dateOnlyToDate(e.date) },
+		...(showDueDate
+			? [
+					{
+						key: 'dueDate',
+						label: 'Vencimiento',
+						align: 'center' as const,
+						accessor: (e: IncomeExpenseEntry) =>
+							e.due_date ? dateOnlyToDate(e.due_date) : NO_DATA_LABEL,
+					},
+				]
+			: []),
 		{ key: 'voucher', label: 'Comprobante', align: 'center', accessor: voucherCell },
 		{ key: 'party', label: partyLabel, align: 'center', accessor: (e) => e.party_name },
 		{
@@ -154,5 +167,44 @@ export function collectionPaymentColumns(
 			accessor: (e) => e.bank_account_name || NO_DATA_LABEL,
 		},
 		{ key: 'amount', label: 'Monto', align: 'right', accessor: (e) => e.amount },
+	];
+}
+
+function pendingExpenseVoucherCell(entry: PendingExpense): string {
+	if (!entry.voucher_number) return entry.voucher_type_name || NO_DATA_LABEL;
+	return entry.voucher_type_name
+		? `${entry.voucher_type_name} · ${entry.voucher_number}`
+		: entry.voucher_number;
+}
+
+/** Fixed columns, in export order, for Gastos > "Pendientes de pago" (flat, un-grouped). */
+export function pendingExpenseColumns(): ExportColumn<PendingExpense>[] {
+	return [
+		{
+			key: 'supplier',
+			label: 'Proveedor',
+			align: 'center',
+			accessor: (e) => e.supplier_name || 'Sin proveedor',
+		},
+		{
+			key: 'date',
+			label: 'Fecha comprobante',
+			align: 'center',
+			accessor: (e) => dateOnlyToDate(e.date),
+		},
+		{
+			key: 'voucher',
+			label: 'N° comprobante',
+			align: 'center',
+			accessor: pendingExpenseVoucherCell,
+		},
+		{
+			key: 'dueDate',
+			label: 'Vencimiento',
+			align: 'center',
+			accessor: (e) => (e.due_date ? dateOnlyToDate(e.due_date) : NO_DATA_LABEL),
+		},
+		{ key: 'amount', label: 'Importe', align: 'right', accessor: (e) => e.total_amount },
+		{ key: 'balance', label: 'Saldo pendiente', align: 'right', accessor: (e) => e.balance_ars },
 	];
 }

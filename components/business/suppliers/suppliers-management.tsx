@@ -3,11 +3,13 @@
 import { EditOnly } from '@/components/permissions/edit-scope';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import * as TabsPrimitive from '@radix-ui/react-tabs';
 import { useCanView } from '@/hooks/permissions/use-can-view';
 import { Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PendingExpensesTab } from '@/components/business/cash-flow/incomes-expenses/pending-expenses-tab';
 import {
 	Select,
 	SelectContent,
@@ -41,6 +43,9 @@ import { SupplierDetailsDialog } from '@/components/business/suppliers/supplier-
 import { normalize as normalizeText } from '@/utils/normalize';
 import { translateError } from '@/lib/error-translator';
 
+const SUB_TAB_TRIGGER_CLASS =
+	'shrink-0 border-b-2 border-transparent px-1 pb-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:border-primary focus-visible:text-foreground data-[state=active]:border-primary data-[state=active]:font-semibold data-[state=active]:text-foreground';
+
 export function SuppliersManagement() {
 	const { user, loading: authLoading } = useAuth();
 	const { toast } = useToast();
@@ -48,6 +53,7 @@ export function SuppliersManagement() {
 	const isAuthorized = useCanView()('cash-flow.suppliers');
 	const { suppliers, loading, error, refresh } = useSuppliers(isAuthorized);
 
+	const [activeSubTab, setActiveSubTab] = useState<'suppliers' | 'pending'>('suppliers');
 	const [search, setSearch] = useState('');
 	const [status, setStatus] = useState<SupplierStatusFilter>('active');
 	const [locality, setLocality] = useState<string>(ALL_LOCALITIES);
@@ -57,9 +63,11 @@ export function SuppliersManagement() {
 	const [toToggle, setToToggle] = useState<Supplier | null>(null);
 	const [toDelete, setToDelete] = useState<Supplier | null>(null);
 	const [busy, setBusy] = useState(false);
-	const [selectedSupplier, setSelectedSupplier] = useState<{ id: number; name: string } | null>(
-		null
-	);
+	const [selectedSupplier, setSelectedSupplier] = useState<{
+		id: number;
+		name: string;
+		paymentTermsDays: number | null;
+	} | null>(null);
 
 	const [balances, setBalances] = useState<Map<number, SupplierAccountSummary> | null>(null);
 	const [balancesLoading, setBalancesLoading] = useState(true);
@@ -237,121 +245,147 @@ export function SuppliersManagement() {
 	};
 
 	return (
-		<div className="space-y-4">
-			<div className="flex justify-end">
-				<EditOnly edit="cash-flow.suppliers">
-					<Button onClick={() => openForm(null)} className="gap-2">
-						<Plus className="h-4 w-4" />
-						Nuevo proveedor
-					</Button>
-				</EditOnly>
+		<TabsPrimitive.Root
+			value={activeSubTab}
+			onValueChange={(value) => setActiveSubTab(value as 'suppliers' | 'pending')}
+			className="space-y-4"
+		>
+			<div className="overflow-x-auto">
+				<TabsPrimitive.List className="flex w-max gap-6 border-b border-border">
+					<TabsPrimitive.Trigger value="suppliers" className={SUB_TAB_TRIGGER_CLASS}>
+						Proveedores
+					</TabsPrimitive.Trigger>
+					<TabsPrimitive.Trigger value="pending" className={SUB_TAB_TRIGGER_CLASS}>
+						Pendientes de pago
+					</TabsPrimitive.Trigger>
+				</TabsPrimitive.List>
 			</div>
 
-			<div className="flex flex-col gap-3 sm:flex-row">
-				<div className="relative flex-1">
-					<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
-						placeholder="Buscar por nombre, razón social, CUIT, rubro, email o ubicación"
-						className="pl-9"
-					/>
+			<TabsPrimitive.Content value="suppliers" className="space-y-4">
+				<div className="flex justify-end">
+					<EditOnly edit="cash-flow.suppliers">
+						<Button onClick={() => openForm(null)} className="gap-2">
+							<Plus className="h-4 w-4" />
+							Nuevo proveedor
+						</Button>
+					</EditOnly>
 				</div>
-				<Select value={status} onValueChange={(v) => setStatus(v as SupplierStatusFilter)}>
-					<SelectTrigger className="sm:w-[160px]">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						{SUPPLIER_STATUS_FILTERS.map((f) => (
-							<SelectItem key={f.value} value={f.value}>
-								{f.label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-				{(localities.length > 0 || effectiveLocality !== ALL_LOCALITIES) && (
-					<Select value={effectiveLocality} onValueChange={setLocality}>
-						<SelectTrigger className="sm:w-[180px]">
+
+				<div className="flex flex-col gap-3 sm:flex-row">
+					<div className="relative flex-1">
+						<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+						<Input
+							value={search}
+							onChange={(e) => setSearch(e.target.value)}
+							placeholder="Buscar por nombre, razón social, CUIT, rubro, email o ubicación"
+							className="pl-9"
+						/>
+					</div>
+					<Select value={status} onValueChange={(v) => setStatus(v as SupplierStatusFilter)}>
+						<SelectTrigger className="sm:w-[160px]">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value={ALL_LOCALITIES}>Todas las localidades</SelectItem>
-							{localities.map((l) => (
-								<SelectItem key={l} value={l}>
-									{l}
+							{SUPPLIER_STATUS_FILTERS.map((f) => (
+								<SelectItem key={f.value} value={f.value}>
+									{f.label}
 								</SelectItem>
 							))}
 						</SelectContent>
 					</Select>
+					{(localities.length > 0 || effectiveLocality !== ALL_LOCALITIES) && (
+						<Select value={effectiveLocality} onValueChange={setLocality}>
+							<SelectTrigger className="sm:w-[180px]">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={ALL_LOCALITIES}>Todas las localidades</SelectItem>
+								{localities.map((l) => (
+									<SelectItem key={l} value={l}>
+										{l}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
+				</div>
+
+				{loading ? (
+					<Card className="p-8 text-center text-muted-foreground">Cargando proveedores...</Card>
+				) : error ? (
+					<Card className="p-8 text-center space-y-3">
+						<p className="text-destructive">{error}</p>
+						<Button variant="outline" onClick={() => refresh()}>
+							Reintentar
+						</Button>
+					</Card>
+				) : filtered.length === 0 ? (
+					<Card className="bg-card border-border p-8 text-center text-muted-foreground">
+						{suppliers.length === 0
+							? 'Todavía no hay proveedores registrados'
+							: 'No hay proveedores que coincidan con la búsqueda'}
+					</Card>
+				) : (
+					<>
+						<SuppliersTable
+							suppliers={pageItems}
+							busy={busy}
+							onEdit={openForm}
+							onToggleActive={(supplier) => setToToggle((current) => current ?? supplier)}
+							onDelete={setToDelete}
+							onSupplierClick={(supplier) =>
+								setSelectedSupplier({
+									id: supplier.id,
+									name: getSupplierDisplayName(supplier),
+									paymentTermsDays: supplier.payment_terms_days,
+								})
+							}
+							balances={balances}
+							balancesLoading={balancesLoading}
+							balancesError={balancesError}
+						/>
+						<PaginationControls
+							currentPage={currentPage}
+							totalPages={totalPages}
+							totalItems={filtered.length}
+							itemsPerPage={SUPPLIERS_PAGE_SIZE}
+							onPageChange={setPage}
+							itemLabel="proveedores"
+						/>
+					</>
 				)}
-			</div>
 
-			{loading ? (
-				<Card className="p-8 text-center text-muted-foreground">Cargando proveedores...</Card>
-			) : error ? (
-				<Card className="p-8 text-center space-y-3">
-					<p className="text-destructive">{error}</p>
-					<Button variant="outline" onClick={() => refresh()}>
-						Reintentar
-					</Button>
-				</Card>
-			) : filtered.length === 0 ? (
-				<Card className="bg-card border-border p-8 text-center text-muted-foreground">
-					{suppliers.length === 0
-						? 'Todavía no hay proveedores registrados'
-						: 'No hay proveedores que coincidan con la búsqueda'}
-				</Card>
-			) : (
-				<>
-					<SuppliersTable
-						suppliers={pageItems}
-						busy={busy}
-						onEdit={openForm}
-						onToggleActive={(supplier) => setToToggle((current) => current ?? supplier)}
-						onDelete={setToDelete}
-						onSupplierClick={(supplier) =>
-							setSelectedSupplier({ id: supplier.id, name: getSupplierDisplayName(supplier) })
-						}
-						balances={balances}
-						balancesLoading={balancesLoading}
-						balancesError={balancesError}
-					/>
-					<PaginationControls
-						currentPage={currentPage}
-						totalPages={totalPages}
-						totalItems={filtered.length}
-						itemsPerPage={SUPPLIERS_PAGE_SIZE}
-						onPageChange={setPage}
-						itemLabel="proveedores"
-					/>
-				</>
-			)}
+				<SupplierFormDialog
+					open={isFormOpen}
+					supplier={editing}
+					onOpenChange={handleFormOpenChange}
+					onSaved={handleSaved}
+				/>
+				<SupplierToggleActiveDialog
+					supplier={toToggle}
+					loading={busy}
+					onConfirm={confirmToggleActive}
+					onCancel={() => setToToggle(null)}
+				/>
+				<SupplierDeleteDialog
+					supplier={toDelete}
+					loading={busy}
+					onConfirm={confirmDelete}
+					onCancel={() => setToDelete(null)}
+				/>
+				<SupplierDetailsDialog
+					supplierId={selectedSupplier?.id ?? null}
+					supplierName={selectedSupplier?.name ?? ''}
+					supplierPaymentTermsDays={selectedSupplier?.paymentTermsDays ?? null}
+					open={!!selectedSupplier}
+					onOpenChange={handleSupplierDetailsOpenChange}
+					onClosed={handleSupplierDetailsClosed}
+				/>
+			</TabsPrimitive.Content>
 
-			<SupplierFormDialog
-				open={isFormOpen}
-				supplier={editing}
-				onOpenChange={handleFormOpenChange}
-				onSaved={handleSaved}
-			/>
-			<SupplierToggleActiveDialog
-				supplier={toToggle}
-				loading={busy}
-				onConfirm={confirmToggleActive}
-				onCancel={() => setToToggle(null)}
-			/>
-			<SupplierDeleteDialog
-				supplier={toDelete}
-				loading={busy}
-				onConfirm={confirmDelete}
-				onCancel={() => setToDelete(null)}
-			/>
-			<SupplierDetailsDialog
-				supplierId={selectedSupplier?.id ?? null}
-				supplierName={selectedSupplier?.name ?? ''}
-				open={!!selectedSupplier}
-				onOpenChange={handleSupplierDetailsOpenChange}
-				onClosed={handleSupplierDetailsClosed}
-			/>
-		</div>
+			<TabsPrimitive.Content value="pending">
+				<PendingExpensesTab />
+			</TabsPrimitive.Content>
+		</TabsPrimitive.Root>
 	);
 }

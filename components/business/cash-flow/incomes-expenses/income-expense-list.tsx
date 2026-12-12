@@ -23,6 +23,7 @@ type IncomeExpenseListProps = {
 	loading: boolean;
 	partyLabel: string;
 	emptyLabel: string;
+	showDueDate?: boolean;
 	onEdit: (entry: IncomeExpenseEntry) => void;
 	onAskDelete: (entry: IncomeExpenseEntry) => void;
 	onAddPayment?: (entry: IncomeExpenseEntry) => void;
@@ -37,6 +38,7 @@ export function IncomeExpenseList({
 	loading,
 	partyLabel,
 	emptyLabel,
+	showDueDate = false,
 	onEdit,
 	onAskDelete,
 	onAddPayment,
@@ -156,6 +158,7 @@ export function IncomeExpenseList({
 										<TableHead className="text-center">{partyLabel}</TableHead>
 										<TableHead className="text-center">Obra</TableHead>
 										<TableHead className="text-center">Categoría</TableHead>
+										{showDueDate && <TableHead className="text-center">Vencimiento</TableHead>}
 										<TableHead className="text-center">Detalle</TableHead>
 										<TableHead className="text-center">Neto</TableHead>
 										<TableHead className="text-center">IVA</TableHead>
@@ -187,6 +190,11 @@ export function IncomeExpenseList({
 											<TableCell className="text-center">{entry.party_name}</TableCell>
 											<TableCell className="text-center">{entry.work_name || '-'}</TableCell>
 											<TableCell className="text-center">{entry.category_name}</TableCell>
+											{showDueDate && (
+												<TableCell className="text-center whitespace-nowrap">
+													{formatDateOnly(entry.due_date)}
+												</TableCell>
+											)}
 											<TableCell className="text-center max-w-[200px] truncate">
 												{entry.description || '-'}
 											</TableCell>
@@ -252,6 +260,12 @@ export function IncomeExpenseList({
 										<dt className="text-muted-foreground">Categoría</dt>
 										<dd className="text-right">{entry.category_name}</dd>
 									</div>
+									{showDueDate && (
+										<div className="flex justify-between gap-2">
+											<dt className="text-muted-foreground">Vencimiento</dt>
+											<dd className="text-right">{formatDateOnly(entry.due_date)}</dd>
+										</div>
+									)}
 									{entry.description && (
 										<div className="flex justify-between gap-2">
 											<dt className="text-muted-foreground">Detalle</dt>

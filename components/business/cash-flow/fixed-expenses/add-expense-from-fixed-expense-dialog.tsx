@@ -70,6 +70,8 @@ export function AddExpenseFromFixedExpenseDialog({
 			activeBankAccounts={expensesState.activeBankAccounts}
 			date={expensesState.date}
 			setDate={expensesState.setDate}
+			dueDate={expensesState.dueDate}
+			setDueDate={expensesState.setDueDate}
 			voucherNumber={expensesState.voucherNumber}
 			setVoucherNumber={expensesState.setVoucherNumber}
 			voucherTypeId={expensesState.voucherTypeId}

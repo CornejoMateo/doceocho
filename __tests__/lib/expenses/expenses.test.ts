@@ -27,6 +27,7 @@ describe('lib/expenses', () => {
 				{
 					id: 1,
 					date: '2026-05-10',
+					due_date: null,
 					work_id: 7,
 					supplier_id: 3,
 					category_id: 10,
@@ -158,6 +159,7 @@ describe('lib/expenses', () => {
 
 			await createExpense({
 				date: '2026-05-10',
+				due_date: null,
 				voucher_number: '  B-0001  ',
 				voucher_type_id: 1,
 				work_id: null,
@@ -183,6 +185,7 @@ describe('lib/expenses', () => {
 
 			await createExpense({
 				date: '2026-05-10',
+				due_date: null,
 				voucher_number: '   ',
 				voucher_type_id: 1,
 				work_id: null,
@@ -209,6 +212,7 @@ describe('lib/expenses', () => {
 
 			const res = await createExpense({
 				date: '2026-05-10',
+				due_date: null,
 				voucher_number: null,
 				voucher_type_id: 1,
 				work_id: null,
@@ -234,6 +238,7 @@ describe('lib/expenses', () => {
 
 			await updateExpense(5, {
 				date: '2026-05-10',
+				due_date: null,
 				voucher_number: '  C-2  ',
 				voucher_type_id: 1,
 				work_id: null,

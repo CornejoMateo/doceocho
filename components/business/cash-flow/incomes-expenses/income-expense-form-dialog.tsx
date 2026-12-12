@@ -71,6 +71,8 @@ type IncomeExpenseFormDialogProps = {
 	activeBankAccounts: BankAccount[];
 	date: string;
 	setDate: (value: string) => void;
+	dueDate: string;
+	setDueDate: (value: string) => void;
 	voucherNumber: string;
 	setVoucherNumber: (value: string) => void;
 	voucherTypeId: string;
@@ -136,6 +138,8 @@ export function IncomeExpenseFormDialog({
 	activeBankAccounts,
 	date,
 	setDate,
+	dueDate,
+	setDueDate,
 	voucherNumber,
 	setVoucherNumber,
 	voucherTypeId,
@@ -248,64 +252,144 @@ export function IncomeExpenseFormDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={onSubmit} className="min-w-0 space-y-4">
-					<div className="grid gap-4 sm:grid-cols-2">
-						<div className="space-y-2">
-							<Label htmlFor="ie-date">Fecha</Label>
-							<Input
-								id="ie-date"
-								type="date"
-								value={date}
-								onChange={(e) => setDate(e.target.value)}
-								aria-invalid={!!errors.date}
-								required
-							/>
-							{errors.date && <FieldError message="Elegí una fecha" />}
-						</div>
-						<div className="space-y-2">
-							<Label htmlFor="ie-voucher-number">N° comprobante</Label>
-							<Input
-								id="ie-voucher-number"
-								value={voucherNumber}
-								onChange={(e) => setVoucherNumber(e.target.value)}
-								maxLength={60}
-							/>
-						</div>
-					</div>
+					{attachmentsKind === 'expense' ? (
+						<>
+							<div className="grid gap-4 sm:grid-cols-2">
+								<div className="space-y-2">
+									<Label htmlFor="ie-voucher-type">Tipo de comprobante (opcional)</Label>
+									<div className="flex flex-wrap gap-2">
+										<Select
+											value={voucherTypeId}
+											onValueChange={(v) => setVoucherTypeId(v === 'none' ? '' : v)}
+										>
+											<SelectTrigger id="ie-voucher-type" className="min-w-0 flex-1">
+												<SelectValue placeholder="Selecciona un tipo" />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="none">Sin tipo de comprobante</SelectItem>
+												{voucherTypeOptions.map((voucherType) => (
+													<SelectItem key={voucherType.id} value={String(voucherType.id)}>
+														{voucherType.name}
+														{!voucherType.is_active && ' (inactivo)'}
+													</SelectItem>
+												))}
+												<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+											</SelectContent>
+										</Select>
+										{voucherTypeId === OTHER_ENTITY_OPTION && (
+											<Input
+												placeholder="Nombre del tipo"
+												value={voucherTypeOtherName}
+												onChange={(e) => setVoucherTypeOtherName(e.target.value)}
+												maxLength={60}
+												aria-label="Nombre del tipo de comprobante"
+												aria-invalid={!!errors.voucherType}
+											/>
+										)}
+									</div>
+									{errors.voucherType && <FieldError message="Ingresá un nombre para el tipo" />}
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="ie-voucher-number">N° comprobante</Label>
+									<Input
+										id="ie-voucher-number"
+										value={voucherNumber}
+										onChange={(e) => setVoucherNumber(e.target.value)}
+										maxLength={60}
+									/>
+								</div>
+							</div>
 
-					<div className="space-y-2">
-						<Label htmlFor="ie-voucher-type">Tipo de comprobante (opcional)</Label>
-						<div className="flex flex-wrap gap-2">
-							<Select
-								value={voucherTypeId}
-								onValueChange={(v) => setVoucherTypeId(v === 'none' ? '' : v)}
-							>
-								<SelectTrigger id="ie-voucher-type" className="min-w-0 flex-1">
-									<SelectValue placeholder="Selecciona un tipo" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="none">Sin tipo de comprobante</SelectItem>
-									{voucherTypeOptions.map((voucherType) => (
-										<SelectItem key={voucherType.id} value={String(voucherType.id)}>
-											{voucherType.name}
-											{!voucherType.is_active && ' (inactivo)'}
-										</SelectItem>
-									))}
-									<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
-								</SelectContent>
-							</Select>
-							{voucherTypeId === OTHER_ENTITY_OPTION && (
-								<Input
-									placeholder="Nombre del tipo"
-									value={voucherTypeOtherName}
-									onChange={(e) => setVoucherTypeOtherName(e.target.value)}
-									maxLength={60}
-									aria-label="Nombre del tipo de comprobante"
-									aria-invalid={!!errors.voucherType}
-								/>
-							)}
-						</div>
-						{errors.voucherType && <FieldError message="Ingresá un nombre para el tipo" />}
-					</div>
+							<div className="grid gap-4 sm:grid-cols-2">
+								<div className="space-y-2">
+									<Label htmlFor="ie-date">Fecha</Label>
+									<Input
+										id="ie-date"
+										type="date"
+										value={date}
+										onChange={(e) => setDate(e.target.value)}
+										aria-invalid={!!errors.date}
+										required
+									/>
+									{errors.date && <FieldError message="Elegí una fecha" />}
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="ie-due-date">Fecha de vencimiento (opcional)</Label>
+									<Input
+										id="ie-due-date"
+										type="date"
+										value={dueDate}
+										onChange={(e) => setDueDate(e.target.value)}
+										aria-invalid={!!errors.dueDate}
+									/>
+									{errors.dueDate && (
+										<FieldError message="No puede ser anterior a la fecha del comprobante" />
+									)}
+								</div>
+							</div>
+						</>
+					) : (
+						<>
+							<div className="grid gap-4 sm:grid-cols-2">
+								<div className="space-y-2">
+									<Label htmlFor="ie-date">Fecha</Label>
+									<Input
+										id="ie-date"
+										type="date"
+										value={date}
+										onChange={(e) => setDate(e.target.value)}
+										aria-invalid={!!errors.date}
+										required
+									/>
+									{errors.date && <FieldError message="Elegí una fecha" />}
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="ie-voucher-number">N° comprobante</Label>
+									<Input
+										id="ie-voucher-number"
+										value={voucherNumber}
+										onChange={(e) => setVoucherNumber(e.target.value)}
+										maxLength={60}
+									/>
+								</div>
+							</div>
+
+							<div className="space-y-2">
+								<Label htmlFor="ie-voucher-type">Tipo de comprobante (opcional)</Label>
+								<div className="flex flex-wrap gap-2">
+									<Select
+										value={voucherTypeId}
+										onValueChange={(v) => setVoucherTypeId(v === 'none' ? '' : v)}
+									>
+										<SelectTrigger id="ie-voucher-type" className="min-w-0 flex-1">
+											<SelectValue placeholder="Selecciona un tipo" />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="none">Sin tipo de comprobante</SelectItem>
+											{voucherTypeOptions.map((voucherType) => (
+												<SelectItem key={voucherType.id} value={String(voucherType.id)}>
+													{voucherType.name}
+													{!voucherType.is_active && ' (inactivo)'}
+												</SelectItem>
+											))}
+											<SelectItem value={OTHER_ENTITY_OPTION}>Otro</SelectItem>
+										</SelectContent>
+									</Select>
+									{voucherTypeId === OTHER_ENTITY_OPTION && (
+										<Input
+											placeholder="Nombre del tipo"
+											value={voucherTypeOtherName}
+											onChange={(e) => setVoucherTypeOtherName(e.target.value)}
+											maxLength={60}
+											aria-label="Nombre del tipo de comprobante"
+											aria-invalid={!!errors.voucherType}
+										/>
+									)}
+								</div>
+								{errors.voucherType && <FieldError message="Ingresá un nombre para el tipo" />}
+							</div>
+						</>
+					)}
 
 					<div className="space-y-2">
 						<Label htmlFor="ie-party">{`${partyLabel} (opcional)`}</Label>

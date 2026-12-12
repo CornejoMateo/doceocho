@@ -6,6 +6,13 @@ export function getLocalDate(date: Date | string | number = new Date()): string 
 	return format(toZonedTime(new Date(date), ARGENTINA_TIME_ZONE), 'yyyy-MM-dd');
 }
 
+export function addDaysToDateOnly(dateOnly: string, days: number): string {
+	const [y, m, d] = dateOnly.split('-').map(Number);
+	const date = new Date(Date.UTC(y, m - 1, d));
+	date.setUTCDate(date.getUTCDate() + days);
+	return date.toISOString().slice(0, 10);
+}
+
 // The method we should always use to display timestampz data
 export const formatCreatedAt = (dateValue: unknown) => {
 	if (!dateValue) return 'N/A';
