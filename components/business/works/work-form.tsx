@@ -19,9 +19,11 @@ interface WorkFormProps {
 	clientId: number;
 	onSubmit: (work: Omit<Work, 'id' | 'created_at' | 'client_id'>) => Promise<void>;
 	onCancel: () => void;
+	// Optional so existing callers that don't track a saving state are unaffected.
+	saving?: boolean;
 }
 
-export function WorkForm({ onSubmit, onCancel }: WorkFormProps) {
+export function WorkForm({ onSubmit, onCancel, saving = false }: WorkFormProps) {
 	const [formData, setFormData] = useState<Omit<Work, 'id' | 'created_at' | 'client_id'>>({
 		locality: '',
 		address: '',
@@ -36,6 +38,7 @@ export function WorkForm({ onSubmit, onCancel }: WorkFormProps) {
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
+		e.stopPropagation();
 		await onSubmit(formData);
 	};
 
@@ -166,7 +169,9 @@ export function WorkForm({ onSubmit, onCancel }: WorkFormProps) {
 				<Button type="button" variant="outline" onClick={onCancel}>
 					Cancelar
 				</Button>
-				<Button type="submit">Guardar Obra</Button>
+				<Button type="submit" disabled={saving}>
+					{saving ? 'Guardando...' : 'Guardar Obra'}
+				</Button>
 			</div>
 		</form>
 	);

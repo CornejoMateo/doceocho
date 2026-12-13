@@ -98,6 +98,7 @@ export function AddPaymentFromExpenseDialog({
 			attachmentsKind="payment"
 			stagedFiles={paymentsState.stagedFiles}
 			onStagedFilesChange={paymentsState.setStagedFiles}
+			onWorkCreated={paymentsState.handleWorkCreated}
 		/>
 	);
 }

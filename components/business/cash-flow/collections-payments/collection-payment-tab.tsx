@@ -225,6 +225,7 @@ export function CollectionPaymentTab({
 				attachmentsKind={attachmentsKind}
 				stagedFiles={state.stagedFiles}
 				onStagedFilesChange={state.setStagedFiles}
+				onWorkCreated={state.handleWorkCreated}
 			/>
 
 			<ConfirmDialog

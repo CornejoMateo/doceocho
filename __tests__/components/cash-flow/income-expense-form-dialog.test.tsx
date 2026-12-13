@@ -11,6 +11,11 @@ import type {
 } from '@/hooks/income-expense/use-income-expense-tab';
 import { formatCurrency } from '@/utils/formats-money';
 
+// Non-admin by default: keeps the new "+ Nueva obra" button out of these pre-existing assertions.
+jest.mock('@/components/provider/auth-provider', () => ({
+	useAuth: () => ({ user: null }),
+}));
+
 jest.mock('@/components/ui/select', () => ({
 	Select: ({ children, onValueChange }: any) => (
 		<select data-testid="select-native" onChange={(e) => onValueChange?.(e.target.value)}>
@@ -118,6 +123,8 @@ function baseProps(over: Partial<React.ComponentProps<typeof IncomeExpenseFormDi
 		activeBankAccounts: BANK_ACCOUNTS,
 		date: '2026-01-10',
 		setDate: jest.fn(),
+		dueDate: '',
+		setDueDate: jest.fn(),
 		voucherNumber: '',
 		setVoucherNumber: jest.fn(),
 		voucherTypeId: '',
@@ -272,6 +279,7 @@ describe('IncomeExpenseFormDialog', () => {
 			bank_account_id: null,
 			bank_account_name: null,
 			perceptions: [],
+			due_date: null,
 		};
 		render(
 			<IncomeExpenseFormDialog

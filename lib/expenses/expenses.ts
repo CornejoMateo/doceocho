@@ -22,6 +22,7 @@ export type Expense = {
 	bank_account_id: number | null;
 	perceptions: Perception[];
 	perceptions_amount: number;
+	due_date: string | null;
 };
 
 export type ExpenseWithDetails = Expense & {
@@ -48,6 +49,7 @@ export type ExpenseInput = {
 	payment_method_id: number | null;
 	bank_account_id: number | null;
 	perceptions: Perception[];
+	due_date: string | null;
 };
 
 const TABLE = 'expenses';
@@ -127,6 +129,69 @@ export async function updateExpense(
 		.select()
 		.single();
 	return { data, error };
+}
+
+export type PendingExpense = {
+	id: number;
+	date: string;
+	voucher_number: string | null;
+	voucher_type_id: number | null;
+	voucher_type_name: string | null;
+	due_date: string | null;
+	work_id: number | null;
+	work_name: string | null;
+	supplier_id: number | null;
+	supplier_name: string | null;
+	category_id: number | null;
+	category_name: string | null;
+	total_amount: number;
+	total_paid_ars: number;
+	balance_ars: number;
+};
+
+const PENDING_EXPENSES_PAGE_SIZE = 1000;
+
+export async function listPendingExpenses(): Promise<{
+	data: PendingExpense[] | null;
+	error: any;
+}> {
+	const supabase = getSupabaseClient();
+	const all: PendingExpense[] = [];
+	let offset = 0;
+
+	while (true) {
+		const { data, error } = await supabase.rpc('list_pending_expenses', {
+			p_limit: PENDING_EXPENSES_PAGE_SIZE,
+			p_offset: offset,
+		});
+		if (error) return { data: null, error };
+
+		const page = (data ?? []) as any[];
+		all.push(
+			...page.map((row) => ({
+				id: Number(row.id),
+				date: row.date,
+				voucher_number: row.voucher_number,
+				voucher_type_id: row.voucher_type_id === null ? null : Number(row.voucher_type_id),
+				voucher_type_name: row.voucher_type_name,
+				due_date: row.due_date,
+				work_id: row.work_id === null ? null : Number(row.work_id),
+				work_name: row.work_name,
+				supplier_id: row.supplier_id === null ? null : Number(row.supplier_id),
+				supplier_name: row.supplier_name,
+				category_id: row.category_id === null ? null : Number(row.category_id),
+				category_name: row.category_name,
+				total_amount: Number(row.total_amount),
+				total_paid_ars: Number(row.total_paid_ars),
+				balance_ars: Number(row.balance_ars),
+			}))
+		);
+
+		if (page.length < PENDING_EXPENSES_PAGE_SIZE) break;
+		offset += PENDING_EXPENSES_PAGE_SIZE;
+	}
+
+	return { data: all, error: null };
 }
 
 const STORAGE_BUCKET = 'suppliers-files';

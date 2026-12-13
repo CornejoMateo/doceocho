@@ -38,6 +38,7 @@ type TabValue = 'pending' | 'paid';
 interface SupplierDetailsDialogProps {
 	supplierId: number | null;
 	supplierName: string;
+	supplierPaymentTermsDays: number | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onClosed?: (changed: boolean) => void;
@@ -46,6 +47,7 @@ interface SupplierDetailsDialogProps {
 export function SupplierDetailsDialog({
 	supplierId,
 	supplierName,
+	supplierPaymentTermsDays,
 	open,
 	onOpenChange,
 	onClosed,
@@ -97,6 +99,7 @@ export function SupplierDetailsDialog({
 
 	const forms = usePurchasePaymentForms({
 		supplierId,
+		supplierPaymentTermsDays,
 		onSaved: refreshAfterMutation,
 		onChanged: markDirty,
 		perceptionTypes: paymentOptions.perceptionTypes,
@@ -296,6 +299,9 @@ export function SupplierDetailsDialog({
 						supplierName={supplierName}
 						purchaseDate={forms.purchaseDate}
 						onDateChange={forms.setPurchaseDate}
+						purchaseDueDate={forms.purchaseDueDate}
+						onDueDateChange={forms.setPurchaseDueDate}
+						purchaseDueDateError={forms.purchaseDueDateError}
 						purchaseVoucherTypeId={forms.purchaseVoucherTypeId}
 						onVoucherTypeIdChange={forms.setPurchaseVoucherTypeId}
 						purchaseVoucherTypeOtherName={forms.purchaseVoucherTypeOtherName}
