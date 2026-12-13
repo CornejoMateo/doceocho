@@ -22,8 +22,9 @@ AS $$
     FROM public.incomes i
     WHERE extract(year from i.date)::int = p_year
     UNION ALL
+    -- expense_net includes perceptions, so expense_net + expense_iva = total_amount
     SELECT extract(month from e.date)::int, e.work_id,
-           0, 0, e.net_amount, e.iva_amount, 0, 0
+           0, 0, e.total_amount - e.iva_amount, e.iva_amount, 0, 0
     FROM public.expenses e
     WHERE extract(year from e.date)::int = p_year
     UNION ALL
