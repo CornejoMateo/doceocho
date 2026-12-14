@@ -130,7 +130,7 @@ create table public.kanban_board_members (
   user_id uuid null,
   constraint kanban_board_members_pkey primary key (id),
   constraint kanban_board_members_board_id_fkey foreign KEY (board_id) references kanban_boards (id) on delete CASCADE,
-  constraint kanban_board_members_user_id_fkey foreign KEY (user_id) references users (uid_user) on update CASCADE
+  constraint kanban_board_members_user_id_fkey foreign KEY (user_id) references users (uid_user) on update CASCADE on delete CASCADE
 ) TABLESPACE pg_default;
 
 CREATE INDEX IF NOT EXISTS idx_kanban_board_members_board ON kanban_board_members(board_id);
@@ -424,3 +424,11 @@ CREATE INDEX idx_files_card ON kanban_files(kanban_card_id);
 
 create index if not exists kanban_cards_title_trgm_idx on public.kanban_cards using gin (title gin_trgm_ops);
 create index if not exists kanban_cards_description_trgm_idx on public.kanban_cards using gin (description gin_trgm_ops);
+
+------ RUN IN PRODUCTION -------
+-- Existing databases: add missing ON DELETE CASCADE to kanban_board_members_user_id_fkey.
+alter table public.kanban_board_members
+  drop constraint if exists kanban_board_members_user_id_fkey,
+  add constraint kanban_board_members_user_id_fkey
+    foreign key (user_id) references public.users (uid_user)
+    on update cascade on delete cascade;
