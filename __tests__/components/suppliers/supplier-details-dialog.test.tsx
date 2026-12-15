@@ -154,6 +154,8 @@ const purchaseA = {
 	perceptions: [],
 	perceptions_amount: 0,
 	total_amount: 3000,
+	due_date: null,
+	iva_month: '2026-01',
 	totalPaidArs: 0,
 	balanceArs: 3000,
 };

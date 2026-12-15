@@ -113,6 +113,7 @@ function mockExpense(over: Partial<IncomeExpenseEntry> = {}): IncomeExpenseEntry
 		bank_account_name: 'Banco Nación - Cuenta principal',
 		perceptions: [],
 		due_date: null,
+		iva_month: '2026-04',
 		...over,
 	};
 }

@@ -41,6 +41,7 @@ function makePurchase(over: Partial<SupplierExpenseListItem> = {}): SupplierExpe
 		perceptions_amount: 0,
 		total_amount: 1000,
 		due_date: null,
+		iva_month: '2026-01',
 		totalPaidArs: 0,
 		balanceArs: 1000,
 		...over,
