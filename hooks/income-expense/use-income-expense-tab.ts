@@ -36,7 +36,7 @@ import {
 	parseArsToNumber,
 	roundToTwoDecimals,
 } from '@/utils/formats-money';
-import { addDaysToDateOnly, getLocalDate } from '@/utils/format-date';
+import { addDaysToDateOnly, getLocalDate, getLocalMonth } from '@/utils/format-date';
 import { FUTURE_YEARS_AHEAD, PAST_YEARS_BACK } from '@/constants/cashflow/fixed-expenses';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
 import {
@@ -89,6 +89,7 @@ export type IncomeExpenseEntry = {
 	bank_account_name: string | null;
 	perceptions: Perception[];
 	due_date: string | null;
+	iva_month: string;
 };
 
 // Boolean flags for fields that fail validation on submit; drives inline field errors in the dialog.
@@ -121,6 +122,7 @@ export type EntrySavePayload = {
 	bank_account_id: number | null;
 	perceptions: Perception[];
 	due_date: string | null;
+	iva_month: string;
 };
 
 type UseIncomeExpenseTabConfig = {
@@ -345,6 +347,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [ivaPercent, setIvaPercent] = useState<number>(IVA_RATES[0]);
 	const [paymentMethodId, setPaymentMethodId] = useState('none');
 	const [bankAccountId, setBankAccountId] = useState('none');
+	const [ivaMonth, setIvaMonth] = useState(getLocalMonth());
 	const [perceptionRows, setPerceptionRows] = useState<PerceptionFormRow[]>([]);
 	const [saving, setSaving] = useState(false);
 	const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
@@ -405,6 +408,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setIvaPercent(IVA_RATES[0]);
 		setPaymentMethodId('none');
 		setBankAccountId('none');
+		setIvaMonth(getLocalMonth());
 		setPerceptionRows([]);
 		setErrors({});
 		setStagedFiles([]);
@@ -444,6 +448,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setIvaPercent(entry.iva_percent);
 		setPaymentMethodId(entry.payment_method_id ? String(entry.payment_method_id) : 'none');
 		setBankAccountId(entry.bank_account_id ? String(entry.bank_account_id) : 'none');
+		setIvaMonth(entry.iva_month);
 		setPerceptionRows(perceptionsToRows(entry.perceptions));
 		setErrors({});
 		setStagedFiles([]);
@@ -577,6 +582,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 				payment_method_id: paymentMethodId === 'none' ? null : Number(paymentMethodId),
 				bank_account_id: bankAccountId === 'none' ? null : Number(bankAccountId),
 				perceptions: rowsToPerceptions(resolvedPerceptionRows),
+				iva_month: ivaMonth,
 			};
 			if (editingEntry) {
 				const { error } = await config.updateEntry(editingEntry.id, payload);
@@ -771,6 +777,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setPaymentMethodId,
 		bankAccountId,
 		setBankAccountId,
+		ivaMonth,
+		setIvaMonth,
 		saving,
 		stagedFiles,
 		setStagedFiles,

@@ -428,6 +428,28 @@ FOR DELETE
 TO authenticated
 USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
 
+DROP POLICY IF EXISTS "iva_monthly insert by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly insert by edit"
+ON public.iva_monthly
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['cash-flow.vat-settlement']));
+
+DROP POLICY IF EXISTS "iva_monthly update by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly update by edit"
+ON public.iva_monthly
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow.vat-settlement']))
+WITH CHECK (public.can_edit_any(array['cash-flow.vat-settlement']));
+
+DROP POLICY IF EXISTS "iva_monthly delete by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly delete by edit"
+ON public.iva_monthly
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow.vat-settlement']));
+
 DROP POLICY IF EXISTS "suppliers insert by edit" ON public.suppliers;
 CREATE POLICY "suppliers insert by edit"
 ON public.suppliers
@@ -1169,6 +1191,39 @@ AS RESTRICTIVE
 FOR DELETE
 TO authenticated
 USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict read by view" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict read by view"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['cash-flow.vat-settlement']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict insert by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict insert by edit"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['cash-flow.vat-settlement']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict update by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict update by edit"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow.vat-settlement']))
+WITH CHECK (public.edit_allowed(array['cash-flow.vat-settlement']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict delete by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict delete by edit"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow.vat-settlement']));
 
 DROP POLICY IF EXISTS "suppliers restrict read by view" ON public.suppliers;
 CREATE POLICY "suppliers restrict read by view"

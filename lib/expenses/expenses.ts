@@ -23,6 +23,7 @@ export type Expense = {
 	perceptions: Perception[];
 	perceptions_amount: number;
 	due_date: string | null;
+	iva_month: string;
 };
 
 export type ExpenseWithDetails = Expense & {
@@ -50,6 +51,7 @@ export type ExpenseInput = {
 	bank_account_id: number | null;
 	perceptions: Perception[];
 	due_date: string | null;
+	iva_month: string;
 };
 
 const TABLE = 'expenses';

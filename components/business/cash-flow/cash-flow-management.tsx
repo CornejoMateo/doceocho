@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOptimizedRealtime } from '@/hooks/use-optimized-realtime';
 import { BankAccount, listBankAccounts } from '@/lib/cash-flow/cash-flow';
@@ -15,6 +14,7 @@ import { IncomesTab } from '@/components/business/cash-flow/incomes-expenses/inc
 import { ExpensesTab } from '@/components/business/cash-flow/incomes-expenses/expenses-tab';
 import { CollectionsTab } from '@/components/business/cash-flow/collections-payments/collections-tab';
 import { PaymentsTab } from '@/components/business/cash-flow/collections-payments/payments-tab';
+import { IvaTab } from '@/components/business/cash-flow/iva/iva-tab';
 import { CASH_FLOW_TABS, CashFlowTabValue } from '@/constants/cashflow/tabs';
 import { useCanView } from '@/hooks/permissions/use-can-view';
 import { EditScope } from '@/components/permissions/edit-scope';
@@ -103,6 +103,13 @@ export function CashFlowManagement() {
 					</EditScope>
 				</TabsContent>
 
+				<TabsContent value="vat-settlement" className="space-y-6 min-w-0">
+					<EditScope edit="cash-flow.vat-settlement">
+						<CashFlowTabHeader value="vat-settlement" />
+						<IvaTab />
+					</EditScope>
+				</TabsContent>
+
 				{Object.entries(CATEGORY_TABS).map(([tabValue, config]) => {
 					const categoriesConfig = (
 						<CategoriesConfig
@@ -128,33 +135,13 @@ export function CashFlowManagement() {
 									<ExpensesTab categoriesConfig={categoriesConfig} />
 								) : tabValue === 'collections' ? (
 									<CollectionsTab categoriesConfig={categoriesConfig} />
-								) : tabValue === 'payments' ? (
-									<PaymentsTab categoriesConfig={categoriesConfig} />
 								) : (
-									<Card className="p-12 bg-card border-border text-center">
-										<p className="text-muted-foreground">Próximamente</p>
-									</Card>
+									<PaymentsTab categoriesConfig={categoriesConfig} />
 								)}
 							</EditScope>
 						</TabsContent>
 					);
 				})}
-
-				{CASH_FLOW_TABS.filter(
-					(tab) =>
-						tab.value !== 'summary' &&
-						tab.value !== 'bank-accounts' &&
-						tab.value !== 'checking-accounts' &&
-						tab.value !== 'suppliers' &&
-						!(tab.value in CATEGORY_TABS)
-				).map((tab) => (
-					<TabsContent key={tab.value} value={tab.value} className="space-y-6">
-						<CashFlowTabHeader value={tab.value} />
-						<Card className="p-12 bg-card border-border text-center">
-							<p className="text-muted-foreground">Próximamente</p>
-						</Card>
-					</TabsContent>
-				))}
 			</Tabs>
 		</div>
 	);

@@ -26,6 +26,7 @@ import {
 } from '@/hooks/suppliers/use-purchase-payment-forms';
 import { withInactiveSelected } from '@/utils/select-options';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
+import { IvaMonthField } from '@/components/business/cash-flow/shared/iva-month-field';
 import {
 	FileAttachments,
 	type StagedFile,
@@ -89,6 +90,8 @@ interface PurchaseFormProps {
 	onPaymentMethodChange: (value: string) => void;
 	paymentMethods: PaymentMethod[];
 	activePaymentMethods: PaymentMethod[];
+	purchaseIvaMonth: string;
+	onIvaMonthChange: (value: string) => void;
 	isSubmitting: boolean;
 	stagedFiles: StagedFile[];
 	onStagedChange: (files: StagedFile[]) => void;
@@ -147,6 +150,8 @@ export function PurchaseForm({
 	onPaymentMethodChange,
 	paymentMethods,
 	activePaymentMethods,
+	purchaseIvaMonth,
+	onIvaMonthChange,
 	isSubmitting,
 	stagedFiles,
 	onStagedChange,
@@ -330,6 +335,12 @@ export function PurchaseForm({
 						<p className="text-destructive text-xs">Ingresá un nombre para la categoría</p>
 					)}
 				</div>
+
+				<IvaMonthField
+					id="purchase-iva-month"
+					value={purchaseIvaMonth}
+					onChange={onIvaMonthChange}
+				/>
 
 				<div className="space-y-2">
 					<Label htmlFor="purchase-description">Detalle</Label>

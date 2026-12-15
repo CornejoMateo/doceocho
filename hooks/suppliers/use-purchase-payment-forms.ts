@@ -14,7 +14,7 @@ import type { PaymentWithDetails } from '@/lib/payments/payments';
 import { uploadFileExpense } from '@/lib/expenses/files-expenses';
 import { uploadFilePayment } from '@/lib/payments/files-payments';
 import { pluralFiles, attachments, notAttachments } from '@/helpers/attachments/attachments';
-import { addDaysToDateOnly, getLocalDate } from '@/utils/format-date';
+import { addDaysToDateOnly, getLocalDate, getLocalMonth } from '@/utils/format-date';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
 import {
 	type PerceptionFormRow,
@@ -104,6 +104,7 @@ export function usePurchasePaymentForms({
 	const [purchaseNetAmount, setPurchaseNetAmount] = useState('');
 	const [purchaseIvaPercent, setPurchaseIvaPercent] = useState<number>(IVA_RATES[0]);
 	const [purchaseBankAccountId, setPurchaseBankAccountId] = useState(NO_BANK_ACCOUNT);
+	const [purchaseIvaMonth, setPurchaseIvaMonth] = useState(getLocalMonth());
 	// Optional in both create and edit, so "Sin medio" is always a rendered SelectItem.
 	const [purchasePaymentMethodId, setPurchasePaymentMethodId] = useState(NO_PAYMENT_METHOD);
 	const [purchasePerceptionRows, setPurchasePerceptionRows] = useState<PerceptionFormRow[]>([]);
@@ -219,6 +220,7 @@ export function usePurchasePaymentForms({
 		setPurchaseIvaPercent(IVA_RATES[0]);
 		setPurchaseBankAccountId(NO_BANK_ACCOUNT);
 		setPurchasePaymentMethodId(NO_PAYMENT_METHOD);
+		setPurchaseIvaMonth(getLocalMonth());
 		setPurchasePerceptionRows([]);
 		setPurchasePerceptionsError(false);
 		setActivePurchaseForPayment(null);
@@ -265,6 +267,7 @@ export function usePurchasePaymentForms({
 		setPurchaseIvaPercent(IVA_RATES[0]);
 		setPurchaseBankAccountId(NO_BANK_ACCOUNT);
 		setPurchasePaymentMethodId(NO_PAYMENT_METHOD);
+		setPurchaseIvaMonth(getLocalMonth());
 		setPurchasePerceptionRows([]);
 		setPurchasePerceptionsError(false);
 		setStagedPurchaseFiles([]);
@@ -293,6 +296,7 @@ export function usePurchasePaymentForms({
 		);
 		setPurchasePerceptionRows(perceptionsToRows(purchase.perceptions));
 		setPurchasePerceptionsError(false);
+		setPurchaseIvaMonth(purchase.iva_month);
 		setStagedPurchaseFiles([]);
 		setView('purchase-form');
 	};
@@ -470,6 +474,7 @@ export function usePurchasePaymentForms({
 				bank_account_id:
 					purchaseBankAccountId === NO_BANK_ACCOUNT ? null : Number(purchaseBankAccountId),
 				perceptions: rowsToPerceptions(resolvedPurchasePerceptionRows),
+				iva_month: purchaseIvaMonth,
 			};
 			if (editingPurchase) {
 				const { error } = await updateExpense(editingPurchase.id, {
@@ -662,6 +667,8 @@ export function usePurchasePaymentForms({
 		setPurchaseBankAccountId,
 		purchasePaymentMethodId,
 		setPurchasePaymentMethodId,
+		purchaseIvaMonth,
+		setPurchaseIvaMonth,
 		purchasePerceptionRows,
 		purchasePerceptionsError,
 		addPurchasePerceptionRow,

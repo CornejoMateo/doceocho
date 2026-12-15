@@ -6,6 +6,10 @@ export function getLocalDate(date: Date | string | number = new Date()): string 
 	return format(toZonedTime(new Date(date), ARGENTINA_TIME_ZONE), 'yyyy-MM-dd');
 }
 
+export function getLocalMonth(date: Date | string | number = new Date()): string {
+	return format(toZonedTime(new Date(date), ARGENTINA_TIME_ZONE), 'yyyy-MM');
+}
+
 export function addDaysToDateOnly(dateOnly: string, days: number): string {
 	const [y, m, d] = dateOnly.split('-').map(Number);
 	const date = new Date(Date.UTC(y, m - 1, d));

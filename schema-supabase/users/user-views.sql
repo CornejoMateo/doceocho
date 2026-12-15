@@ -172,6 +172,15 @@ USING (
     public.can_view('cash-flow')
 );
 
+DROP POLICY IF EXISTS "iva_monthly select by view" ON public.iva_monthly;
+CREATE POLICY "iva_monthly select by view"
+ON public.iva_monthly
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('cash-flow.vat-settlement')
+);
+
 DROP POLICY IF EXISTS "suppliers select by view" ON public.suppliers;
 CREATE POLICY "suppliers select by view"
 ON public.suppliers

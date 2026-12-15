@@ -20,8 +20,10 @@ create table public.expenses (
   perceptions jsonb not null default '[]'::jsonb,
   perceptions_amount numeric not null default 0,
   due_date date null,
+  iva_month text not null,
   constraint expenses_pkey primary key (id),
   constraint expenses_kind_check check (kind = 'expense'),
+  constraint expenses_iva_month_format_check check (iva_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
   constraint expenses_due_date_check check (due_date is null or due_date >= date),
   constraint expenses_voucher_type_id_fkey foreign key (voucher_type_id) references public.voucher_types (id) on delete restrict,
   constraint expenses_work_id_fkey foreign key (work_id) references public.works (id) on delete set null,
@@ -50,6 +52,7 @@ create index expenses_supplier_id_idx on public.expenses (supplier_id);
 create index expenses_category_id_idx on public.expenses (category_id);
 create index expenses_payment_method_id_idx on public.expenses (payment_method_id);
 create index expenses_bank_account_id_idx on public.expenses (bank_account_id);
+create index expenses_iva_month_idx on public.expenses (iva_month);
 
 ------ TRIGGER: DB IS SOURCE OF TRUTH FOR IVA/TOTAL, IGNORES CLIENT-SENT VALUES ------
 
@@ -433,3 +436,27 @@ $$;
 
 REVOKE ALL ON FUNCTION public.list_pending_expenses(int, int) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.list_pending_expenses(int, int) TO authenticated;
+
+------ RUN PRODUCTION: IVA MONTH (run this whole block once on an existing table) ------
+
+ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS iva_month text null;
+
+UPDATE public.expenses SET iva_month = to_char(date, 'YYYY-MM') WHERE iva_month IS NULL;
+
+ALTER TABLE public.expenses ALTER COLUMN iva_month SET NOT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'expenses_iva_month_format_check'
+          AND conrelid = 'public.expenses'::regclass
+    ) THEN
+        ALTER TABLE public.expenses
+          ADD CONSTRAINT expenses_iva_month_format_check
+          CHECK (iva_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$') NOT VALID;
+    END IF;
+END $$;
+ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_iva_month_format_check;
+
+create index if not exists expenses_iva_month_idx on public.expenses (iva_month);

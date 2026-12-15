@@ -32,6 +32,7 @@ import { IVA_RATES } from '@/constants/cashflow/iva';
 import { formatCurrency, formatNumber } from '@/utils/formats-money';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
 import { CreateWorkModal } from '@/components/business/cash-flow/shared/create-work-modal';
+import { IvaMonthField } from '@/components/business/cash-flow/shared/iva-month-field';
 import { withInactiveSelected } from '@/utils/select-options';
 import {
 	FileAttachments,
@@ -106,6 +107,8 @@ type IncomeExpenseFormDialogProps = {
 	setPaymentMethodId: (value: string) => void;
 	bankAccountId: string;
 	setBankAccountId: (value: string) => void;
+	ivaMonth: string;
+	setIvaMonth: (value: string) => void;
 	saving: boolean;
 	onSubmit: (e: React.FormEvent) => void;
 	errors: IncomeExpenseFormErrors;
@@ -173,6 +176,8 @@ export function IncomeExpenseFormDialog({
 	setPaymentMethodId,
 	bankAccountId,
 	setBankAccountId,
+	ivaMonth,
+	setIvaMonth,
 	saving,
 	onSubmit,
 	errors,
@@ -478,6 +483,8 @@ export function IncomeExpenseFormDialog({
 						</div>
 						{errors.category && <FieldError message="Ingresá un nombre para la categoría" />}
 					</div>
+
+					<IvaMonthField id="ie-iva-month" value={ivaMonth} onChange={setIvaMonth} />
 
 					<div className="space-y-2">
 						<Label htmlFor="ie-description">Detalle</Label>
