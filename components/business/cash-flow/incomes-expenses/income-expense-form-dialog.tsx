@@ -50,8 +50,8 @@ import { isAdminRole } from '@/constants/users/user-role';
 
 // One permission key per kind; required map keeps every entry explicit (no hardcoded default).
 const ATTACHMENTS_EDIT_KEY: Record<'expense' | 'income', string> = {
-	expense: 'cash-flow.expenses',
-	income: 'cash-flow.incomes',
+	expense: 'cash-flow',
+	income: 'cash-flow',
 };
 
 type IncomeExpenseFormDialogProps = {

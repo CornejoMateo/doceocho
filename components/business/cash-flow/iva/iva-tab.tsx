@@ -138,8 +138,8 @@ function DateCell({ value, editable, saving, onSave }: DateCellProps) {
 }
 
 export function IvaTab() {
-	// Same permission mechanism as the other cash-flow tabs; EditScope already scopes this to vat-settlement.
-	const isAdmin = useScopedCanEdit('cash-flow.vat-settlement');
+	// Same permission mechanism as the other cash-flow tabs; EditScope already scopes this to cash-flow.
+	const isAdmin = useScopedCanEdit('cash-flow');
 	const state = useIva();
 
 	return (

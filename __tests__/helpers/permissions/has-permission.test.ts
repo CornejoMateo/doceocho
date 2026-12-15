@@ -6,18 +6,11 @@ describe('hasPermission (server-side check for API routes)', () => {
 	});
 
 	test('edit: any of the listed permissions is enough', () => {
-		const check = { edit: ['clients.balances', 'cash-flow.checking-accounts'] };
+		const check = { edit: ['clients.balances', 'cash-flow'] };
 
 		expect(hasPermission('Admin', null, null, check)).toBe(true);
 		expect(hasPermission('Taller', null, null, check)).toBe(false);
-		expect(
-			hasPermission(
-				'Taller',
-				['cash-flow', 'cash-flow.checking-accounts'],
-				['cash-flow.checking-accounts'],
-				check
-			)
-		).toBe(true);
+		expect(hasPermission('Taller', ['cash-flow'], ['cash-flow'], check)).toBe(true);
 	});
 
 	test('a customized admin loses what was taken away', () => {

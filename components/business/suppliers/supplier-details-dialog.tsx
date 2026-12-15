@@ -246,7 +246,7 @@ export function SupplierDetailsDialog({
 											onFilterToChange={setFilterTo}
 											onClear={clearFilters}
 										/>
-										<EditOnly edit="cash-flow.suppliers">
+										<EditOnly edit="cash-flow">
 											<Button
 												size="sm"
 												className="min-h-11 gap-2 sm:min-h-9"
@@ -261,7 +261,7 @@ export function SupplierDetailsDialog({
 									{noPurchasesAtAll ? (
 										<Card className="space-y-3 p-6 text-center text-sm text-muted-foreground">
 											<p>Este proveedor no tiene compras registradas.</p>
-											<EditOnly edit="cash-flow.suppliers">
+											<EditOnly edit="cash-flow">
 												<Button
 													size="sm"
 													className="min-h-11 gap-2 sm:min-h-9"

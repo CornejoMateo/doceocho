@@ -34,7 +34,8 @@ function CashFlowTabHeader({ value }: { value: CashFlowTabValue }) {
 export function CashFlowManagement() {
 	const [activeTab, setActiveTab] = useState<CashFlowTabValue>('summary');
 	const canView = useCanView();
-	const visibleTabs = CASH_FLOW_TABS.filter((tab) => canView(`cash-flow.${tab.value}`));
+	// One permission for the whole module: once in, all tabs show.
+	const visibleTabs = canView('cash-flow') ? CASH_FLOW_TABS : [];
 	// A hidden tab can never be the open one; fall back to the first the user can see.
 	const currentTab = visibleTabs.some((tab) => tab.value === activeTab)
 		? activeTab
@@ -80,7 +81,7 @@ export function CashFlowManagement() {
 				</TabsContent>
 
 				<TabsContent value="bank-accounts" className="space-y-6">
-					<EditScope edit="cash-flow.bank-accounts">
+					<EditScope edit="cash-flow">
 						<CashFlowTabHeader value="bank-accounts" />
 						<BankAccountsTab
 							bankAccounts={bankAccounts}
@@ -90,21 +91,21 @@ export function CashFlowManagement() {
 				</TabsContent>
 
 				<TabsContent value="suppliers" className="space-y-6">
-					<EditScope edit="cash-flow.suppliers">
+					<EditScope edit="cash-flow">
 						<CashFlowTabHeader value="suppliers" />
 						<SuppliersManagement />
 					</EditScope>
 				</TabsContent>
 
 				<TabsContent value="checking-accounts" className="space-y-6">
-					<EditScope edit="cash-flow.checking-accounts">
+					<EditScope edit="cash-flow">
 						<CashFlowTabHeader value="checking-accounts" />
 						<CheckingAccountsTab />
 					</EditScope>
 				</TabsContent>
 
 				<TabsContent value="vat-settlement" className="space-y-6 min-w-0">
-					<EditScope edit="cash-flow.vat-settlement">
+					<EditScope edit="cash-flow">
 						<CashFlowTabHeader value="vat-settlement" />
 						<IvaTab />
 					</EditScope>
@@ -122,7 +123,7 @@ export function CashFlowManagement() {
 					);
 					return (
 						<TabsContent key={tabValue} value={tabValue} className="space-y-6 min-w-0">
-							<EditScope edit={`cash-flow.${tabValue}`}>
+							<EditScope edit="cash-flow">
 								<CashFlowTabHeader value={tabValue as CashFlowTabValue} />
 								{tabValue === 'fixed-expenses' ? (
 									<>

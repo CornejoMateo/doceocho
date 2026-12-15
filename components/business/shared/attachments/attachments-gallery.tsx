@@ -63,7 +63,6 @@ interface AttachmentsGalleryProps {
 	onCountChange?: (count: number) => void;
 	preloadedFiles?: FileExpense[] | FilePayment[] | FileIncome[];
 	readOnly?: boolean;
-	/** Permission key that governs deleting a file, e.g. "cash-flow" or "cash-flow.suppliers". */
 	editKey: string;
 }
 
