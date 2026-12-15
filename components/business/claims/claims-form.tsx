@@ -21,6 +21,7 @@ import {
 	CommandItem,
 } from '@/components/ui/command';
 import { Client } from '@/lib/clients/clients';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 import { Work } from '@/lib/works/works';
 
 const NO_WORK_VALUE = '__none__';
@@ -58,9 +59,7 @@ export function ClaimsForm({
 		setSelected(match);
 	}, [clients, formData.client_id]);
 
-	const selectedClientLabel = selected
-		? `${selected.name || ''} ${selected.last_name || ''}`.trim() || 'Cliente sin nombre'
-		: 'Seleccionar cliente...';
+	const selectedClientLabel = selected ? getClientDisplayName(selected) : 'Seleccionar cliente...';
 
 	const selectedWorkId = formData.selected_work_id || null;
 
@@ -83,9 +82,9 @@ export function ClaimsForm({
 								<CommandEmpty>No encontrado</CommandEmpty>
 
 								{clients.map((client) => {
-									const fullName =
-										`${client.name || ''} ${client.last_name || ''}`.trim() || 'Cliente sin nombre';
-									const searchableValue = `${fullName} ${client.phone_number || ''}`;
+									const displayName = getClientDisplayName(client);
+									const secondaryName = getClientSecondaryName(client);
+									const searchableValue = `${displayName} ${secondaryName || ''} ${client.phone_number || ''}`;
 
 									return (
 										<CommandItem
@@ -97,7 +96,12 @@ export function ClaimsForm({
 												setOpen(false);
 											}}
 										>
-											{fullName}
+											<div className="flex flex-col">
+												<span>{displayName}</span>
+												{secondaryName && (
+													<span className="text-xs text-muted-foreground">{secondaryName}</span>
+												)}
+											</div>
 										</CommandItem>
 									);
 								})}

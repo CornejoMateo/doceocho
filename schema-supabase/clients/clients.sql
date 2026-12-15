@@ -10,6 +10,11 @@ create table public.clients (
   contact_method text null,
   referred_to text null,
   identity_number text null,
+  fiscal_address text null,
+  work_address text null,
+  business_name text null,
+  payer_name text null,
+  payer_phone_number text null,
   constraint clients_pkey primary key (id),
   constraint clients_identity_number_key unique (identity_number)
 ) TABLESPACE pg_default;
@@ -75,3 +80,17 @@ create index if not exists clients_name_trgm_idx on public.clients using gin (na
 create index if not exists clients_last_name_trgm_idx on public.clients using gin (last_name gin_trgm_ops);
 create index if not exists clients_locality_trgm_idx on public.clients using gin (locality gin_trgm_ops);
 create index if not exists clients_identity_number_trgm_idx on public.clients using gin (identity_number gin_trgm_ops);
+create index if not exists clients_business_name_trgm_idx on public.clients using gin (business_name gin_trgm_ops);
+
+------ RUN PRODUCTION ------
+
+alter table public.clients
+  add column fiscal_address text null,
+  add column work_address text null;
+
+alter table public.clients
+  add column business_name text null,
+  add column payer_name text null,
+  add column payer_phone_number text null;
+
+create index if not exists clients_business_name_trgm_idx on public.clients using gin (business_name gin_trgm_ops);

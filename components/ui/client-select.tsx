@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Client, listClients } from '@/lib/clients/clients';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 interface ClientSelectProps {
 	value?: number | null;
@@ -22,10 +23,6 @@ interface ClientSelectProps {
 	placeholder?: string;
 	disabled?: boolean;
 }
-
-const formatClientName = (client: Client): string => {
-	return [client.last_name, client.name].filter(Boolean).join(' ');
-};
 
 export function ClientSelect({
 	value,
@@ -60,7 +57,8 @@ export function ClientSelect({
 	const filteredClients = clients.filter(
 		(client) =>
 			client.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			client.last_name?.toLowerCase().includes(searchTerm.toLowerCase())
+			client.last_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+			client.business_name?.toLowerCase().includes(searchTerm.toLowerCase())
 	);
 
 	return (
@@ -73,7 +71,7 @@ export function ClientSelect({
 					className="w-full justify-between"
 					disabled={disabled}
 				>
-					{selectedClient ? formatClientName(selectedClient) : placeholder}
+					{selectedClient ? getClientDisplayName(selectedClient) : placeholder}
 					<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 				</Button>
 			</PopoverTrigger>
@@ -92,24 +90,32 @@ export function ClientSelect({
 						) : (
 							<>
 								<CommandGroup>
-									{filteredClients.map((client) => (
-										<CommandItem
-											key={client.id}
-											value={client.id.toString()}
-											onSelect={() => {
-												onValueChange(client.id, formatClientName(client));
-												setOpen(false);
-											}}
-										>
-											{formatClientName(client)}
-											<Check
-												className={cn(
-													'ml-auto h-4 w-4',
-													value === client.id ? 'opacity-100' : 'opacity-0'
-												)}
-											/>
-										</CommandItem>
-									))}
+									{filteredClients.map((client) => {
+										const secondaryName = getClientSecondaryName(client);
+										return (
+											<CommandItem
+												key={client.id}
+												value={client.id.toString()}
+												onSelect={() => {
+													onValueChange(client.id, getClientDisplayName(client));
+													setOpen(false);
+												}}
+											>
+												<div className="flex flex-col">
+													<span>{getClientDisplayName(client)}</span>
+													{secondaryName && (
+														<span className="text-xs text-muted-foreground">{secondaryName}</span>
+													)}
+												</div>
+												<Check
+													className={cn(
+														'ml-auto h-4 w-4',
+														value === client.id ? 'opacity-100' : 'opacity-0'
+													)}
+												/>
+											</CommandItem>
+										);
+									})}
 								</CommandGroup>
 								{onManualInput && (
 									<CommandGroup>

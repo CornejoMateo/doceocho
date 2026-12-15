@@ -13,6 +13,7 @@ import {
 	updateIncome,
 } from '@/lib/incomes/incomes';
 import { listClients } from '@/lib/clients/clients';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 function toEntry(row: IncomeWithDetails): IncomeExpenseEntry {
 	return {
@@ -84,7 +85,8 @@ export function useIncomes() {
 			return {
 				data: (data ?? []).map((c) => ({
 					id: c.id,
-					name: `${c.name || ''} ${c.last_name || ''}`.trim() || 'Cliente sin nombre',
+					name: getClientDisplayName(c),
+					sublabel: getClientSecondaryName(c) ?? undefined,
 				})),
 				error: null,
 			};

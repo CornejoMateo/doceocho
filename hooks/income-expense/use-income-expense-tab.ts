@@ -60,6 +60,7 @@ const UPLOAD_FILE_BY_KIND = {
 export type PartyOption = {
 	id: number;
 	name: string;
+	sublabel?: string;
 	isSettled?: boolean;
 	paymentTermsDays?: number | null;
 };

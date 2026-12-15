@@ -361,7 +361,7 @@ describe('useCollections', () => {
 
 			const res = await result.current.listParties();
 
-			expect(res.data).toEqual([{ id: 3, name: 'Juan Perez' }]);
+			expect(res.data).toEqual([{ id: 3, name: 'Perez Juan' }]);
 		});
 
 		it('falls back to a placeholder name when the client has no name at all', async () => {

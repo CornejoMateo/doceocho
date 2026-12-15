@@ -13,6 +13,11 @@ export async function createClientAction(clientData: {
 	contact_method?: string | null;
 	referred_to?: string | null;
 	identity_number?: string | null;
+	fiscal_address?: string | null;
+	work_address?: string | null;
+	business_name?: string | null;
+	payer_name?: string | null;
+	payer_phone_number?: string | null;
 }) {
 	try {
 		const name = clientData.name?.trim();

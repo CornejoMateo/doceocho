@@ -21,6 +21,7 @@ import {
 } from '@/lib/balances/balance_transactions';
 import { getBalancesByClientId } from '@/lib/balances/balances';
 import { listClients } from '@/lib/clients/clients';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 import { formatDateOnly } from '@/utils/format-date';
 
 function toGeneralEntry(row: CollectionWithDetails): CollectionPaymentEntry {
@@ -152,7 +153,8 @@ export function useCollections() {
 			return {
 				data: (data ?? []).map((c) => ({
 					id: c.id,
-					name: `${c.name || ''} ${c.last_name || ''}`.trim() || 'Cliente sin nombre',
+					name: getClientDisplayName(c),
+					sublabel: getClientSecondaryName(c) ?? undefined,
 				})),
 				error: null,
 			};

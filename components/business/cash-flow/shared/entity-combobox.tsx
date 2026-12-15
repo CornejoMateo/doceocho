@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-export type EntityComboboxOption = { id: number; label: string };
+export type EntityComboboxOption = { id: number; label: string; sublabel?: string | null };
 
 type EntityComboboxProps = {
 	value: string;
@@ -70,13 +70,18 @@ export function EntityCombobox({
 								<CommandItem
 									key={option.id}
 									value={String(option.id)}
-									keywords={[option.label]}
+									keywords={option.sublabel ? [option.label, option.sublabel] : [option.label]}
 									onSelect={() => {
 										onValueChange(String(option.id));
 										setOpen(false);
 									}}
 								>
-									{option.label}
+									<div className="flex flex-col">
+										<span>{option.label}</span>
+										{option.sublabel && (
+											<span className="text-xs text-muted-foreground">{option.sublabel}</span>
+										)}
+									</div>
 									<Check
 										className={cn(
 											'ml-auto h-4 w-4',
