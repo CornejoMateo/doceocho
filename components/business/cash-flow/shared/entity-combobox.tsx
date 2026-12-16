@@ -14,7 +14,12 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-export type EntityComboboxOption = { id: number; label: string; sublabel?: string | null };
+export type EntityComboboxOption = {
+	id: number;
+	label: string;
+	sublabel?: string | null;
+	keywords?: string[];
+};
 
 type EntityComboboxProps = {
 	value: string;
@@ -26,7 +31,24 @@ type EntityComboboxProps = {
 	disabled?: boolean;
 	id?: string;
 	invalid?: boolean;
+	// Overrides the default token filter; same signature cmdk's Command `filter` prop expects.
+	filter?: (value: string, search: string, keywords?: string[]) => number;
 };
+
+// Strips accents and lowercases, so search is accent- and case-insensitive.
+function normalize(text: string): string {
+	return text
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase();
+}
+
+function tokenFilter(value: string, search: string, keywords?: string[]): number {
+	const tokens = normalize(search).trim().split(/\s+/).filter(Boolean);
+	if (tokens.length === 0) return 1;
+	const haystack = normalize([value, ...(keywords ?? [])].join(' '));
+	return tokens.every((token) => haystack.includes(token)) ? 1 : 0;
+}
 
 // Generic searchable Popover+Command select, shared by party (client/supplier) and work pickers.
 export function EntityCombobox({
@@ -39,6 +61,7 @@ export function EntityCombobox({
 	disabled = false,
 	id,
 	invalid = false,
+	filter = tokenFilter,
 }: EntityComboboxProps) {
 	const [open, setOpen] = useState(false);
 	const selected = options.find((option) => String(option.id) === value);
@@ -61,7 +84,7 @@ export function EntityCombobox({
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-				<Command>
+				<Command filter={filter}>
 					<CommandInput placeholder={searchPlaceholder} />
 					<CommandList>
 						<CommandEmpty>{emptyLabel}</CommandEmpty>
@@ -70,7 +93,11 @@ export function EntityCombobox({
 								<CommandItem
 									key={option.id}
 									value={String(option.id)}
-									keywords={option.sublabel ? [option.label, option.sublabel] : [option.label]}
+									keywords={[
+										option.label,
+										...(option.sublabel ? [option.sublabel] : []),
+										...(option.keywords ?? []),
+									]}
 									onSelect={() => {
 										onValueChange(String(option.id));
 										setOpen(false);

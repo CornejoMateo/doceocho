@@ -190,6 +190,33 @@ USING (
     public.can_view('cash-flow')
 );
 
+DROP POLICY IF EXISTS "files_expenses select by view" ON public.files_expenses;
+CREATE POLICY "files_expenses select by view"
+ON public.files_expenses
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('cash-flow')
+);
+
+DROP POLICY IF EXISTS "files_incomes select by view" ON public.files_incomes;
+CREATE POLICY "files_incomes select by view"
+ON public.files_incomes
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('cash-flow')
+);
+
+DROP POLICY IF EXISTS "files_payments select by view" ON public.files_payments;
+CREATE POLICY "files_payments select by view"
+ON public.files_payments
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('cash-flow')
+);
+
 DROP POLICY IF EXISTS "employees select by view" ON public.employees;
 CREATE POLICY "employees select by view"
 ON public.employees

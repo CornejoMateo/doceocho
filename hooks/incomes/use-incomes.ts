@@ -13,7 +13,11 @@ import {
 	updateIncome,
 } from '@/lib/incomes/incomes';
 import { listClients } from '@/lib/clients/clients';
-import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	getClientSearchKeywords,
+} from '@/lib/clients/display-name';
 
 function toEntry(row: IncomeWithDetails): IncomeExpenseEntry {
 	return {
@@ -89,6 +93,7 @@ export function useIncomes() {
 					id: c.id,
 					name: getClientDisplayName(c),
 					sublabel: getClientSecondaryName(c) ?? undefined,
+					keywords: getClientSearchKeywords(c),
 				})),
 				error: null,
 			};

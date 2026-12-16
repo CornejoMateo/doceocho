@@ -14,11 +14,15 @@ export function useSupplierPaymentOptions(open: boolean) {
 	const [expenseCategories, setExpenseCategories] = useState<CashFlowCategory[]>([]);
 	const [paymentCategories, setPaymentCategories] = useState<CashFlowCategory[]>([]);
 	const [works, setWorks] = useState<Work[]>([]);
+	// Works created inline (via addWork) during this dialog session, kept separate so a late listWorks response can't drop them.
+	const [createdWorks, setCreatedWorks] = useState<Work[]>([]);
 	const [voucherTypes, setVoucherTypes] = useState<VoucherType[]>([]);
 	const [perceptionTypes, setPerceptionTypes] = useState<PerceptionType[]>([]);
 
 	useEffect(() => {
 		if (!open) return;
+		// New dialog session: drop any works created in a previous session, not ones about to be created in this one.
+		setCreatedWorks([]);
 		let cancelled = false;
 		(async () => {
 			const [
@@ -66,9 +70,9 @@ export function useSupplierPaymentOptions(open: boolean) {
 	const addVoucherType = (voucherType: VoucherType) => {
 		setVoucherTypes((prev) => upsertById(prev, [voucherType]));
 	};
-	// Same upsert pattern, for a work created inline from the purchase form's "+ Nueva obra" modal.
+
 	const addWork = (work: Work) => {
-		setWorks((prev) => upsertById(prev, [work]));
+		setCreatedWorks((prev) => upsertById(prev, [work]));
 	};
 
 	const bankAccountById = useMemo(
@@ -91,6 +95,11 @@ export function useSupplierPaymentOptions(open: boolean) {
 		() => paymentMethods.filter((method) => method.is_active),
 		[paymentMethods]
 	);
+	// Fetched catalog plus any inline-created work still missing from it; fetched row wins if the id already exists.
+	const visibleWorks = useMemo(() => {
+		const missing = createdWorks.filter((work) => !works.some((w) => w.id === work.id));
+		return [...works, ...missing];
+	}, [works, createdWorks]);
 	const activeExpenseCategories = useMemo(
 		() => expenseCategories.filter((category) => category.is_active),
 		[expenseCategories]
@@ -120,7 +129,7 @@ export function useSupplierPaymentOptions(open: boolean) {
 		activeExpenseCategories,
 		paymentCategories,
 		activePaymentCategories,
-		works,
+		works: visibleWorks,
 		voucherTypes,
 		activeVoucherTypes,
 		perceptionTypes,

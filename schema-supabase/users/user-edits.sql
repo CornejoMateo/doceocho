@@ -503,6 +503,72 @@ FOR DELETE
 TO authenticated
 USING (public.can_edit_any(array['cash-flow']));
 
+DROP POLICY IF EXISTS "files_expenses insert by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses insert by edit"
+ON public.files_expenses
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_expenses update by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses update by edit"
+ON public.files_expenses
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_expenses delete by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses delete by edit"
+ON public.files_expenses
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_incomes insert by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes insert by edit"
+ON public.files_incomes
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_incomes update by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes update by edit"
+ON public.files_incomes
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_incomes delete by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes delete by edit"
+ON public.files_incomes
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_payments insert by edit" ON public.files_payments;
+CREATE POLICY "files_payments insert by edit"
+ON public.files_payments
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_payments update by edit" ON public.files_payments;
+CREATE POLICY "files_payments update by edit"
+ON public.files_payments
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_payments delete by edit" ON public.files_payments;
+CREATE POLICY "files_payments delete by edit"
+ON public.files_payments
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']));
+
 DROP POLICY IF EXISTS "employees insert by edit" ON public.employees;
 CREATE POLICY "employees insert by edit"
 ON public.employees
@@ -1196,6 +1262,105 @@ WITH CHECK (public.edit_allowed(array['cash-flow']));
 DROP POLICY IF EXISTS "suppliers restrict delete by edit" ON public.suppliers;
 CREATE POLICY "suppliers restrict delete by edit"
 ON public.suppliers
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_expenses restrict read by view" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict read by view"
+ON public.files_expenses
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_expenses restrict insert by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict insert by edit"
+ON public.files_expenses
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_expenses restrict update by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict update by edit"
+ON public.files_expenses
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_expenses restrict delete by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict delete by edit"
+ON public.files_expenses
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_incomes restrict read by view" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict read by view"
+ON public.files_incomes
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_incomes restrict insert by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict insert by edit"
+ON public.files_incomes
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_incomes restrict update by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict update by edit"
+ON public.files_incomes
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_incomes restrict delete by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict delete by edit"
+ON public.files_incomes
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_payments restrict read by view" ON public.files_payments;
+CREATE POLICY "files_payments restrict read by view"
+ON public.files_payments
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_payments restrict insert by edit" ON public.files_payments;
+CREATE POLICY "files_payments restrict insert by edit"
+ON public.files_payments
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_payments restrict update by edit" ON public.files_payments;
+CREATE POLICY "files_payments restrict update by edit"
+ON public.files_payments
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "files_payments restrict delete by edit" ON public.files_payments;
+CREATE POLICY "files_payments restrict delete by edit"
+ON public.files_payments
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated

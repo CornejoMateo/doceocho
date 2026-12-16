@@ -12,11 +12,15 @@ create table if not exists public.iva_monthly (
   constraint iva_monthly_pkey primary key (id),
   constraint iva_monthly_year_month_key unique (year, month),
   constraint iva_monthly_month_check check (month between 1 and 12),
-  constraint iva_monthly_year_check check (year between 2000 and 2100),
+  constraint iva_monthly_year_check check (year between 2000 and 2200),
   constraint iva_monthly_opening_balance_decimals_check check (opening_balance = round(opening_balance, 2)),
   constraint iva_monthly_correction_amount_decimals_check check (correction_amount = round(correction_amount, 2)),
   constraint iva_monthly_paid_amount_check check (paid_amount >= 0 and paid_amount = round(paid_amount, 2))
 ) TABLESPACE pg_default;
+
+-- Idempotent widen for databases created before the 2000..2200 range (re-runnable).
+ALTER TABLE public.iva_monthly DROP CONSTRAINT IF EXISTS iva_monthly_year_check;
+ALTER TABLE public.iva_monthly ADD CONSTRAINT iva_monthly_year_check CHECK (year between 2000 and 2200);
 
 ------ INDEXES ------
 

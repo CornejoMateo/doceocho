@@ -100,7 +100,8 @@ export function computeVatAnnualSummary(months: VatMonthResult[]): VatAnnualSumm
 		yearBalance: roundToTwoDecimals(totalInputVat - totalOutputVat),
 		totalAmountDue,
 		totalPaid,
-		outstandingAmount: roundToTwoDecimals(totalAmountDue - totalPaid),
+		// Sum of each month's own outstanding, not due-minus-paid overall: a month's overpayment can't offset another month's debt.
+		outstandingAmount: roundToTwoDecimals(sum(months, (m) => m.outstanding)),
 		monthsPayable: months.filter((m) => m.balance < 0).length,
 		monthsInCredit: months.filter((m) => m.balance > 0).length,
 	};

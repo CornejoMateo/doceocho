@@ -130,3 +130,12 @@ export const parseToday = (value: string) => {
 	const [y, m, d] = value.split('-').map(Number);
 	return new Date(y, m - 1, d);
 };
+
+/** Returns true when the value is a real 'YYYY-MM' month, year between 2000 and 2200. */
+export function isValidIvaMonth(value: string | null | undefined): boolean {
+	if (!value) return false;
+	const match = /^([0-9]{4})-(0[1-9]|1[0-2])$/.exec(value);
+	if (!match) return false;
+	const year = Number(match[1]);
+	return year >= 2000 && year <= 2200;
+}

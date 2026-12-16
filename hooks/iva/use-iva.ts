@@ -61,15 +61,20 @@ export function useIva() {
 	const [monthlyRows, setMonthlyRows] = useState<IvaMonthlyRow[]>([]);
 	const [prevSummaryRows, setPrevSummaryRows] = useState<IvaSummaryRow[]>([]);
 	const [prevMonthlyRows, setPrevMonthlyRows] = useState<IvaMonthlyRow[]>([]);
-	// Identifies the cell currently being saved, e.g. '3-correction_amount', to disable just that input.
-	const [savingKey, setSavingKey] = useState<string | null>(null);
+	const [savingKeys, setSavingKeys] = useState<Set<string>>(new Set());
+	const isSaving = (key: string) => savingKeys.has(key);
 	// Guards against a slower, now-stale request overwriting a newer one's state.
 	const requestIdRef = useRef(0);
+	const yearRef = useRef(currentYear);
+	useEffect(() => {
+		yearRef.current = year;
+	}, [year]);
 
 	const fetchData = async (targetYear: number, options: { silent?: boolean } = {}) => {
 		const requestId = ++requestIdRef.current;
 		if (options.silent) {
 			setRefreshing(true);
+			setLoading(false); // this request now takes over; never leave a superseded full-load spinner stuck
 		} else {
 			setLoading(true);
 			setRefreshing(false); // this request now takes over; drop any stale background-refresh spinner
@@ -137,22 +142,33 @@ export function useIva() {
 
 	const annualSummary = useMemo(() => computeVatAnnualSummary(months), [months]);
 
-	const saveField = async (month: number, field: keyof IvaMonthlyPatch, patch: IvaMonthlyPatch) => {
+	const saveField = async (
+		month: number,
+		field: keyof IvaMonthlyPatch,
+		patch: IvaMonthlyPatch
+	): Promise<boolean> => {
 		const key = `${month}-${field}`;
-		setSavingKey(key);
+		const savedYear = year;
+		setSavingKeys((prev) => new Set(prev).add(key));
 		try {
-			const { error: saveError } = await upsertIvaMonthlyRow(year, month, patch);
+			const { error: saveError } = await upsertIvaMonthlyRow(savedYear, month, patch);
 			if (saveError) throw saveError;
-			await fetchData(year, { silent: true });
 			toast({ title: 'Guardado' });
+			if (yearRef.current === savedYear) await fetchData(savedYear, { silent: true });
+			return true;
 		} catch (err) {
 			toast({
 				title: 'Error',
 				description: translateError(err) || 'No se pudo guardar el cambio.',
 				variant: 'destructive',
 			});
+			return false;
 		} finally {
-			setSavingKey(null);
+			setSavingKeys((prev) => {
+				const next = new Set(prev);
+				next.delete(key);
+				return next;
+			});
 		}
 	};
 
@@ -167,7 +183,7 @@ export function useIva() {
 		annualSummary,
 		openingBalanceInherited,
 		saveField,
-		savingKey,
+		isSaving,
 		retry: () => fetchData(year),
 	};
 }

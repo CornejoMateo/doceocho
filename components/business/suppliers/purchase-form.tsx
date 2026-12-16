@@ -76,6 +76,7 @@ interface PurchaseFormProps {
 	activePaymentMethods: PaymentMethod[];
 	purchaseIvaMonth: string;
 	onIvaMonthChange: (value: string) => void;
+	purchaseIvaMonthError: boolean;
 	isSubmitting: boolean;
 	stagedFiles: StagedFile[];
 	onStagedChange: (files: StagedFile[]) => void;
@@ -138,6 +139,7 @@ export function PurchaseForm({
 	activePaymentMethods,
 	purchaseIvaMonth,
 	onIvaMonthChange,
+	purchaseIvaMonthError,
 	isSubmitting,
 	stagedFiles,
 	onStagedChange,
@@ -218,6 +220,7 @@ export function PurchaseForm({
 						voucherType: purchaseVoucherTypeError,
 						category: purchaseCategoryError,
 						perceptions: purchasePerceptionsError,
+						ivaMonth: purchaseIvaMonthError,
 					}}
 					attachmentsKind="expense"
 					stagedFiles={stagedFiles}
