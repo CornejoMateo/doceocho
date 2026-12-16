@@ -1,5 +1,6 @@
 import { roundToTwoDecimals } from '@/utils/formats-money';
 import { getLocalDate } from '@/utils/format-date';
+import { IvaMonthlyRow, IvaSummaryRow } from '@/lib/iva/iva-monthly';
 
 export type VatStatus = 'paid' | 'partial' | 'pending' | 'overdue';
 
@@ -60,6 +61,52 @@ export function computeVatMonthlyTable(
 			status: computeStatus(amountDue, m.paid, m.dueDate, today),
 		};
 	});
+}
+
+// Shared row-mapping for building a year's 12-month input array from its raw summary/monthly rows.
+export function buildMonthInputs(
+	summaryRows: IvaSummaryRow[],
+	monthlyRows: IvaMonthlyRow[],
+	openingBalanceJan: number
+): VatMonthInput[] {
+	return Array.from({ length: 12 }, (_, i) => {
+		const month = i + 1;
+		const summary = summaryRows.find((s) => s.month === month);
+		const row = monthlyRows.find((r) => r.month === month);
+		return {
+			month,
+			outputVat: summary?.outputVat ?? 0,
+			purchasesInputVat: summary?.purchasesInputVat ?? 0,
+			expensesInputVat: summary?.expensesInputVat ?? 0,
+			adjustment: row?.correctionAmount ?? 0,
+			openingBalanceJan: month === 1 ? openingBalanceJan : 0,
+			dueDate: row?.dueDate ?? null,
+			paid: row?.paidAmount ?? 0,
+		};
+	});
+}
+
+export type VatYearData = {
+	summaryRows: IvaSummaryRow[];
+	monthlyRows: IvaMonthlyRow[];
+};
+
+// Walks a chain of preceding years (oldest to newest) to find the opening balance a year with no
+// saved January inherits. Each year's own January: its saved value (0 included) wins, else the
+// carry from the prior year's December (only a positive balance carries). Returns the resulting
+// carry out of the last year in the chain (or 0 for an empty chain).
+export function computeInheritedOpening(prevYears: VatYearData[]): number {
+	let carry = 0;
+	for (const { summaryRows, monthlyRows } of prevYears) {
+		const savedJanOpening = monthlyRows.find((r) => r.month === 1)?.openingBalance ?? null;
+		const openingBalanceJan = savedJanOpening ?? carry;
+		const months = computeVatMonthlyTable(
+			buildMonthInputs(summaryRows, monthlyRows, openingBalanceJan)
+		);
+		const decemberBalance = months.find((m) => m.month === 12)?.balance ?? 0;
+		carry = decemberBalance > 0 ? decemberBalance : 0;
+	}
+	return carry;
 }
 
 function computeStatus(

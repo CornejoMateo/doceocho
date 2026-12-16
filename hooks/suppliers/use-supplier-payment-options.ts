@@ -21,8 +21,6 @@ export function useSupplierPaymentOptions(open: boolean) {
 
 	useEffect(() => {
 		if (!open) return;
-		// New dialog session: drop any works created in a previous session, not ones about to be created in this one.
-		setCreatedWorks([]);
 		let cancelled = false;
 		(async () => {
 			const [
@@ -47,7 +45,11 @@ export function useSupplierPaymentOptions(open: boolean) {
 			if (!paymentMethodsRes.error) setPaymentMethods(paymentMethodsRes.data ?? []);
 			if (!expenseCategoriesRes.error) setExpenseCategories(expenseCategoriesRes.data ?? []);
 			if (!paymentCategoriesRes.error) setPaymentCategories(paymentCategoriesRes.data ?? []);
-			if (!worksRes.error) setWorks(worksRes.data ?? []);
+			if (!worksRes.error) {
+				setWorks(worksRes.data ?? []);
+				const fetchedIds = new Set((worksRes.data ?? []).map((work) => work.id));
+				setCreatedWorks((prev) => prev.filter((work) => !fetchedIds.has(work.id)));
+			}
 			if (!voucherTypesRes.error) setVoucherTypes(voucherTypesRes.data ?? []);
 			if (!perceptionTypesRes.error) setPerceptionTypes(perceptionTypesRes.data ?? []);
 		})();

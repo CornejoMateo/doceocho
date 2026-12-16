@@ -82,3 +82,22 @@ export const parseArsToNumber = (value: string): number => {
 	const parsed = Number(normalized);
 	return Number.isFinite(parsed) ? parsed : 0;
 };
+
+// Strict Argentine-format validator: null for anything unparseable (unlike parseArsToNumber, which silently returns 0)
+export const parseArsAmount = (
+	text: string,
+	{ signed = false }: { signed?: boolean } = {}
+): number | null => {
+	const trimmed = text.trim();
+	if (trimmed === '') return 0;
+
+	const negative = signed && trimmed.startsWith('-');
+	const unsigned = negative ? trimmed.slice(1) : trimmed;
+	if (unsigned === '') return null;
+
+	if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(unsigned)) return null;
+
+	const parsed = Number(unsigned.replace(/\./g, '').replace(',', '.'));
+	if (!Number.isFinite(parsed)) return null;
+	return negative ? -parsed : parsed;
+};

@@ -41,6 +41,11 @@ export function ClientSelect({
 	const [error, setError] = useState<string | null>(null);
 	const [searchTerm, setSearchTerm] = useState('');
 
+	const closePicker = () => {
+		setOpen(false);
+		setSearchTerm('');
+	};
+
 	useEffect(() => {
 		const loadClients = async () => {
 			setLoading(true);
@@ -64,8 +69,8 @@ export function ClientSelect({
 		<Popover
 			open={open}
 			onOpenChange={(nextOpen) => {
-				setOpen(nextOpen);
-				if (!nextOpen) setSearchTerm('');
+				if (nextOpen) setOpen(true);
+				else closePicker();
 			}}
 		>
 			<PopoverTrigger asChild>
@@ -103,7 +108,7 @@ export function ClientSelect({
 												value={client.id.toString()}
 												onSelect={() => {
 													onValueChange(client.id, getClientDisplayName(client));
-													setOpen(false);
+													closePicker();
 												}}
 											>
 												<div className="flex flex-col">
@@ -128,7 +133,7 @@ export function ClientSelect({
 											value="manual"
 											onSelect={() => {
 												onManualInput();
-												setOpen(false);
+												closePicker();
 											}}
 										>
 											<Plus className="mr-2 h-4 w-4" />

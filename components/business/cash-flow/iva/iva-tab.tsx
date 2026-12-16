@@ -26,11 +26,7 @@ import {
 import { useScopedCanEdit } from '@/components/permissions/edit-scope';
 import { useIva } from '@/hooks/iva/use-iva';
 import { VatMonthResult, VatStatus } from '@/utils/iva-calculations';
-import {
-	formatCurrency,
-	formatCurrencyWithoutSymbol,
-	parseArsToNumber,
-} from '@/utils/formats-money';
+import { formatCurrency, formatCurrencyWithoutSymbol, parseArsAmount } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
 import { monthNames } from '@/constants/date';
 import { cn } from '@/lib/utils';
@@ -59,13 +55,6 @@ function SaldoAmount({ value }: { value: number }) {
 	);
 }
 
-// Parses a signed Argentine-formatted amount (e.g. "-1.500,00"); correction/opening balance can go either way.
-function parseSignedArs(value: string): number {
-	const negative = value.trim().startsWith('-');
-	const amount = parseArsToNumber(value.replace('-', ''));
-	return negative ? -amount : amount;
-}
-
 type MoneyCellProps = {
 	value: number;
 	editable: boolean;
@@ -86,27 +75,46 @@ function MoneyCell({
 	onSave,
 }: MoneyCellProps) {
 	const [draft, setDraft] = useState(formatCurrencyWithoutSymbol(value));
-	useEffect(() => setDraft(formatCurrencyWithoutSymbol(value)), [value]);
+	const [invalid, setInvalid] = useState(false);
+	useEffect(() => {
+		setDraft(formatCurrencyWithoutSymbol(value));
+		setInvalid(false);
+	}, [value]);
 
 	if (!editable) return <SaldoAmount value={value} />;
 
 	return (
-		<Input
-			type="text"
-			inputMode="decimal"
-			className={cn('h-8 w-28 text-right', inheritedTitle && 'border-dashed text-muted-foreground')}
-			value={draft}
-			disabled={saving}
-			title={inheritedTitle}
-			onChange={(e) => setDraft(e.target.value)}
-			onBlur={async () => {
-				const parsed = signed ? parseSignedArs(draft) : parseArsToNumber(draft);
-				if (parsed === value) return;
-				const success = await onSave(parsed);
-				if (!success) setDraft(formatCurrencyWithoutSymbol(value));
-			}}
-			aria-label="Monto"
-		/>
+		<div className="flex flex-col items-end gap-0.5">
+			<Input
+				type="text"
+				inputMode="decimal"
+				className={cn(
+					'h-8 w-28 text-right',
+					inheritedTitle && 'border-dashed text-muted-foreground'
+				)}
+				value={draft}
+				disabled={saving}
+				title={inheritedTitle}
+				aria-invalid={invalid}
+				onChange={(e) => {
+					setDraft(e.target.value);
+					if (parseArsAmount(e.target.value, { signed }) !== null) setInvalid(false);
+				}}
+				onBlur={async () => {
+					const parsed = parseArsAmount(draft, { signed });
+					if (parsed === null) {
+						setInvalid(true);
+						return;
+					}
+					setInvalid(false);
+					if (parsed === value) return;
+					const success = await onSave(parsed);
+					if (!success) setDraft(formatCurrencyWithoutSymbol(value));
+				}}
+				aria-label="Monto"
+			/>
+			{invalid && <span className="text-destructive text-xs">Monto inválido</span>}
+		</div>
 	);
 }
 

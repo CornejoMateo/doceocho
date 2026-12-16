@@ -2,8 +2,10 @@
 -- (the policies below call public.can_view / public.can_edit_any / public.view_allowed / public.edit_allowed, defined there).
 
 INSERT INTO storage.buckets (id, name, public)
-VALUES ('suppliers-files', 'suppliers-files', false);
+VALUES ('suppliers-files', 'suppliers-files', false)
+ON CONFLICT (id) DO NOTHING;
 
+DROP POLICY IF EXISTS "Suppliers files bucket select" ON storage.objects;
 CREATE POLICY "Suppliers files bucket select"
 ON storage.objects
 FOR SELECT
@@ -18,6 +20,7 @@ USING (
     )
 );
 
+DROP POLICY IF EXISTS "Suppliers files bucket insert" ON storage.objects;
 CREATE POLICY "Suppliers files bucket insert"
 ON storage.objects
 FOR INSERT
@@ -32,6 +35,7 @@ WITH CHECK (
     )
 );
 
+DROP POLICY IF EXISTS "Suppliers files bucket update" ON storage.objects;
 CREATE POLICY "Suppliers files bucket update"
 ON storage.objects
 FOR UPDATE
@@ -46,6 +50,7 @@ USING (
     )
 );
 
+DROP POLICY IF EXISTS "Suppliers files bucket delete" ON storage.objects;
 CREATE POLICY "Suppliers files bucket delete"
 ON storage.objects
 FOR DELETE

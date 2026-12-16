@@ -59,6 +59,11 @@ export function ClaimsForm({
 	const [selected, setSelected] = useState<Client | null>(null);
 	const [clientSearchTerm, setClientSearchTerm] = useState('');
 
+	const closePicker = () => {
+		setOpen(false);
+		setClientSearchTerm('');
+	};
+
 	const filteredClients = clients.filter(
 		(client) =>
 			matchesClientSearch(clientSearchTerm, client) ||
@@ -81,8 +86,8 @@ export function ClaimsForm({
 				<Popover
 					open={open}
 					onOpenChange={(nextOpen) => {
-						setOpen(nextOpen);
-						if (!nextOpen) setClientSearchTerm('');
+						if (nextOpen) setOpen(true);
+						else closePicker();
 					}}
 				>
 					<PopoverTrigger asChild>
@@ -109,7 +114,7 @@ export function ClaimsForm({
 											onSelect={() => {
 												setSelected(client);
 												onSelectChange('client_id', Number(client.id).toString());
-												setOpen(false);
+												closePicker();
 											}}
 										>
 											<div className="flex flex-col">

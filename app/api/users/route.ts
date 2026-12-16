@@ -3,8 +3,10 @@ import { createClient } from '@supabase/supabase-js';
 import { handleAuthError } from '@/helpers/users/handle-errors';
 import { requireAdmin } from '@/helpers/users/auth-admin';
 import { isSuperadmin } from '@/constants/users/user-role';
-import { parseViewsInput } from '@/helpers/permissions/views';
+import { parseViewsInput, resolveViews } from '@/helpers/permissions/views';
 import { parseEditsInput } from '@/helpers/permissions/edits';
+import { withEditViews } from '@/helpers/permissions/with-edit-views';
+import { pruneEditsToViews } from '@/helpers/permissions/prune-edits-to-views';
 
 const ONLY_SUPERADMIN_VIEWS = 'Solo un Superadmin puede personalizar las vistas y los permisos';
 
@@ -42,12 +44,18 @@ export async function POST(req: Request) {
 			return NextResponse.json({ error: ONLY_SUPERADMIN_VIEWS }, { status: 403 });
 		}
 
-		const { views, error: viewsError } = parseViewsInput(viewsInput, role);
+		const { views: parsedViews, error: viewsError } = parseViewsInput(viewsInput, role);
 		const { edits, error: editsError } = parseEditsInput(editsInput, role);
 
 		if (viewsError || editsError) {
 			return NextResponse.json({ error: viewsError ?? editsError }, { status: 400 });
 		}
+
+		// Edit implies view: never store an edit key without its view (and its module view for tabs).
+		const views =
+			edits && edits.length > 0
+				? withEditViews(resolveViews(role, parsedViews ?? null), edits)
+				: parsedViews;
 
 		const supabase = createClient(
 			process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -213,6 +221,48 @@ export async function PUT(req: Request) {
 
 			views = parsedViews.views;
 			edits = parsedEdits.edits;
+
+			// Edit implies view: never store an edit key without its view (and its module view for tabs).
+			if (edits && edits.length > 0) {
+				let baseViews: string[];
+				if (views !== undefined) {
+					baseViews = resolveViews(targetRole, views);
+				} else {
+					const { data: currentUser, error: currentViewsError } = await supabase
+						.from('users')
+						.select('views')
+						.eq('uid_user', uid_user)
+						.single();
+
+					if (currentViewsError || !currentUser) {
+						return NextResponse.json({ error: 'Usuario no encontrado' }, { status: 400 });
+					}
+
+					baseViews = resolveViews(targetRole, currentUser.views ?? null);
+				}
+				views = withEditViews(baseViews, edits);
+			} else if (edits === undefined && views !== undefined) {
+				// Reverse direction: a views-only update may drop a view a stored edit relied on.
+				const { data: currentUser, error: currentEditsError } = await supabase
+					.from('users')
+					.select('edits')
+					.eq('uid_user', uid_user)
+					.single();
+
+				if (currentEditsError || !currentUser) {
+					return NextResponse.json({ error: 'Usuario no encontrado' }, { status: 400 });
+				}
+
+				const storedEdits = currentUser.edits;
+				if (Array.isArray(storedEdits) && storedEdits.length > 0) {
+					const effectiveViews = resolveViews(targetRole, views);
+					const pruned = pruneEditsToViews(storedEdits, effectiveViews);
+					const changed =
+						pruned.length !== storedEdits.length || pruned.some((key, i) => key !== storedEdits[i]);
+
+					if (changed) edits = pruned;
+				}
+			}
 		}
 
 		if (password) {
