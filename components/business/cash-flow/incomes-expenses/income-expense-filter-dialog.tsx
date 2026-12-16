@@ -135,7 +135,7 @@ export function IncomeExpenseFilterDialog({
 								<SelectItem value={ALL}>Todos</SelectItem>
 								{parties.map((party) => (
 									<SelectItem key={party.id} value={String(party.id)}>
-										{party.name}
+										{party.sublabel ? `${party.name} · ${party.sublabel}` : party.name}
 									</SelectItem>
 								))}
 							</SelectContent>

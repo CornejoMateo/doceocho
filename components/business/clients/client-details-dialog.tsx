@@ -14,6 +14,7 @@ import { Client } from '@/lib/clients/clients';
 import { MapPin, X, Plus, IdCard } from 'lucide-react';
 import { EmailLink } from '@/components/ui/email-link';
 import { WhatsAppLink } from '@/components/ui/whatsapp-link';
+import { AddressLink } from '@/components/ui/address-link';
 import { useState, useEffect } from 'react';
 import { WorkForm } from '@/components/business/works/work-form';
 import { Work } from '@/lib/works/works';
@@ -351,6 +352,50 @@ export function ClientDetailsDialog({
 							<div className="mt-2">
 								<TabsContent value="info">
 									<div className="space-y-4">
+										{clientData.business_name && (
+											<div className="flex items-center gap-1 text-sm">
+												<span className="text-muted-foreground">Razón social:</span>
+												<span>{clientData.business_name}</span>
+											</div>
+										)}
+										{(clientData.fiscal_address || clientData.work_address) && (
+											<div className="space-y-1">
+												{clientData.fiscal_address && (
+													<div className="flex items-center gap-1 text-sm">
+														<span className="text-muted-foreground">Dirección (AFIP):</span>
+														<AddressLink address={clientData.fiscal_address} />
+													</div>
+												)}
+												{clientData.work_address && (
+													<div className="flex items-center gap-1 text-sm">
+														<span className="text-muted-foreground">Dirección laboral:</span>
+														<AddressLink address={clientData.work_address} />
+													</div>
+												)}
+											</div>
+										)}
+										{(clientData.payer_name || clientData.payer_phone_number) && (
+											<div className="space-y-1">
+												<h4 className="font-medium text-xs">Persona que abona</h4>
+												{clientData.payer_name && (
+													<div className="flex items-center gap-1 text-sm">
+														<span className="text-muted-foreground">Nombre:</span>
+														<span>{clientData.payer_name}</span>
+													</div>
+												)}
+												{clientData.payer_phone_number && (
+													<div className="flex items-center gap-1 text-sm">
+														<span className="text-muted-foreground">Teléfono:</span>
+														<WhatsAppLink
+															phone={clientData.payer_phone_number}
+															className="hover:underline"
+														>
+															{clientData.payer_phone_number}
+														</WhatsAppLink>
+													</div>
+												)}
+											</div>
+										)}
 										<div>
 											<div className="flex items-center justify-between mb-2">
 												<h4 className="font-medium text-xs">Información adicional</h4>

@@ -1,5 +1,5 @@
--- RUN PRODUCTION, step 10 of migrations-unify/01-migrate-purchases-to-expenses.sql's order: after
--- expenses.sql/payments.sql/files_expenses.sql/files_payments.sql, 01,
+-- RUN PRODUCTION, step 10 of the (now-applied, deleted) migrations-unify/01-migrate-purchases-to-expenses.sql's order: after
+-- expenses.sql/payments.sql/files_expenses.sql/files_payments.sql,
 -- cash-flow-stats/cash_flow_summary_monthly.sql and suppliers.sql, before deploying the app.
 DO $$
 BEGIN

@@ -14,6 +14,11 @@ import { WorkForm } from '@/components/business/works/work-form';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
 import { Work } from '@/lib/works/works';
 import { Client, listClients } from '@/lib/clients/clients';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	getClientSearchKeywords,
+} from '@/lib/clients/display-name';
 import { createWorkAction } from '@/actions/works/create-work';
 import { useToast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
@@ -79,7 +84,9 @@ export function CreateWorkModal({ open, onOpenChange, clientId, onCreated }: Cre
 
 	const clientOptions = clients.map((client) => ({
 		id: client.id,
-		label: `${client.name || ''} ${client.last_name || ''}`.trim() || 'Cliente sin nombre',
+		label: getClientDisplayName(client),
+		sublabel: getClientSecondaryName(client) ?? undefined,
+		keywords: getClientSearchKeywords(client),
 	}));
 
 	const handleSave = async (workData: Omit<Work, 'id' | 'created_at' | 'client_id'>) => {

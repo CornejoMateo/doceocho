@@ -14,6 +14,11 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Client, listClients } from '@/lib/clients/clients';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	matchesClientSearch,
+} from '@/lib/clients/display-name';
 
 interface ClientSelectProps {
 	value?: number | null;
@@ -22,10 +27,6 @@ interface ClientSelectProps {
 	placeholder?: string;
 	disabled?: boolean;
 }
-
-const formatClientName = (client: Client): string => {
-	return [client.last_name, client.name].filter(Boolean).join(' ');
-};
 
 export function ClientSelect({
 	value,
@@ -39,6 +40,11 @@ export function ClientSelect({
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [searchTerm, setSearchTerm] = useState('');
+
+	const closePicker = () => {
+		setOpen(false);
+		setSearchTerm('');
+	};
 
 	useEffect(() => {
 		const loadClients = async () => {
@@ -57,14 +63,16 @@ export function ClientSelect({
 
 	const selectedClient = clients.find((client) => client.id === value);
 
-	const filteredClients = clients.filter(
-		(client) =>
-			client.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			client.last_name?.toLowerCase().includes(searchTerm.toLowerCase())
-	);
+	const filteredClients = clients.filter((client) => matchesClientSearch(searchTerm, client));
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover
+			open={open}
+			onOpenChange={(nextOpen) => {
+				if (nextOpen) setOpen(true);
+				else closePicker();
+			}}
+		>
 			<PopoverTrigger asChild>
 				<Button
 					variant="outline"
@@ -73,7 +81,7 @@ export function ClientSelect({
 					className="w-full justify-between"
 					disabled={disabled}
 				>
-					{selectedClient ? formatClientName(selectedClient) : placeholder}
+					{selectedClient ? getClientDisplayName(selectedClient) : placeholder}
 					<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 				</Button>
 			</PopoverTrigger>
@@ -92,24 +100,32 @@ export function ClientSelect({
 						) : (
 							<>
 								<CommandGroup>
-									{filteredClients.map((client) => (
-										<CommandItem
-											key={client.id}
-											value={client.id.toString()}
-											onSelect={() => {
-												onValueChange(client.id, formatClientName(client));
-												setOpen(false);
-											}}
-										>
-											{formatClientName(client)}
-											<Check
-												className={cn(
-													'ml-auto h-4 w-4',
-													value === client.id ? 'opacity-100' : 'opacity-0'
-												)}
-											/>
-										</CommandItem>
-									))}
+									{filteredClients.map((client) => {
+										const secondaryName = getClientSecondaryName(client);
+										return (
+											<CommandItem
+												key={client.id}
+												value={client.id.toString()}
+												onSelect={() => {
+													onValueChange(client.id, getClientDisplayName(client));
+													closePicker();
+												}}
+											>
+												<div className="flex flex-col">
+													<span>{getClientDisplayName(client)}</span>
+													{secondaryName && (
+														<span className="text-xs text-muted-foreground">{secondaryName}</span>
+													)}
+												</div>
+												<Check
+													className={cn(
+														'ml-auto h-4 w-4',
+														value === client.id ? 'opacity-100' : 'opacity-0'
+													)}
+												/>
+											</CommandItem>
+										);
+									})}
 								</CommandGroup>
 								{onManualInput && (
 									<CommandGroup>
@@ -117,7 +133,7 @@ export function ClientSelect({
 											value="manual"
 											onSelect={() => {
 												onManualInput();
-												setOpen(false);
+												closePicker();
 											}}
 										>
 											<Plus className="mr-2 h-4 w-4" />

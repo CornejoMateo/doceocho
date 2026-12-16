@@ -36,7 +36,12 @@ import {
 	parseArsToNumber,
 	roundToTwoDecimals,
 } from '@/utils/formats-money';
-import { addDaysToDateOnly, getLocalDate } from '@/utils/format-date';
+import {
+	addDaysToDateOnly,
+	getLocalDate,
+	getLocalMonth,
+	isValidIvaMonth,
+} from '@/utils/format-date';
 import { FUTURE_YEARS_AHEAD, PAST_YEARS_BACK } from '@/constants/cashflow/fixed-expenses';
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
 import {
@@ -60,6 +65,8 @@ const UPLOAD_FILE_BY_KIND = {
 export type PartyOption = {
 	id: number;
 	name: string;
+	sublabel?: string;
+	keywords?: string[];
 	isSettled?: boolean;
 	paymentTermsDays?: number | null;
 };
@@ -88,11 +95,15 @@ export type IncomeExpenseEntry = {
 	bank_account_name: string | null;
 	perceptions: Perception[];
 	due_date: string | null;
+	iva_month: string;
 };
 
 // Boolean flags for fields that fail validation on submit; drives inline field errors in the dialog.
 export type IncomeExpenseFormErrors = Partial<
-	Record<'date' | 'netAmount' | 'perceptions' | 'category' | 'voucherType' | 'dueDate', boolean>
+	Record<
+		'date' | 'netAmount' | 'perceptions' | 'category' | 'voucherType' | 'dueDate' | 'ivaMonth',
+		boolean
+	>
 >;
 
 // Optional overrides applied over the blank defaults when opening the create form (e.g. from a fixed expense).
@@ -120,6 +131,7 @@ export type EntrySavePayload = {
 	bank_account_id: number | null;
 	perceptions: Perception[];
 	due_date: string | null;
+	iva_month: string;
 };
 
 type UseIncomeExpenseTabConfig = {
@@ -344,6 +356,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [ivaPercent, setIvaPercent] = useState<number>(IVA_RATES[0]);
 	const [paymentMethodId, setPaymentMethodId] = useState('none');
 	const [bankAccountId, setBankAccountId] = useState('none');
+	const [ivaMonth, setIvaMonthState] = useState(getLocalMonth());
 	const [perceptionRows, setPerceptionRows] = useState<PerceptionFormRow[]>([]);
 	const [saving, setSaving] = useState(false);
 	const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
@@ -404,6 +417,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setIvaPercent(IVA_RATES[0]);
 		setPaymentMethodId('none');
 		setBankAccountId('none');
+		setIvaMonthState(getLocalMonth());
 		setPerceptionRows([]);
 		setErrors({});
 		setStagedFiles([]);
@@ -443,6 +457,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setIvaPercent(entry.iva_percent);
 		setPaymentMethodId(entry.payment_method_id ? String(entry.payment_method_id) : 'none');
 		setBankAccountId(entry.bank_account_id ? String(entry.bank_account_id) : 'none');
+		setIvaMonthState(entry.iva_month);
 		setPerceptionRows(perceptionsToRows(entry.perceptions));
 		setErrors({});
 		setStagedFiles([]);
@@ -495,6 +510,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		if (submittingRef.current) return;
 		submittingRef.current = true;
 		const nextErrors: IncomeExpenseFormErrors = {};
+		if (!isValidIvaMonth(ivaMonth)) nextErrors.ivaMonth = true;
 		if (!date) nextErrors.date = true;
 		if (dueDate && date && dueDate < date) nextErrors.dueDate = true;
 		if (!Number.isFinite(parsedNetAmount) || parsedNetAmount < 0) nextErrors.netAmount = true;
@@ -576,6 +592,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 				payment_method_id: paymentMethodId === 'none' ? null : Number(paymentMethodId),
 				bank_account_id: bankAccountId === 'none' ? null : Number(bankAccountId),
 				perceptions: rowsToPerceptions(resolvedPerceptionRows),
+				iva_month: ivaMonth,
 			};
 			if (editingEntry) {
 				const { error } = await config.updateEntry(editingEntry.id, payload);
@@ -770,6 +787,11 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setPaymentMethodId,
 		bankAccountId,
 		setBankAccountId,
+		ivaMonth,
+		setIvaMonth: (value: string) => {
+			setIvaMonthState(value);
+			clearError('ivaMonth');
+		},
 		saving,
 		stagedFiles,
 		setStagedFiles,

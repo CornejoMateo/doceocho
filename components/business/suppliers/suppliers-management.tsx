@@ -50,7 +50,7 @@ export function SuppliersManagement() {
 	const { user, loading: authLoading } = useAuth();
 	const { toast } = useToast();
 	// Seeing suppliers needs the view; the action buttons below check the edit permission.
-	const isAuthorized = useCanView()('cash-flow.suppliers');
+	const isAuthorized = useCanView()('cash-flow');
 	const { suppliers, loading, error, refresh } = useSuppliers(isAuthorized);
 
 	const [activeSubTab, setActiveSubTab] = useState<'suppliers' | 'pending'>('suppliers');
@@ -263,7 +263,7 @@ export function SuppliersManagement() {
 
 			<TabsPrimitive.Content value="suppliers" className="space-y-4">
 				<div className="flex justify-end">
-					<EditOnly edit="cash-flow.suppliers">
+					<EditOnly edit="cash-flow">
 						<Button onClick={() => openForm(null)} className="gap-2">
 							<Plus className="h-4 w-4" />
 							Nuevo proveedor

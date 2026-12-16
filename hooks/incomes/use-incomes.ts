@@ -13,6 +13,11 @@ import {
 	updateIncome,
 } from '@/lib/incomes/incomes';
 import { listClients } from '@/lib/clients/clients';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	getClientSearchKeywords,
+} from '@/lib/clients/display-name';
 
 function toEntry(row: IncomeWithDetails): IncomeExpenseEntry {
 	return {
@@ -38,6 +43,7 @@ function toEntry(row: IncomeWithDetails): IncomeExpenseEntry {
 		bank_account_name: row.bank_account_name,
 		perceptions: row.perceptions,
 		due_date: null,
+		iva_month: row.iva_month,
 	};
 }
 
@@ -57,6 +63,7 @@ function toIncomeInput(input: EntrySavePayload) {
 		payment_method_id: input.payment_method_id,
 		bank_account_id: input.bank_account_id,
 		perceptions: input.perceptions,
+		iva_month: input.iva_month,
 	};
 }
 
@@ -84,7 +91,9 @@ export function useIncomes() {
 			return {
 				data: (data ?? []).map((c) => ({
 					id: c.id,
-					name: `${c.name || ''} ${c.last_name || ''}`.trim() || 'Cliente sin nombre',
+					name: getClientDisplayName(c),
+					sublabel: getClientSecondaryName(c) ?? undefined,
+					keywords: getClientSearchKeywords(c),
 				})),
 				error: null,
 			};

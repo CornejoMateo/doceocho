@@ -4,6 +4,7 @@ import {
 	normalizeMoney,
 	formatNumber,
 	parseArsToNumber,
+	parseArsAmount,
 	roundToTwoDecimals,
 } from '@/utils/formats-money';
 
@@ -173,6 +174,60 @@ describe('money utils', () => {
 
 		it('handles large formatted numbers', () => {
 			expect(parseArsToNumber('1.234.567,89')).toBe(1234567.89);
+		});
+	});
+
+	describe('parseArsAmount', () => {
+		it('parses formatted ARS string correctly', () => {
+			expect(parseArsAmount('1.234,50')).toBe(1234.5);
+		});
+
+		it('parses large formatted numbers with multiple thousand groups', () => {
+			expect(parseArsAmount('12.345.678')).toBe(12345678);
+		});
+
+		it('parses plain digits without separators', () => {
+			expect(parseArsAmount('1234')).toBe(1234);
+		});
+
+		it('parses a single decimal digit without thousand separators', () => {
+			expect(parseArsAmount('1234,5')).toBe(1234.5);
+		});
+
+		it('returns 0 for empty string', () => {
+			expect(parseArsAmount('')).toBe(0);
+		});
+
+		it('returns 0 for explicit zero', () => {
+			expect(parseArsAmount('0')).toBe(0);
+		});
+
+		it('parses a signed negative amount when signed is true', () => {
+			expect(parseArsAmount('-1.500,00', { signed: true })).toBe(-1500);
+		});
+
+		it('returns null for a leading "-" when signed is false', () => {
+			expect(parseArsAmount('-1.500,00')).toBeNull();
+		});
+
+		it('returns null for "-" alone even when signed', () => {
+			expect(parseArsAmount('-', { signed: true })).toBeNull();
+		});
+
+		it('returns null for letters', () => {
+			expect(parseArsAmount('abc')).toBeNull();
+		});
+
+		it('returns null for multiple commas', () => {
+			expect(parseArsAmount('1,2,3')).toBeNull();
+		});
+
+		it('returns null for a misplaced thousands dot', () => {
+			expect(parseArsAmount('1.23')).toBeNull();
+		});
+
+		it('returns null for more than 2 decimal digits', () => {
+			expect(parseArsAmount('12,345')).toBeNull();
 		});
 	});
 

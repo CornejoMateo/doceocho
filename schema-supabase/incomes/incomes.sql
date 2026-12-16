@@ -19,7 +19,9 @@ create table public.incomes (
   bank_account_id bigint null,
   perceptions jsonb not null default '[]'::jsonb,
   perceptions_amount numeric not null default 0,
+  iva_month text not null,
   constraint incomes_pkey primary key (id),
+  constraint incomes_iva_month_format_check check (iva_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
   constraint incomes_kind_check check (kind = 'income'),
   constraint incomes_voucher_type_id_fkey foreign key (voucher_type_id) references public.voucher_types (id) on delete restrict,
   constraint incomes_work_id_fkey foreign key (work_id) references public.works (id) on delete set null,
@@ -48,6 +50,7 @@ create index incomes_client_id_idx on public.incomes (client_id);
 create index incomes_category_id_idx on public.incomes (category_id);
 create index incomes_payment_method_id_idx on public.incomes (payment_method_id);
 create index incomes_bank_account_id_idx on public.incomes (bank_account_id);
+create index incomes_iva_month_idx on public.incomes (iva_month);
 
 ------ TRIGGER: DB IS SOURCE OF TRUTH FOR IVA/TOTAL, IGNORES CLIENT-SENT VALUES ------
 
@@ -348,3 +351,27 @@ create trigger trg_incomes_compute_iva_and_total
 before insert or update on public.incomes
 for each row
 execute function public.incomes_compute_iva_and_total();
+
+------ RUN PRODUCTION: IVA MONTH (run this whole block once on an existing table) ------
+
+ALTER TABLE public.incomes ADD COLUMN IF NOT EXISTS iva_month text null;
+
+UPDATE public.incomes SET iva_month = to_char(date, 'YYYY-MM') WHERE iva_month IS NULL;
+
+ALTER TABLE public.incomes ALTER COLUMN iva_month SET NOT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'incomes_iva_month_format_check'
+          AND conrelid = 'public.incomes'::regclass
+    ) THEN
+        ALTER TABLE public.incomes
+          ADD CONSTRAINT incomes_iva_month_format_check
+          CHECK (iva_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$') NOT VALID;
+    END IF;
+END $$;
+ALTER TABLE public.incomes VALIDATE CONSTRAINT incomes_iva_month_format_check;
+
+create index if not exists incomes_iva_month_idx on public.incomes (iva_month);

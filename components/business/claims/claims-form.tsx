@@ -21,6 +21,11 @@ import {
 	CommandItem,
 } from '@/components/ui/command';
 import { Client } from '@/lib/clients/clients';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	matchesClientSearch,
+} from '@/lib/clients/display-name';
 import { Work } from '@/lib/works/works';
 
 const NO_WORK_VALUE = '__none__';
@@ -52,15 +57,25 @@ export function ClaimsForm({
 }: ClaimsFormProps) {
 	const [open, setOpen] = useState(false);
 	const [selected, setSelected] = useState<Client | null>(null);
+	const [clientSearchTerm, setClientSearchTerm] = useState('');
+
+	const closePicker = () => {
+		setOpen(false);
+		setClientSearchTerm('');
+	};
+
+	const filteredClients = clients.filter(
+		(client) =>
+			matchesClientSearch(clientSearchTerm, client) ||
+			(client.phone_number ?? '').toLowerCase().includes(clientSearchTerm.trim().toLowerCase())
+	);
 
 	useEffect(() => {
 		const match = clients.find((client) => client.id === formData.client_id) ?? null;
 		setSelected(match);
 	}, [clients, formData.client_id]);
 
-	const selectedClientLabel = selected
-		? `${selected.name || ''} ${selected.last_name || ''}`.trim() || 'Cliente sin nombre'
-		: 'Seleccionar cliente...';
+	const selectedClientLabel = selected ? getClientDisplayName(selected) : 'Seleccionar cliente...';
 
 	const selectedWorkId = formData.selected_work_id || null;
 
@@ -68,7 +83,13 @@ export function ClaimsForm({
 		<form onSubmit={onSubmit} className="grid gap-4 py-4">
 			<div className="grid gap-2">
 				<Label className="text-foreground">Cliente</Label>
-				<Popover open={open} onOpenChange={setOpen}>
+				<Popover
+					open={open}
+					onOpenChange={(nextOpen) => {
+						if (nextOpen) setOpen(true);
+						else closePicker();
+					}}
+				>
 					<PopoverTrigger asChild>
 						<Button variant="outline" className="w-full justify-start">
 							{selectedClientLabel}
@@ -76,28 +97,32 @@ export function ClaimsForm({
 					</PopoverTrigger>
 
 					<PopoverContent className="w-full p-0">
-						<Command>
-							<CommandInput placeholder="Buscar cliente..." />
+						<Command shouldFilter={false}>
+							<CommandInput placeholder="Buscar cliente..." onValueChange={setClientSearchTerm} />
 
 							<CommandList>
 								<CommandEmpty>No encontrado</CommandEmpty>
 
-								{clients.map((client) => {
-									const fullName =
-										`${client.name || ''} ${client.last_name || ''}`.trim() || 'Cliente sin nombre';
-									const searchableValue = `${fullName} ${client.phone_number || ''}`;
+								{filteredClients.map((client) => {
+									const displayName = getClientDisplayName(client);
+									const secondaryName = getClientSecondaryName(client);
 
 									return (
 										<CommandItem
 											key={client.id}
-											value={searchableValue}
+											value={String(client.id)}
 											onSelect={() => {
 												setSelected(client);
 												onSelectChange('client_id', Number(client.id).toString());
-												setOpen(false);
+												closePicker();
 											}}
 										>
-											{fullName}
+											<div className="flex flex-col">
+												<span>{displayName}</span>
+												{secondaryName && (
+													<span className="text-xs text-muted-foreground">{secondaryName}</span>
+												)}
+											</div>
 										</CommandItem>
 									);
 								})}

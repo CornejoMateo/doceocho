@@ -274,7 +274,7 @@ export function PaymentForm({
 					entityId={editingPayment?.id}
 					staged={stagedFiles}
 					onStagedChange={onStagedChange}
-					editKey="cash-flow.suppliers"
+					editKey="cash-flow"
 				/>
 
 				<div className="flex gap-2">

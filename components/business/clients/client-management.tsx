@@ -42,6 +42,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
 import { useClientBudgetsInfo } from '@/hooks/clients/use-client-budgets-info';
 import { paginateAndFilter } from '@/utils/pagination';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export function ClientManagement() {
 	const searchParams = useSearchParams();
@@ -182,6 +183,7 @@ export function ClientManagement() {
 					client.name?.toLowerCase().includes(search) ||
 					client.last_name?.toLowerCase().includes(search) ||
 					client.locality?.toLowerCase().includes(search) ||
+					client.business_name?.toLowerCase().includes(search) ||
 					false
 			),
 		[clients, searchTerm, currentPage, itemsPerPage]
@@ -263,6 +265,11 @@ export function ClientManagement() {
 										contact_method: selectedClient.contact_method || '',
 										referred_to: selectedClient.referred_to || '',
 										identity_number: selectedClient.identity_number || '',
+										fiscal_address: selectedClient.fiscal_address || '',
+										work_address: selectedClient.work_address || '',
+										business_name: selectedClient.business_name || '',
+										payer_name: selectedClient.payer_name || '',
+										payer_phone_number: selectedClient.payer_phone_number || '',
 									}
 								: undefined
 						}
@@ -348,8 +355,13 @@ export function ClientManagement() {
 												</div>
 												<div>
 													<h3 className="font-semibold text-foreground">
-														{client.last_name} {client.name}
+														{getClientDisplayName(client)}
 													</h3>
+													{getClientSecondaryName(client) && (
+														<p className="text-xs text-muted-foreground">
+															{getClientSecondaryName(client)}
+														</p>
+													)}
 												</div>
 											</div>
 											{!notIsAuthorized && (

@@ -81,6 +81,6 @@ export const CASH_FLOW_TABS: {
 		value: 'vat-settlement',
 		label: 'Liquidación IVA',
 		title: 'Liquidación IVA',
-		description: 'Cálculo del IVA a liquidar.',
+		description: 'Evolución mensual del IVA: débito, crédito, saldo y pagos.',
 	},
 ];

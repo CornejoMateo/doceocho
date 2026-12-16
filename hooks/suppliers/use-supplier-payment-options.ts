@@ -14,6 +14,8 @@ export function useSupplierPaymentOptions(open: boolean) {
 	const [expenseCategories, setExpenseCategories] = useState<CashFlowCategory[]>([]);
 	const [paymentCategories, setPaymentCategories] = useState<CashFlowCategory[]>([]);
 	const [works, setWorks] = useState<Work[]>([]);
+	// Works created inline (via addWork) during this dialog session, kept separate so a late listWorks response can't drop them.
+	const [createdWorks, setCreatedWorks] = useState<Work[]>([]);
 	const [voucherTypes, setVoucherTypes] = useState<VoucherType[]>([]);
 	const [perceptionTypes, setPerceptionTypes] = useState<PerceptionType[]>([]);
 
@@ -43,7 +45,11 @@ export function useSupplierPaymentOptions(open: boolean) {
 			if (!paymentMethodsRes.error) setPaymentMethods(paymentMethodsRes.data ?? []);
 			if (!expenseCategoriesRes.error) setExpenseCategories(expenseCategoriesRes.data ?? []);
 			if (!paymentCategoriesRes.error) setPaymentCategories(paymentCategoriesRes.data ?? []);
-			if (!worksRes.error) setWorks(worksRes.data ?? []);
+			if (!worksRes.error) {
+				setWorks(worksRes.data ?? []);
+				const fetchedIds = new Set((worksRes.data ?? []).map((work) => work.id));
+				setCreatedWorks((prev) => prev.filter((work) => !fetchedIds.has(work.id)));
+			}
 			if (!voucherTypesRes.error) setVoucherTypes(voucherTypesRes.data ?? []);
 			if (!perceptionTypesRes.error) setPerceptionTypes(perceptionTypesRes.data ?? []);
 		})();
@@ -67,6 +73,10 @@ export function useSupplierPaymentOptions(open: boolean) {
 		setVoucherTypes((prev) => upsertById(prev, [voucherType]));
 	};
 
+	const addWork = (work: Work) => {
+		setCreatedWorks((prev) => upsertById(prev, [work]));
+	};
+
 	const bankAccountById = useMemo(
 		() => new Map(bankAccounts.map((account) => [account.id, account])),
 		[bankAccounts]
@@ -87,6 +97,11 @@ export function useSupplierPaymentOptions(open: boolean) {
 		() => paymentMethods.filter((method) => method.is_active),
 		[paymentMethods]
 	);
+	// Fetched catalog plus any inline-created work still missing from it; fetched row wins if the id already exists.
+	const visibleWorks = useMemo(() => {
+		const missing = createdWorks.filter((work) => !works.some((w) => w.id === work.id));
+		return [...works, ...missing];
+	}, [works, createdWorks]);
 	const activeExpenseCategories = useMemo(
 		() => expenseCategories.filter((category) => category.is_active),
 		[expenseCategories]
@@ -116,7 +131,7 @@ export function useSupplierPaymentOptions(open: boolean) {
 		activeExpenseCategories,
 		paymentCategories,
 		activePaymentCategories,
-		works,
+		works: visibleWorks,
 		voucherTypes,
 		activeVoucherTypes,
 		perceptionTypes,
@@ -125,5 +140,6 @@ export function useSupplierPaymentOptions(open: boolean) {
 		addExpenseCategory,
 		addPaymentCategory,
 		addVoucherType,
+		addWork,
 	};
 }

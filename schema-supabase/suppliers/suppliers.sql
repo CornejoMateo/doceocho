@@ -172,6 +172,7 @@ RETURNS TABLE (
   perceptions_amount numeric,
   total_amount numeric,
   due_date date,
+  iva_month text,
   total_paid_ars numeric,
   balance_ars numeric,
   total_count bigint
@@ -219,6 +220,7 @@ BEGIN
       e.perceptions_amount,
       e.total_amount,
       e.due_date,
+      e.iva_month,
       COALESCE(pa.total_paid, 0) AS total_paid_ars,
       e.total_amount - COALESCE(pa.total_paid, 0) AS balance_ars
     FROM public.expenses e
@@ -254,6 +256,7 @@ BEGIN
     f.perceptions_amount,
     f.total_amount,
     f.due_date,
+    f.iva_month,
     f.total_paid_ars,
     f.balance_ars,
     COUNT(*) OVER() AS total_count

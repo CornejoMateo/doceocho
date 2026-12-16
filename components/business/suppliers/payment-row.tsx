@@ -83,7 +83,7 @@ export function PaymentRow({
 							</p>
 						)}
 					</div>
-					<EditOnly edit="cash-flow.suppliers">
+					<EditOnly edit="cash-flow">
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
 								<Button
@@ -125,7 +125,7 @@ export function PaymentRow({
 					entityId={payment.id}
 					preloadedFiles={preloadedFiles}
 					onCountChange={onCountChange}
-					editKey="cash-flow.suppliers"
+					editKey="cash-flow"
 				/>
 			</div>
 		</li>

@@ -39,6 +39,7 @@ function toEntry(row: ExpenseWithDetails): IncomeExpenseEntry {
 		bank_account_name: row.bank_account_name,
 		perceptions: row.perceptions,
 		due_date: row.due_date,
+		iva_month: row.iva_month,
 	};
 }
 
@@ -59,6 +60,7 @@ function toExpenseInput(input: EntrySavePayload) {
 		payment_method_id: input.payment_method_id,
 		bank_account_id: input.bank_account_id,
 		perceptions: input.perceptions,
+		iva_month: input.iva_month,
 	};
 }
 

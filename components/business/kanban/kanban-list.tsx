@@ -24,6 +24,7 @@ import { useAuth } from '@/components/provider/auth-provider';
 import { translateError } from '@/lib/error-translator';
 import { toast } from '@/components/ui/use-toast';
 import type { Client } from '@/lib/clients/clients';
+import { getClientDisplayName } from '@/lib/clients/display-name';
 import type { List, Card, CardFormData } from './types';
 import { ClientSelect } from '@/components/ui/client-select';
 
@@ -170,7 +171,7 @@ export function KanbanList({
 		if (!client) return;
 
 		// The name seeds the title, but the link is what the system keeps.
-		const title = [client.last_name, client.name].filter(Boolean).join(' ').trim() || 'Sin nombre';
+		const title = getClientDisplayName(client);
 		const newCard: CardFormData = { title, client_id: client.id };
 
 		const { data, error } = await addCard(newCard);
