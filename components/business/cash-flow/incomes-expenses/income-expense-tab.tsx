@@ -296,6 +296,8 @@ export function IncomeExpenseTab({
 				setPaymentMethodId={state.setPaymentMethodId}
 				bankAccountId={state.bankAccountId}
 				setBankAccountId={state.setBankAccountId}
+				ivaMonth={state.ivaMonth}
+				setIvaMonth={state.setIvaMonth}
 				saving={state.saving}
 				onSubmit={state.handleSubmit}
 				errors={state.errors}

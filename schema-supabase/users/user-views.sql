@@ -172,45 +172,18 @@ USING (
     public.can_view('cash-flow')
 );
 
+DROP POLICY IF EXISTS "iva_monthly select by view" ON public.iva_monthly;
+CREATE POLICY "iva_monthly select by view"
+ON public.iva_monthly
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('cash-flow')
+);
+
 DROP POLICY IF EXISTS "suppliers select by view" ON public.suppliers;
 CREATE POLICY "suppliers select by view"
 ON public.suppliers
-FOR SELECT
-TO authenticated
-USING (
-    public.can_view('cash-flow')
-);
-
-DROP POLICY IF EXISTS "purchases_suppliers select by view" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers select by view"
-ON public.purchases_suppliers
-FOR SELECT
-TO authenticated
-USING (
-    public.can_view('cash-flow')
-);
-
-DROP POLICY IF EXISTS "payments_suppliers select by view" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers select by view"
-ON public.payments_suppliers
-FOR SELECT
-TO authenticated
-USING (
-    public.can_view('cash-flow')
-);
-
-DROP POLICY IF EXISTS "files_purchases_suppliers select by view" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers select by view"
-ON public.files_purchases_suppliers
-FOR SELECT
-TO authenticated
-USING (
-    public.can_view('cash-flow')
-);
-
-DROP POLICY IF EXISTS "files_payments_suppliers select by view" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers select by view"
-ON public.files_payments_suppliers
 FOR SELECT
 TO authenticated
 USING (

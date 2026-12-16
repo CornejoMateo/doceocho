@@ -66,6 +66,7 @@ function entry(overrides: Partial<IncomeExpenseEntry> = {}): IncomeExpenseEntry 
 		bank_account_name: null,
 		perceptions: [],
 		due_date: null,
+		iva_month: '2026-05',
 		...overrides,
 	};
 }

@@ -66,6 +66,10 @@ export function useSupplierPaymentOptions(open: boolean) {
 	const addVoucherType = (voucherType: VoucherType) => {
 		setVoucherTypes((prev) => upsertById(prev, [voucherType]));
 	};
+	// Same upsert pattern, for a work created inline from the purchase form's "+ Nueva obra" modal.
+	const addWork = (work: Work) => {
+		setWorks((prev) => upsertById(prev, [work]));
+	};
 
 	const bankAccountById = useMemo(
 		() => new Map(bankAccounts.map((account) => [account.id, account])),
@@ -125,5 +129,6 @@ export function useSupplierPaymentOptions(open: boolean) {
 		addExpenseCategory,
 		addPaymentCategory,
 		addVoucherType,
+		addWork,
 	};
 }

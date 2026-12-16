@@ -36,6 +36,12 @@ import {
 
 const mockToast = jest.fn();
 
+// Non-admin by default: PurchaseForm now shares the Gastos fields component, which reads useAuth
+// to gate the "+ Nueva obra" button (hidden here since this mock user isn't an admin).
+jest.mock('@/components/provider/auth-provider', () => ({
+	useAuth: () => ({ user: null }),
+}));
+
 jest.mock('@/components/ui/dropdown-menu', () => ({
 	DropdownMenu: ({ children }: any) => <>{children}</>,
 	DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
@@ -154,6 +160,8 @@ const purchaseA = {
 	perceptions: [],
 	perceptions_amount: 0,
 	total_amount: 3000,
+	due_date: null,
+	iva_month: '2026-01',
 	totalPaidArs: 0,
 	balanceArs: 3000,
 };
@@ -708,10 +716,12 @@ describe('SupplierDetailsDialog', () => {
 				error: null,
 			});
 			await openNewPurchaseForm();
-			fireEvent.change(screen.getByLabelText('N° comprobante (opcional)'), {
+			fireEvent.change(screen.getByLabelText('N° comprobante'), {
 				target: { value: 'A-0001' },
 			});
-			fireEvent.click(screen.getAllByText('Sin categoría')[0]);
+			// Category now defaults to the Gastos placeholder (not a pre-selected "Sin categoría"),
+			// since the shared fields component unified both forms' empty-selection convention.
+			fireEvent.click(screen.getByText('Selecciona una categoría'));
 			fireEvent.click(screen.getByRole('option', { name: 'Materiales' }));
 
 			fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
