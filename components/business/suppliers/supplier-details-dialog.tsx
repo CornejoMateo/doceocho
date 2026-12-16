@@ -29,6 +29,7 @@ import { PurchaseForm } from '@/components/business/suppliers/purchase-form';
 import { PaymentForm } from '@/components/business/suppliers/payment-form';
 import { DeletePurchaseDialog } from '@/components/business/suppliers/delete-purchase-dialog';
 import { DeletePaymentDialog } from '@/components/business/suppliers/delete-payment-dialog';
+import type { Work } from '@/lib/works/works';
 
 export { purchaseStatus };
 export type { PurchaseStatus };
@@ -111,6 +112,12 @@ export function SupplierDetailsDialog({
 		voucherTypes: paymentOptions.voucherTypes,
 		onVoucherTypeCreated: paymentOptions.addVoucherType,
 	});
+
+	// From the purchase form's "+ Nueva obra" modal: adds the work to the dialog's catalog and selects it.
+	const handlePurchaseWorkCreated = (work: Work) => {
+		paymentOptions.addWork(work);
+		forms.setPurchaseWorkId(String(work.id));
+	};
 
 	const dropExpandedPurchaseId = (purchaseId: number) => {
 		setExpandedPurchaseIds((current) => {
@@ -296,6 +303,7 @@ export function SupplierDetailsDialog({
 				{forms.view === 'purchase-form' && (
 					<PurchaseForm
 						editingPurchase={forms.editingPurchase}
+						supplierId={supplierId ?? 0}
 						supplierName={supplierName}
 						purchaseDate={forms.purchaseDate}
 						onDateChange={forms.setPurchaseDate}
@@ -314,6 +322,7 @@ export function SupplierDetailsDialog({
 						purchaseWorkId={forms.purchaseWorkId}
 						onWorkIdChange={forms.setPurchaseWorkId}
 						works={paymentOptions.works}
+						onWorkCreated={handlePurchaseWorkCreated}
 						purchaseCategoryId={forms.purchaseCategoryId}
 						onCategoryIdChange={forms.setPurchaseCategoryId}
 						purchaseCategoryOtherName={forms.purchaseCategoryOtherName}
