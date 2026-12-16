@@ -14,7 +14,11 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Client, listClients } from '@/lib/clients/clients';
-import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	matchesClientSearch,
+} from '@/lib/clients/display-name';
 
 interface ClientSelectProps {
 	value?: number | null;
@@ -54,15 +58,16 @@ export function ClientSelect({
 
 	const selectedClient = clients.find((client) => client.id === value);
 
-	const filteredClients = clients.filter(
-		(client) =>
-			client.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			client.last_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			client.business_name?.toLowerCase().includes(searchTerm.toLowerCase())
-	);
+	const filteredClients = clients.filter((client) => matchesClientSearch(searchTerm, client));
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover
+			open={open}
+			onOpenChange={(nextOpen) => {
+				setOpen(nextOpen);
+				if (!nextOpen) setSearchTerm('');
+			}}
+		>
 			<PopoverTrigger asChild>
 				<Button
 					variant="outline"

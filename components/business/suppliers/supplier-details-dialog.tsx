@@ -356,6 +356,7 @@ export function SupplierDetailsDialog({
 						activePaymentMethods={paymentOptions.activePaymentMethods}
 						purchaseIvaMonth={forms.purchaseIvaMonth}
 						onIvaMonthChange={forms.setPurchaseIvaMonth}
+						purchaseIvaMonthError={forms.purchaseIvaMonthError}
 						isSubmitting={forms.isSubmittingPurchase}
 						stagedFiles={forms.stagedPurchaseFiles}
 						onStagedChange={forms.setStagedPurchaseFiles}

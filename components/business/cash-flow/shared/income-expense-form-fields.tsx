@@ -213,6 +213,7 @@ export function IncomeExpenseFormFields({
 		id: party.id,
 		label: party.name,
 		sublabel: party.sublabel,
+		keywords: party.keywords,
 	}));
 	// On create only active options show; on edit the saved-but-inactive one stays visible too.
 	const categoryOptions = withInactiveSelected(
@@ -463,7 +464,12 @@ export function IncomeExpenseFormFields({
 				{errors.category && <FieldError message="Ingresá un nombre para la categoría" />}
 			</div>
 
-			<IvaMonthField id="ie-iva-month" value={ivaMonth} onChange={setIvaMonth} />
+			<IvaMonthField
+				id="ie-iva-month"
+				value={ivaMonth}
+				onChange={setIvaMonth}
+				error={!!errors.ivaMonth}
+			/>
 
 			<div className="space-y-2">
 				<Label htmlFor="ie-description">Detalle</Label>

@@ -144,7 +144,9 @@ describe('useIncomes', () => {
 
 		const res = await result.current.listParties();
 
-		expect(res.data).toEqual([{ id: 3, name: 'Perez Juan' }]);
+		expect(res.data).toEqual([
+			{ id: 3, name: 'Perez Juan', keywords: ['Juan Perez', 'Perez Juan'] },
+		]);
 	});
 
 	it('listParties falls back to a placeholder name when the client has no name at all', async () => {
@@ -156,7 +158,7 @@ describe('useIncomes', () => {
 
 		const res = await result.current.listParties();
 
-		expect(res.data).toEqual([{ id: 4, name: 'Cliente sin nombre' }]);
+		expect(res.data).toEqual([{ id: 4, name: 'Cliente sin nombre', keywords: [] }]);
 	});
 
 	it('listParties passes errors through', async () => {

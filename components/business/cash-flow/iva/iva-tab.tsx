@@ -73,7 +73,7 @@ type MoneyCellProps = {
 	signed?: boolean;
 	// When set, shown as a title/visual cue that the value is inherited rather than manually saved.
 	inheritedTitle?: string;
-	onSave: (value: number) => void;
+	onSave: (value: number) => Promise<boolean>;
 };
 
 // Editable money cell: free text while focused, saved on blur. Read-only cells just show the amount.
@@ -99,9 +99,11 @@ function MoneyCell({
 			disabled={saving}
 			title={inheritedTitle}
 			onChange={(e) => setDraft(e.target.value)}
-			onBlur={() => {
+			onBlur={async () => {
 				const parsed = signed ? parseSignedArs(draft) : parseArsToNumber(draft);
-				if (parsed !== value) onSave(parsed);
+				if (parsed === value) return;
+				const success = await onSave(parsed);
+				if (!success) setDraft(formatCurrencyWithoutSymbol(value));
 			}}
 			aria-label="Monto"
 		/>
@@ -112,7 +114,7 @@ type DateCellProps = {
 	value: string | null;
 	editable: boolean;
 	saving: boolean;
-	onSave: (value: string | null) => void;
+	onSave: (value: string | null) => Promise<boolean>;
 };
 
 function DateCell({ value, editable, saving, onSave }: DateCellProps) {
@@ -128,9 +130,11 @@ function DateCell({ value, editable, saving, onSave }: DateCellProps) {
 			value={draft}
 			disabled={saving}
 			onChange={(e) => setDraft(e.target.value)}
-			onBlur={() => {
+			onBlur={async () => {
 				const next = draft || null;
-				if (next !== value) onSave(next);
+				if (next === value) return;
+				const success = await onSave(next);
+				if (!success) setDraft(value ?? '');
 			}}
 			aria-label="Vencimiento"
 		/>
@@ -210,7 +214,7 @@ export function IvaTab() {
 												value={m.openingBalance}
 												editable={isAdmin}
 												signed
-												saving={state.savingKey === `1-opening_balance`}
+												saving={state.isSaving('1-opening_balance')}
 												inheritedTitle={
 													state.openingBalanceInherited
 														? `Heredado del saldo a favor de diciembre de ${state.year - 1}`
@@ -270,7 +274,7 @@ export function IvaTab() {
 											value={m.adjustment}
 											editable={isAdmin}
 											signed
-											saving={state.savingKey === `${m.month}-correction_amount`}
+											saving={state.isSaving(`${m.month}-correction_amount`)}
 											onSave={(value) =>
 												state.saveField(m.month, 'correction_amount', { correction_amount: value })
 											}
@@ -299,7 +303,7 @@ export function IvaTab() {
 										<DateCell
 											value={m.dueDate}
 											editable={isAdmin}
-											saving={state.savingKey === `${m.month}-due_date`}
+											saving={state.isSaving(`${m.month}-due_date`)}
 											onSave={(value) => state.saveField(m.month, 'due_date', { due_date: value })}
 										/>
 									</TableCell>
@@ -339,7 +343,7 @@ export function IvaTab() {
 										<MoneyCell
 											value={m.paid}
 											editable={isAdmin}
-											saving={state.savingKey === `${m.month}-paid_amount`}
+											saving={state.isSaving(`${m.month}-paid_amount`)}
 											onSave={(value) =>
 												state.saveField(m.month, 'paid_amount', { paid_amount: value })
 											}
