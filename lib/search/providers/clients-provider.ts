@@ -3,6 +3,7 @@ import { getSupabaseClient } from '@/lib/supabase-client';
 import { buildIlikePattern } from '@/helpers/search/match';
 import { RESULTS_PER_PROVIDER } from '@/constants/search/search';
 import type { SearchProvider, SearchResult } from '@/lib/search/types';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 type ClientRow = {
 	id: number;
@@ -11,15 +12,14 @@ type ClientRow = {
 	locality: string | null;
 	phone_number: string | null;
 	identity_number: string | null;
+	business_name: string | null;
 };
 
 function toResult(client: ClientRow): SearchResult {
-	const fullName = `${client.last_name ?? ''} ${client.name ?? ''}`.trim() || 'Sin nombre';
-
 	return {
 		id: `clients:${client.id}`,
-		title: fullName,
-		subtitle: client.locality || client.phone_number || undefined,
+		title: getClientDisplayName(client),
+		subtitle: getClientSecondaryName(client) || client.locality || client.phone_number || undefined,
 		icon: Users,
 		// Opens the client file directly, reusing the deep link the module supports.
 		href: `/clients?clientId=${client.id}`,
@@ -40,9 +40,9 @@ export const clientsProvider: SearchProvider = {
 
 		const { data, error } = await supabase
 			.from('clients')
-			.select('id, name, last_name, locality, phone_number, identity_number')
+			.select('id, name, last_name, locality, phone_number, identity_number, business_name')
 			.or(
-				`name.ilike.${pattern},last_name.ilike.${pattern},locality.ilike.${pattern},identity_number.ilike.${pattern}`
+				`name.ilike.${pattern},last_name.ilike.${pattern},locality.ilike.${pattern},identity_number.ilike.${pattern},business_name.ilike.${pattern}`
 			)
 			.limit(RESULTS_PER_PROVIDER)
 			.abortSignal(signal);

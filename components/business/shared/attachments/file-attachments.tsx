@@ -87,7 +87,7 @@ interface FileAttachmentsProps {
 	entityId?: number;
 	staged?: StagedFile[];
 	onStagedChange?: (files: StagedFile[]) => void;
-	/** Permission key that governs uploading/deleting a file, e.g. "cash-flow.suppliers". */
+	/** Permission key that governs uploading/deleting a file, e.g. "cash-flow". */
 	editKey: string;
 }
 

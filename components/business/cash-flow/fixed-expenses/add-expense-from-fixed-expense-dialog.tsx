@@ -105,6 +105,8 @@ export function AddExpenseFromFixedExpenseDialog({
 			setPaymentMethodId={expensesState.setPaymentMethodId}
 			bankAccountId={expensesState.bankAccountId}
 			setBankAccountId={expensesState.setBankAccountId}
+			ivaMonth={expensesState.ivaMonth}
+			setIvaMonth={expensesState.setIvaMonth}
 			saving={expensesState.saving}
 			onSubmit={expensesState.handleSubmit}
 			errors={expensesState.errors}

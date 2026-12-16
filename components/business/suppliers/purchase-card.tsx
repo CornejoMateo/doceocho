@@ -133,7 +133,7 @@ export function PurchaseCard({
 									{purchaseStatusLabel[status]}
 								</Badge>
 							</div>
-							<EditOnly edit="cash-flow.suppliers">
+							<EditOnly edit="cash-flow">
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
 										<Button
@@ -225,7 +225,7 @@ export function PurchaseCard({
 							kind="expense"
 							entityId={purchase.id}
 							onCountChange={onPurchaseCountChange}
-							editKey="cash-flow.suppliers"
+							editKey="cash-flow"
 						/>
 					</div>
 
@@ -268,7 +268,7 @@ export function PurchaseCard({
 							</ol>
 						)}
 
-						<EditOnly edit="cash-flow.suppliers">
+						<EditOnly edit="cash-flow">
 							<Button
 								type="button"
 								variant="outline"

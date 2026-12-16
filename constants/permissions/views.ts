@@ -1,6 +1,5 @@
 import type { UserRole } from '@/constants/users/user-role';
 import { TABS as EMPLOYEES_TABS } from '@/constants/employees/employees';
-import { CASH_FLOW_TABS } from '@/constants/cashflow/tabs';
 
 const ADMINS: UserRole[] = ['Admin', 'Superadmin'];
 const STAFF: UserRole[] = ['Admin', 'Superadmin', 'Taller'];
@@ -54,16 +53,8 @@ export const VIEW_CATALOG: ViewModule[] = [
 		tabs: [{ key: 'calendar.appointments', label: 'Citas', roles: ADMINS }],
 	},
 	{ key: 'reports', label: 'Reportes', roles: ADMINS, tabs: [] },
-	{
-		key: 'cash-flow',
-		label: 'Flujo de Fondos',
-		roles: ADMINS,
-		tabs: CASH_FLOW_TABS.map((tab) => ({
-			key: `cash-flow.${tab.value}`,
-			label: tab.label,
-			roles: ADMINS,
-		})),
-	},
+	// One permission for the whole module: no per-tab isolation (see .kb/decisions/cash-flow-unified-permission-no-per-tab.md).
+	{ key: 'cash-flow', label: 'Flujo de Fondos', roles: ADMINS, tabs: [] },
 	{ key: 'chat', label: 'Chat', roles: STAFF, tabs: [] },
 	{
 		key: 'employees',
@@ -85,7 +76,7 @@ export const API_PERMISSIONS = {
 	/** Read the official dollar rate (an external quote, no business data). */
 	dollarRateRead: {},
 	/** Change a checking account's dollar rate. */
-	dollarRateUpdate: { edit: ['clients.balances', 'cash-flow.checking-accounts'] },
+	dollarRateUpdate: { edit: ['clients.balances', 'cash-flow'] },
 	/** Recalculate budgets in pesos from a new dollar rate. */
 	budgetDollarRate: { edit: ['clients.budgets'] },
 	/** Bulk update supply prices from a price list. */

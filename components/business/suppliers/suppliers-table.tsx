@@ -113,7 +113,7 @@ export function SuppliersTable({
 		const displayName = getSupplierDisplayName(s);
 		return (
 			<div className="justify-center items-center flex gap-1">
-				<EditOnly edit="cash-flow.suppliers">
+				<EditOnly edit="cash-flow">
 					<Button
 						variant={variant}
 						size={size}
@@ -130,7 +130,7 @@ export function SuppliersTable({
 						{withLabel && 'Editar'}
 					</Button>
 				</EditOnly>
-				<EditOnly edit="cash-flow.suppliers">
+				<EditOnly edit="cash-flow">
 					<Button
 						variant={variant}
 						size={size}
@@ -147,7 +147,7 @@ export function SuppliersTable({
 						{withLabel && (s.is_active ? 'Desactivar' : 'Activar')}
 					</Button>
 				</EditOnly>
-				<EditOnly edit="cash-flow.suppliers">
+				<EditOnly edit="cash-flow">
 					<Button
 						variant={variant}
 						size={size}

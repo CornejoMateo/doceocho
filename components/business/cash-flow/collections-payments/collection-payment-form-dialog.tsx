@@ -204,7 +204,11 @@ export function CollectionPaymentFormDialog({
 		}
 	};
 
-	const partyOptions = parties.map((party) => ({ id: party.id, label: party.name }));
+	const partyOptions = parties.map((party) => ({
+		id: party.id,
+		label: party.name,
+		sublabel: party.sublabel,
+	}));
 	// On create only active options show; on edit the saved-but-inactive one stays visible too.
 	const categoryOptions = withInactiveSelected(
 		activeCategories,
@@ -489,9 +493,7 @@ export function CollectionPaymentFormDialog({
 							entityId={editingEntry?.id}
 							staged={stagedFiles}
 							onStagedChange={onStagedFilesChange}
-							editKey={
-								attachmentsKind === 'payment' ? 'cash-flow.payments' : 'cash-flow.collections'
-							}
+							editKey="cash-flow"
 						/>
 					)}
 

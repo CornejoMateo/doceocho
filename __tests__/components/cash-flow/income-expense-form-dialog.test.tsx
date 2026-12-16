@@ -158,6 +158,8 @@ function baseProps(over: Partial<React.ComponentProps<typeof IncomeExpenseFormDi
 		setPaymentMethodId: jest.fn(),
 		bankAccountId: 'none',
 		setBankAccountId: jest.fn(),
+		ivaMonth: '2026-01',
+		setIvaMonth: jest.fn(),
 		saving: false,
 		onSubmit: jest.fn((e) => e.preventDefault()),
 		errors: {},
@@ -280,6 +282,7 @@ describe('IncomeExpenseFormDialog', () => {
 			bank_account_name: null,
 			perceptions: [],
 			due_date: null,
+			iva_month: '2026-02',
 		};
 		render(
 			<IncomeExpenseFormDialog

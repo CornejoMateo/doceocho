@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOptimizedRealtime } from '@/hooks/use-optimized-realtime';
 import { BankAccount, listBankAccounts } from '@/lib/cash-flow/cash-flow';
@@ -15,6 +14,7 @@ import { IncomesTab } from '@/components/business/cash-flow/incomes-expenses/inc
 import { ExpensesTab } from '@/components/business/cash-flow/incomes-expenses/expenses-tab';
 import { CollectionsTab } from '@/components/business/cash-flow/collections-payments/collections-tab';
 import { PaymentsTab } from '@/components/business/cash-flow/collections-payments/payments-tab';
+import { IvaTab } from '@/components/business/cash-flow/iva/iva-tab';
 import { CASH_FLOW_TABS, CashFlowTabValue } from '@/constants/cashflow/tabs';
 import { useCanView } from '@/hooks/permissions/use-can-view';
 import { EditScope } from '@/components/permissions/edit-scope';
@@ -34,7 +34,8 @@ function CashFlowTabHeader({ value }: { value: CashFlowTabValue }) {
 export function CashFlowManagement() {
 	const [activeTab, setActiveTab] = useState<CashFlowTabValue>('summary');
 	const canView = useCanView();
-	const visibleTabs = CASH_FLOW_TABS.filter((tab) => canView(`cash-flow.${tab.value}`));
+	// One permission for the whole module: once in, all tabs show.
+	const visibleTabs = canView('cash-flow') ? CASH_FLOW_TABS : [];
 	// A hidden tab can never be the open one; fall back to the first the user can see.
 	const currentTab = visibleTabs.some((tab) => tab.value === activeTab)
 		? activeTab
@@ -80,7 +81,7 @@ export function CashFlowManagement() {
 				</TabsContent>
 
 				<TabsContent value="bank-accounts" className="space-y-6">
-					<EditScope edit="cash-flow.bank-accounts">
+					<EditScope edit="cash-flow">
 						<CashFlowTabHeader value="bank-accounts" />
 						<BankAccountsTab
 							bankAccounts={bankAccounts}
@@ -90,16 +91,23 @@ export function CashFlowManagement() {
 				</TabsContent>
 
 				<TabsContent value="suppliers" className="space-y-6">
-					<EditScope edit="cash-flow.suppliers">
+					<EditScope edit="cash-flow">
 						<CashFlowTabHeader value="suppliers" />
 						<SuppliersManagement />
 					</EditScope>
 				</TabsContent>
 
 				<TabsContent value="checking-accounts" className="space-y-6">
-					<EditScope edit="cash-flow.checking-accounts">
+					<EditScope edit="cash-flow">
 						<CashFlowTabHeader value="checking-accounts" />
 						<CheckingAccountsTab />
+					</EditScope>
+				</TabsContent>
+
+				<TabsContent value="vat-settlement" className="space-y-6 min-w-0">
+					<EditScope edit="cash-flow">
+						<CashFlowTabHeader value="vat-settlement" />
+						<IvaTab />
 					</EditScope>
 				</TabsContent>
 
@@ -115,7 +123,7 @@ export function CashFlowManagement() {
 					);
 					return (
 						<TabsContent key={tabValue} value={tabValue} className="space-y-6 min-w-0">
-							<EditScope edit={`cash-flow.${tabValue}`}>
+							<EditScope edit="cash-flow">
 								<CashFlowTabHeader value={tabValue as CashFlowTabValue} />
 								{tabValue === 'fixed-expenses' ? (
 									<>
@@ -128,33 +136,13 @@ export function CashFlowManagement() {
 									<ExpensesTab categoriesConfig={categoriesConfig} />
 								) : tabValue === 'collections' ? (
 									<CollectionsTab categoriesConfig={categoriesConfig} />
-								) : tabValue === 'payments' ? (
-									<PaymentsTab categoriesConfig={categoriesConfig} />
 								) : (
-									<Card className="p-12 bg-card border-border text-center">
-										<p className="text-muted-foreground">Próximamente</p>
-									</Card>
+									<PaymentsTab categoriesConfig={categoriesConfig} />
 								)}
 							</EditScope>
 						</TabsContent>
 					);
 				})}
-
-				{CASH_FLOW_TABS.filter(
-					(tab) =>
-						tab.value !== 'summary' &&
-						tab.value !== 'bank-accounts' &&
-						tab.value !== 'checking-accounts' &&
-						tab.value !== 'suppliers' &&
-						!(tab.value in CATEGORY_TABS)
-				).map((tab) => (
-					<TabsContent key={tab.value} value={tab.value} className="space-y-6">
-						<CashFlowTabHeader value={tab.value} />
-						<Card className="p-12 bg-card border-border text-center">
-							<p className="text-muted-foreground">Próximamente</p>
-						</Card>
-					</TabsContent>
-				))}
 			</Tabs>
 		</div>
 	);

@@ -78,6 +78,37 @@ as $$
   ), true);
 $$;
 
+------ RUN PRODUCTION: NORMALIZE RETIRED CASH-FLOW PER-TAB KEYS ------
+-- One-time data fix for cash-flow-unified-permission-no-per-tab (see .kb/decisions/).
+-- Two independent, re-runnable statements: dropping a 'cash-flow.<tab>' key from views
+-- must not depend on edits being set ('cash-flow' itself, and everything else, is left as is).
+
+-- (1) edits: if any 'cash-flow.<tab>' key was granted for edit, keep access by adding
+-- 'cash-flow'; then drop every 'cash-flow.<tab>' key from edits.
+update public.users
+set edits = (
+  select coalesce(jsonb_agg(distinct key), '[]'::jsonb)
+  from (
+    select jsonb_array_elements_text(edits) as key
+    union
+    select 'cash-flow'
+    where exists (select 1 from jsonb_array_elements_text(edits) k where k like 'cash-flow.%')
+  ) all_keys
+  where key not like 'cash-flow.%'
+)
+where edits is not null
+  and exists (select 1 from jsonb_array_elements_text(edits) k where k like 'cash-flow.%');
+
+-- (2) views: drop every 'cash-flow.<tab>' key from views, regardless of edits.
+update public.users
+set views = (
+  select coalesce(jsonb_agg(distinct key), '[]'::jsonb)
+  from jsonb_array_elements_text(views) as key
+  where key not like 'cash-flow.%'
+)
+where views is not null
+  and exists (select 1 from jsonb_array_elements_text(views) k where k like 'cash-flow.%');
+
 ------ READ BY VIEW: CASH AND BANKS FROM CLIENT BALANCES ------
 -- Fix for user-views.sql: a client's checking account also reads banks and payment methods.
 
@@ -176,367 +207,367 @@ CREATE POLICY "balances insert by edit"
 ON public.balances
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balances update by edit" ON public.balances;
 CREATE POLICY "balances update by edit"
 ON public.balances
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['clients.balances', 'cash-flow']))
+WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balances delete by edit" ON public.balances;
 CREATE POLICY "balances delete by edit"
 ON public.balances
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balance_transactions insert by edit" ON public.balance_transactions;
 CREATE POLICY "balance_transactions insert by edit"
 ON public.balance_transactions
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balance_transactions update by edit" ON public.balance_transactions;
 CREATE POLICY "balance_transactions update by edit"
 ON public.balance_transactions
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['clients.balances', 'cash-flow']))
+WITH CHECK (public.can_edit_any(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balance_transactions delete by edit" ON public.balance_transactions;
 CREATE POLICY "balance_transactions delete by edit"
 ON public.balance_transactions
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "bank_accounts insert by edit" ON public.bank_accounts;
 CREATE POLICY "bank_accounts insert by edit"
 ON public.bank_accounts
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']));
+WITH CHECK (public.can_edit_any(array['cash-flow', 'clients.balances']));
 
 DROP POLICY IF EXISTS "bank_accounts update by edit" ON public.bank_accounts;
 CREATE POLICY "bank_accounts update by edit"
 ON public.bank_accounts
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']));
+USING (public.can_edit_any(array['cash-flow', 'clients.balances']))
+WITH CHECK (public.can_edit_any(array['cash-flow', 'clients.balances']));
 
 DROP POLICY IF EXISTS "bank_accounts delete by edit" ON public.bank_accounts;
 CREATE POLICY "bank_accounts delete by edit"
 ON public.bank_accounts
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']));
+USING (public.can_edit_any(array['cash-flow', 'clients.balances']));
 
 DROP POLICY IF EXISTS "payment_methods insert by edit" ON public.payment_methods;
 CREATE POLICY "payment_methods insert by edit"
 ON public.payment_methods
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payment_methods update by edit" ON public.payment_methods;
 CREATE POLICY "payment_methods update by edit"
 ON public.payment_methods
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payment_methods delete by edit" ON public.payment_methods;
 CREATE POLICY "payment_methods delete by edit"
 ON public.payment_methods
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "incomes insert by edit" ON public.incomes;
 CREATE POLICY "incomes insert by edit"
 ON public.incomes
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "incomes update by edit" ON public.incomes;
 CREATE POLICY "incomes update by edit"
 ON public.incomes
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "incomes delete by edit" ON public.incomes;
 CREATE POLICY "incomes delete by edit"
 ON public.incomes
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "expenses insert by edit" ON public.expenses;
 CREATE POLICY "expenses insert by edit"
 ON public.expenses
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "expenses update by edit" ON public.expenses;
 CREATE POLICY "expenses update by edit"
 ON public.expenses
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "expenses delete by edit" ON public.expenses;
 CREATE POLICY "expenses delete by edit"
 ON public.expenses
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "collections insert by edit" ON public.collections;
 CREATE POLICY "collections insert by edit"
 ON public.collections
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "collections update by edit" ON public.collections;
 CREATE POLICY "collections update by edit"
 ON public.collections
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "collections delete by edit" ON public.collections;
 CREATE POLICY "collections delete by edit"
 ON public.collections
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payments insert by edit" ON public.payments;
 CREATE POLICY "payments insert by edit"
 ON public.payments
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payments update by edit" ON public.payments;
 CREATE POLICY "payments update by edit"
 ON public.payments
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payments delete by edit" ON public.payments;
 CREATE POLICY "payments delete by edit"
 ON public.payments
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "fixed_expenses insert by edit" ON public.fixed_expenses;
 CREATE POLICY "fixed_expenses insert by edit"
 ON public.fixed_expenses
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "fixed_expenses update by edit" ON public.fixed_expenses;
 CREATE POLICY "fixed_expenses update by edit"
 ON public.fixed_expenses
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "fixed_expenses delete by edit" ON public.fixed_expenses;
 CREATE POLICY "fixed_expenses delete by edit"
 ON public.fixed_expenses
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "cash_flow_categories insert by edit" ON public.cash_flow_categories;
 CREATE POLICY "cash_flow_categories insert by edit"
 ON public.cash_flow_categories
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "cash_flow_categories update by edit" ON public.cash_flow_categories;
 CREATE POLICY "cash_flow_categories update by edit"
 ON public.cash_flow_categories
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "cash_flow_categories delete by edit" ON public.cash_flow_categories;
 CREATE POLICY "cash_flow_categories delete by edit"
 ON public.cash_flow_categories
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "voucher_types insert by edit" ON public.voucher_types;
 CREATE POLICY "voucher_types insert by edit"
 ON public.voucher_types
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "perception_types insert by edit" ON public.perception_types;
 CREATE POLICY "perception_types insert by edit"
 ON public.perception_types
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "perception_types update by edit" ON public.perception_types;
 CREATE POLICY "perception_types update by edit"
 ON public.perception_types
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "voucher_types update by edit" ON public.voucher_types;
 CREATE POLICY "voucher_types update by edit"
 ON public.voucher_types
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "voucher_types delete by edit" ON public.voucher_types;
 CREATE POLICY "voucher_types delete by edit"
 ON public.voucher_types
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "iva_monthly insert by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly insert by edit"
+ON public.iva_monthly
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "iva_monthly update by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly update by edit"
+ON public.iva_monthly
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "iva_monthly delete by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly delete by edit"
+ON public.iva_monthly
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "suppliers insert by edit" ON public.suppliers;
 CREATE POLICY "suppliers insert by edit"
 ON public.suppliers
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "suppliers update by edit" ON public.suppliers;
 CREATE POLICY "suppliers update by edit"
 ON public.suppliers
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "suppliers delete by edit" ON public.suppliers;
 CREATE POLICY "suppliers delete by edit"
 ON public.suppliers
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "purchases_suppliers insert by edit" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers insert by edit"
-ON public.purchases_suppliers
+DROP POLICY IF EXISTS "files_expenses insert by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses insert by edit"
+ON public.files_expenses
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "purchases_suppliers update by edit" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers update by edit"
-ON public.purchases_suppliers
+DROP POLICY IF EXISTS "files_expenses update by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses update by edit"
+ON public.files_expenses
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "purchases_suppliers delete by edit" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers delete by edit"
-ON public.purchases_suppliers
+DROP POLICY IF EXISTS "files_expenses delete by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses delete by edit"
+ON public.files_expenses
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "payments_suppliers insert by edit" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers insert by edit"
-ON public.payments_suppliers
+DROP POLICY IF EXISTS "files_incomes insert by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes insert by edit"
+ON public.files_incomes
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "payments_suppliers update by edit" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers update by edit"
-ON public.payments_suppliers
+DROP POLICY IF EXISTS "files_incomes update by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes update by edit"
+ON public.files_incomes
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "payments_suppliers delete by edit" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers delete by edit"
-ON public.payments_suppliers
+DROP POLICY IF EXISTS "files_incomes delete by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes delete by edit"
+ON public.files_incomes
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "files_purchases_suppliers insert by edit" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers insert by edit"
-ON public.files_purchases_suppliers
+DROP POLICY IF EXISTS "files_payments insert by edit" ON public.files_payments;
+CREATE POLICY "files_payments insert by edit"
+ON public.files_payments
 FOR INSERT
 TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "files_purchases_suppliers update by edit" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers update by edit"
-ON public.files_purchases_suppliers
+DROP POLICY IF EXISTS "files_payments update by edit" ON public.files_payments;
+CREATE POLICY "files_payments update by edit"
+ON public.files_payments
 FOR UPDATE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
 
-DROP POLICY IF EXISTS "files_purchases_suppliers delete by edit" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers delete by edit"
-ON public.files_purchases_suppliers
+DROP POLICY IF EXISTS "files_payments delete by edit" ON public.files_payments;
+CREATE POLICY "files_payments delete by edit"
+ON public.files_payments
 FOR DELETE
 TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
-
-DROP POLICY IF EXISTS "files_payments_suppliers insert by edit" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers insert by edit"
-ON public.files_payments_suppliers
-FOR INSERT
-TO authenticated
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
-
-DROP POLICY IF EXISTS "files_payments_suppliers update by edit" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers update by edit"
-ON public.files_payments_suppliers
-FOR UPDATE
-TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
-
-DROP POLICY IF EXISTS "files_payments_suppliers delete by edit" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers delete by edit"
-ON public.files_payments_suppliers
-FOR DELETE
-TO authenticated
-USING (public.can_edit_any(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.can_edit_any(array['cash-flow']));
 
 DROP POLICY IF EXISTS "employees insert by edit" ON public.employees;
 CREATE POLICY "employees insert by edit"
@@ -788,7 +819,7 @@ ON public.balances
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balances restrict update by edit" ON public.balances;
 CREATE POLICY "balances restrict update by edit"
@@ -796,8 +827,8 @@ ON public.balances
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['clients.balances', 'cash-flow']))
+WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balances restrict delete by edit" ON public.balances;
 CREATE POLICY "balances restrict delete by edit"
@@ -805,7 +836,7 @@ ON public.balances
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balance_transactions restrict read by view" ON public.balance_transactions;
 CREATE POLICY "balance_transactions restrict read by view"
@@ -821,7 +852,7 @@ ON public.balance_transactions
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balance_transactions restrict update by edit" ON public.balance_transactions;
 CREATE POLICY "balance_transactions restrict update by edit"
@@ -829,8 +860,8 @@ ON public.balance_transactions
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['clients.balances', 'cash-flow']))
+WITH CHECK (public.edit_allowed(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "balance_transactions restrict delete by edit" ON public.balance_transactions;
 CREATE POLICY "balance_transactions restrict delete by edit"
@@ -838,7 +869,7 @@ ON public.balance_transactions
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['clients.balances', 'cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['clients.balances', 'cash-flow']));
 
 DROP POLICY IF EXISTS "bank_accounts restrict read by view" ON public.bank_accounts;
 CREATE POLICY "bank_accounts restrict read by view"
@@ -854,7 +885,7 @@ ON public.bank_accounts
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']));
+WITH CHECK (public.edit_allowed(array['cash-flow', 'clients.balances']));
 
 DROP POLICY IF EXISTS "bank_accounts restrict update by edit" ON public.bank_accounts;
 CREATE POLICY "bank_accounts restrict update by edit"
@@ -862,8 +893,8 @@ ON public.bank_accounts
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']));
+USING (public.edit_allowed(array['cash-flow', 'clients.balances']))
+WITH CHECK (public.edit_allowed(array['cash-flow', 'clients.balances']));
 
 DROP POLICY IF EXISTS "bank_accounts restrict delete by edit" ON public.bank_accounts;
 CREATE POLICY "bank_accounts restrict delete by edit"
@@ -871,7 +902,7 @@ ON public.bank_accounts
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement', 'clients.balances']));
+USING (public.edit_allowed(array['cash-flow', 'clients.balances']));
 
 DROP POLICY IF EXISTS "payment_methods restrict read by view" ON public.payment_methods;
 CREATE POLICY "payment_methods restrict read by view"
@@ -887,7 +918,7 @@ ON public.payment_methods
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payment_methods restrict update by edit" ON public.payment_methods;
 CREATE POLICY "payment_methods restrict update by edit"
@@ -895,8 +926,8 @@ ON public.payment_methods
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payment_methods restrict delete by edit" ON public.payment_methods;
 CREATE POLICY "payment_methods restrict delete by edit"
@@ -904,7 +935,7 @@ ON public.payment_methods
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "incomes restrict read by view" ON public.incomes;
 CREATE POLICY "incomes restrict read by view"
@@ -920,7 +951,7 @@ ON public.incomes
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "incomes restrict update by edit" ON public.incomes;
 CREATE POLICY "incomes restrict update by edit"
@@ -928,8 +959,8 @@ ON public.incomes
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "incomes restrict delete by edit" ON public.incomes;
 CREATE POLICY "incomes restrict delete by edit"
@@ -937,7 +968,7 @@ ON public.incomes
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "expenses restrict read by view" ON public.expenses;
 CREATE POLICY "expenses restrict read by view"
@@ -953,7 +984,7 @@ ON public.expenses
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "expenses restrict update by edit" ON public.expenses;
 CREATE POLICY "expenses restrict update by edit"
@@ -961,8 +992,8 @@ ON public.expenses
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "expenses restrict delete by edit" ON public.expenses;
 CREATE POLICY "expenses restrict delete by edit"
@@ -970,7 +1001,7 @@ ON public.expenses
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "collections restrict read by view" ON public.collections;
 CREATE POLICY "collections restrict read by view"
@@ -986,7 +1017,7 @@ ON public.collections
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "collections restrict update by edit" ON public.collections;
 CREATE POLICY "collections restrict update by edit"
@@ -994,8 +1025,8 @@ ON public.collections
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "collections restrict delete by edit" ON public.collections;
 CREATE POLICY "collections restrict delete by edit"
@@ -1003,7 +1034,7 @@ ON public.collections
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payments restrict read by view" ON public.payments;
 CREATE POLICY "payments restrict read by view"
@@ -1019,7 +1050,7 @@ ON public.payments
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payments restrict update by edit" ON public.payments;
 CREATE POLICY "payments restrict update by edit"
@@ -1027,8 +1058,8 @@ ON public.payments
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "payments restrict delete by edit" ON public.payments;
 CREATE POLICY "payments restrict delete by edit"
@@ -1036,7 +1067,7 @@ ON public.payments
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "fixed_expenses restrict read by view" ON public.fixed_expenses;
 CREATE POLICY "fixed_expenses restrict read by view"
@@ -1052,7 +1083,7 @@ ON public.fixed_expenses
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "fixed_expenses restrict update by edit" ON public.fixed_expenses;
 CREATE POLICY "fixed_expenses restrict update by edit"
@@ -1060,8 +1091,8 @@ ON public.fixed_expenses
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "fixed_expenses restrict delete by edit" ON public.fixed_expenses;
 CREATE POLICY "fixed_expenses restrict delete by edit"
@@ -1069,7 +1100,7 @@ ON public.fixed_expenses
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "cash_flow_categories restrict read by view" ON public.cash_flow_categories;
 CREATE POLICY "cash_flow_categories restrict read by view"
@@ -1085,7 +1116,7 @@ ON public.cash_flow_categories
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "cash_flow_categories restrict update by edit" ON public.cash_flow_categories;
 CREATE POLICY "cash_flow_categories restrict update by edit"
@@ -1093,8 +1124,8 @@ ON public.cash_flow_categories
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "cash_flow_categories restrict delete by edit" ON public.cash_flow_categories;
 CREATE POLICY "cash_flow_categories restrict delete by edit"
@@ -1102,7 +1133,7 @@ ON public.cash_flow_categories
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "voucher_types restrict read by view" ON public.voucher_types;
 CREATE POLICY "voucher_types restrict read by view"
@@ -1118,7 +1149,7 @@ ON public.voucher_types
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "voucher_types restrict update by edit" ON public.voucher_types;
 CREATE POLICY "voucher_types restrict update by edit"
@@ -1126,8 +1157,8 @@ ON public.voucher_types
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "voucher_types restrict delete by edit" ON public.voucher_types;
 CREATE POLICY "voucher_types restrict delete by edit"
@@ -1135,7 +1166,7 @@ ON public.voucher_types
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "perception_types restrict read by view" ON public.perception_types;
 CREATE POLICY "perception_types restrict read by view"
@@ -1151,7 +1182,7 @@ ON public.perception_types
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "perception_types restrict update by edit" ON public.perception_types;
 CREATE POLICY "perception_types restrict update by edit"
@@ -1159,8 +1190,8 @@ ON public.perception_types
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "perception_types restrict delete by edit" ON public.perception_types;
 CREATE POLICY "perception_types restrict delete by edit"
@@ -1168,7 +1199,40 @@ ON public.perception_types
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict read by view" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict read by view"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict insert by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict insert by edit"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict update by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict update by edit"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "iva_monthly restrict delete by edit" ON public.iva_monthly;
+CREATE POLICY "iva_monthly restrict delete by edit"
+ON public.iva_monthly
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "suppliers restrict read by view" ON public.suppliers;
 CREATE POLICY "suppliers restrict read by view"
@@ -1184,7 +1248,7 @@ ON public.suppliers
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "suppliers restrict update by edit" ON public.suppliers;
 CREATE POLICY "suppliers restrict update by edit"
@@ -1192,8 +1256,8 @@ ON public.suppliers
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "suppliers restrict delete by edit" ON public.suppliers;
 CREATE POLICY "suppliers restrict delete by edit"
@@ -1201,139 +1265,106 @@ ON public.suppliers
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "purchases_suppliers restrict read by view" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers restrict read by view"
-ON public.purchases_suppliers
+DROP POLICY IF EXISTS "files_expenses restrict read by view" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict read by view"
+ON public.files_expenses
 AS RESTRICTIVE
 FOR SELECT
 TO authenticated
 USING (public.view_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "purchases_suppliers restrict insert by edit" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers restrict insert by edit"
-ON public.purchases_suppliers
+DROP POLICY IF EXISTS "files_expenses restrict insert by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict insert by edit"
+ON public.files_expenses
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "purchases_suppliers restrict update by edit" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers restrict update by edit"
-ON public.purchases_suppliers
+DROP POLICY IF EXISTS "files_expenses restrict update by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict update by edit"
+ON public.files_expenses
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "purchases_suppliers restrict delete by edit" ON public.purchases_suppliers;
-CREATE POLICY "purchases_suppliers restrict delete by edit"
-ON public.purchases_suppliers
+DROP POLICY IF EXISTS "files_expenses restrict delete by edit" ON public.files_expenses;
+CREATE POLICY "files_expenses restrict delete by edit"
+ON public.files_expenses
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "payments_suppliers restrict read by view" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers restrict read by view"
-ON public.payments_suppliers
+DROP POLICY IF EXISTS "files_incomes restrict read by view" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict read by view"
+ON public.files_incomes
 AS RESTRICTIVE
 FOR SELECT
 TO authenticated
 USING (public.view_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "payments_suppliers restrict insert by edit" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers restrict insert by edit"
-ON public.payments_suppliers
+DROP POLICY IF EXISTS "files_incomes restrict insert by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict insert by edit"
+ON public.files_incomes
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "payments_suppliers restrict update by edit" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers restrict update by edit"
-ON public.payments_suppliers
+DROP POLICY IF EXISTS "files_incomes restrict update by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict update by edit"
+ON public.files_incomes
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "payments_suppliers restrict delete by edit" ON public.payments_suppliers;
-CREATE POLICY "payments_suppliers restrict delete by edit"
-ON public.payments_suppliers
+DROP POLICY IF EXISTS "files_incomes restrict delete by edit" ON public.files_incomes;
+CREATE POLICY "files_incomes restrict delete by edit"
+ON public.files_incomes
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "files_purchases_suppliers restrict read by view" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers restrict read by view"
-ON public.files_purchases_suppliers
+DROP POLICY IF EXISTS "files_payments restrict read by view" ON public.files_payments;
+CREATE POLICY "files_payments restrict read by view"
+ON public.files_payments
 AS RESTRICTIVE
 FOR SELECT
 TO authenticated
 USING (public.view_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "files_purchases_suppliers restrict insert by edit" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers restrict insert by edit"
-ON public.files_purchases_suppliers
+DROP POLICY IF EXISTS "files_payments restrict insert by edit" ON public.files_payments;
+CREATE POLICY "files_payments restrict insert by edit"
+ON public.files_payments
 AS RESTRICTIVE
 FOR INSERT
 TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "files_purchases_suppliers restrict update by edit" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers restrict update by edit"
-ON public.files_purchases_suppliers
+DROP POLICY IF EXISTS "files_payments restrict update by edit" ON public.files_payments;
+CREATE POLICY "files_payments restrict update by edit"
+ON public.files_payments
 AS RESTRICTIVE
 FOR UPDATE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
 
-DROP POLICY IF EXISTS "files_purchases_suppliers restrict delete by edit" ON public.files_purchases_suppliers;
-CREATE POLICY "files_purchases_suppliers restrict delete by edit"
-ON public.files_purchases_suppliers
+DROP POLICY IF EXISTS "files_payments restrict delete by edit" ON public.files_payments;
+CREATE POLICY "files_payments restrict delete by edit"
+ON public.files_payments
 AS RESTRICTIVE
 FOR DELETE
 TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
-
-DROP POLICY IF EXISTS "files_payments_suppliers restrict read by view" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers restrict read by view"
-ON public.files_payments_suppliers
-AS RESTRICTIVE
-FOR SELECT
-TO authenticated
-USING (public.view_allowed(array['cash-flow']));
-
-DROP POLICY IF EXISTS "files_payments_suppliers restrict insert by edit" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers restrict insert by edit"
-ON public.files_payments_suppliers
-AS RESTRICTIVE
-FOR INSERT
-TO authenticated
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
-
-DROP POLICY IF EXISTS "files_payments_suppliers restrict update by edit" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers restrict update by edit"
-ON public.files_payments_suppliers
-AS RESTRICTIVE
-FOR UPDATE
-TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']))
-WITH CHECK (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
-
-DROP POLICY IF EXISTS "files_payments_suppliers restrict delete by edit" ON public.files_payments_suppliers;
-CREATE POLICY "files_payments_suppliers restrict delete by edit"
-ON public.files_payments_suppliers
-AS RESTRICTIVE
-FOR DELETE
-TO authenticated
-USING (public.edit_allowed(array['cash-flow.summary', 'cash-flow.incomes', 'cash-flow.expenses', 'cash-flow.collections', 'cash-flow.payments', 'cash-flow.fixed-expenses', 'cash-flow.checking-accounts', 'cash-flow.suppliers', 'cash-flow.bank-accounts', 'cash-flow.vat-settlement']));
+USING (public.edit_allowed(array['cash-flow']));
 
 DROP POLICY IF EXISTS "employee_documents restrict read by view" ON public.employee_documents;
 CREATE POLICY "employee_documents restrict read by view"

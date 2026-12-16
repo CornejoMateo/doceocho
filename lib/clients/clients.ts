@@ -15,6 +15,11 @@ export type Client = {
 	contact_method?: string | null;
 	referred_to?: string | null;
 	identity_number?: string | null;
+	fiscal_address?: string | null;
+	work_address?: string | null;
+	business_name?: string | null;
+	payer_name?: string | null;
+	payer_phone_number?: string | null;
 };
 
 const TABLE = 'clients';
@@ -36,7 +41,7 @@ export async function listClients(): Promise<{ data: Client[] | null; error: any
 	const { data, error } = await supabase
 		.from(TABLE)
 		.select(
-			'name, last_name, id, phone_number, locality, email, contact_method, referred_to, identity_number'
+			'name, last_name, id, phone_number, locality, email, contact_method, referred_to, identity_number, fiscal_address, work_address, business_name, payer_name, payer_phone_number'
 		)
 		.order('created_at', { ascending: false });
 	return { data, error };
@@ -138,7 +143,7 @@ export async function getClientsThisWeek(): Promise<{ data: Client[] | null; err
 	const { data, error } = await supabase
 		.from(TABLE)
 		.select(
-			'name, last_name, id, phone_number, locality, email, contact_method, referred_to, identity_number, created_at'
+			'name, last_name, id, phone_number, locality, email, contact_method, referred_to, identity_number, fiscal_address, work_address, business_name, payer_name, payer_phone_number, created_at'
 		)
 		.gte('created_at', startOfWeekUTC.toISOString())
 		.order('created_at', { ascending: false });

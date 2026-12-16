@@ -21,6 +21,7 @@ export type Income = {
 	bank_account_id: number | null;
 	perceptions: Perception[];
 	perceptions_amount: number;
+	iva_month: string;
 };
 
 export type IncomeWithDetails = Income & {
@@ -47,6 +48,7 @@ export type IncomeInput = {
 	payment_method_id: number | null;
 	bank_account_id: number | null;
 	perceptions: Perception[];
+	iva_month: string;
 };
 
 const TABLE = 'incomes';

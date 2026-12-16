@@ -173,6 +173,7 @@ describe('lib/expenses', () => {
 				payment_method_id: null,
 				bank_account_id: null,
 				perceptions: [],
+				iva_month: '2026-05',
 			});
 
 			expect(chain.insert).toHaveBeenCalledWith(
@@ -199,6 +200,7 @@ describe('lib/expenses', () => {
 				payment_method_id: null,
 				bank_account_id: null,
 				perceptions: [],
+				iva_month: '2026-05',
 			});
 
 			expect(chain.insert).toHaveBeenCalledWith(
@@ -226,6 +228,7 @@ describe('lib/expenses', () => {
 				payment_method_id: null,
 				bank_account_id: null,
 				perceptions: [],
+				iva_month: '2026-05',
 			});
 
 			expect(res).toEqual({ data: null, error: err });
@@ -252,6 +255,7 @@ describe('lib/expenses', () => {
 				payment_method_id: null,
 				bank_account_id: null,
 				perceptions: [],
+				iva_month: '2026-05',
 			});
 
 			expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ voucher_number: 'C-2' }));

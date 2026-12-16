@@ -102,6 +102,11 @@ describe('ClientsAddDialog', () => {
 				locality: 'Rosario',
 				contact_method: null,
 				referred_to: null,
+				fiscal_address: null,
+				work_address: null,
+				business_name: null,
+				payer_name: null,
+				payer_phone_number: null,
 			});
 		});
 

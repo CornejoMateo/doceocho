@@ -6,6 +6,10 @@ export function getLocalDate(date: Date | string | number = new Date()): string 
 	return format(toZonedTime(new Date(date), ARGENTINA_TIME_ZONE), 'yyyy-MM-dd');
 }
 
+export function getLocalMonth(date: Date | string | number = new Date()): string {
+	return format(toZonedTime(new Date(date), ARGENTINA_TIME_ZONE), 'yyyy-MM');
+}
+
 export function addDaysToDateOnly(dateOnly: string, days: number): string {
 	const [y, m, d] = dateOnly.split('-').map(Number);
 	const date = new Date(Date.UTC(y, m - 1, d));
@@ -126,3 +130,12 @@ export const parseToday = (value: string) => {
 	const [y, m, d] = value.split('-').map(Number);
 	return new Date(y, m - 1, d);
 };
+
+/** Returns true when the value is a real 'YYYY-MM' month, year between 2000 and 2200. */
+export function isValidIvaMonth(value: string | null | undefined): boolean {
+	if (!value) return false;
+	const match = /^([0-9]{4})-(0[1-9]|1[0-2])$/.exec(value);
+	if (!match) return false;
+	const year = Number(match[1]);
+	return year >= 2000 && year <= 2200;
+}
