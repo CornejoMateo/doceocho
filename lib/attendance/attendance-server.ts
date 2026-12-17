@@ -1,5 +1,5 @@
 import { getServerSupabaseClient } from '@/lib/get-server-supabase-client';
-import { getLocalDate } from '@/utils/format-date';
+import { getServiceRoleClient } from '@/lib/get-service-role-client';
 import { Attendance } from './attendance';
 import { AttendanceEntry } from '@/lib/attendance/attendance-entries';
 
@@ -52,20 +52,36 @@ export async function getAttendanceByDate(
 }
 
 export async function getLastAttendanceEntry(
-	attendanceId: number,
-	isOvertime: boolean
+	attendanceId: number
 ): Promise<{ data: AttendanceEntry | null; error: any }> {
 	const supabase = await getServerSupabaseClient();
-
-	const types = isOvertime ? ['overtime_in', 'overtime_out'] : ['regular_in', 'regular_out'];
 
 	const { data, error } = await supabase
 		.from('attendance_entries')
 		.select('*')
 		.eq('attendance_id', attendanceId)
-		.in('type', types)
 		.order('entry_time', { ascending: false })
+		.order('id', { ascending: false })
 		.limit(1)
+		.maybeSingle();
+
+	return { data, error };
+}
+
+export async function getAttendanceSettingsForClock(): Promise<{
+	data: {
+		square_meters: number | null;
+		target_latitude: number | null;
+		target_longitude: number | null;
+	} | null;
+	error: any;
+}> {
+	const supabase = getServiceRoleClient();
+
+	const { data, error } = await supabase
+		.from('attendance_settings')
+		.select('square_meters, target_latitude, target_longitude')
+		.eq('id', 1)
 		.maybeSingle();
 
 	return { data, error };

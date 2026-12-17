@@ -18,6 +18,12 @@ import {
 	updateAttendanceSettings,
 } from '@/lib/attendance/attendance-settings';
 import {
+	getSchedules,
+	replaceSchedules,
+	type AttendanceDayGroup,
+	type AttendanceScheduleInput,
+} from '@/lib/attendance/attendance-schedules';
+import {
 	DEFAULT_RADIUS_METERS,
 	DEFAULT_PRICE_HOUR,
 	DEFAULT_PRICE_HOUR_OVERTIME,
@@ -35,6 +41,75 @@ interface AttendanceSettingsProps {
 	onOpenChange: (open: boolean) => void;
 }
 
+type ScheduleRow = { check_in_time: string; check_out_time: string };
+type Schedules = Record<AttendanceDayGroup, ScheduleRow[]>;
+
+const DAY_GROUPS: { key: AttendanceDayGroup; label: string }[] = [
+	{ key: 'weekdays', label: 'Lunes a viernes' },
+	{ key: 'saturday', label: 'Sábado' },
+	{ key: 'sunday', label: 'Domingo' },
+];
+
+const EMPTY_SCHEDULES: Schedules = { weekdays: [], saturday: [], sunday: [] };
+
+// Drops empty rows, checks for half-filled rows and overlaps, and assigns positions. Toasts and returns null on error.
+function buildScheduleRows(
+	schedules: Schedules,
+	toastFn: typeof toast
+): AttendanceScheduleInput[] | null {
+	const rows: AttendanceScheduleInput[] = [];
+
+	for (const group of DAY_GROUPS) {
+		const filled: ScheduleRow[] = [];
+
+		for (const row of schedules[group.key]) {
+			const hasCheckIn = row.check_in_time !== '';
+			const hasCheckOut = row.check_out_time !== '';
+
+			if (!hasCheckIn && !hasCheckOut) continue;
+
+			if (!hasCheckIn || !hasCheckOut) {
+				toastFn({
+					title: 'Error',
+					description: `Completá el horario de ingreso y salida en ${group.label}`,
+					variant: 'destructive',
+				});
+				return null;
+			}
+
+			if (row.check_out_time <= row.check_in_time) {
+				toastFn({
+					title: 'Error',
+					description: `El horario de salida debe ser posterior al de ingreso en ${group.label}`,
+					variant: 'destructive',
+				});
+				return null;
+			}
+
+			filled.push(row);
+		}
+
+		filled.sort((a, b) => (a.check_in_time < b.check_in_time ? -1 : 1));
+
+		for (let i = 1; i < filled.length; i++) {
+			if (filled[i].check_in_time < filled[i - 1].check_out_time) {
+				toastFn({
+					title: 'Error',
+					description: `Los horarios de ${group.label} se superponen`,
+					variant: 'destructive',
+				});
+				return null;
+			}
+		}
+
+		filled.forEach((row, index) => {
+			rows.push({ day_group: group.key, position: index, ...row });
+		});
+	}
+
+	return rows;
+}
+
 export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsProps) {
 	const [adminSquareMeters, setAdminSquareMeters] = useState<string>(
 		DEFAULT_RADIUS_METERS.toString()
@@ -50,11 +125,41 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 	const [adminLoading, setAdminLoading] = useState(false);
 	const [loadingSettings, setLoadingSettings] = useState(false);
 	const [helpDialogOpen, setHelpDialogOpen] = useState(false);
+	const [schedules, setSchedules] = useState<Schedules>(EMPTY_SCHEDULES);
+
+	const addShift = (group: AttendanceDayGroup) => {
+		setSchedules((prev) => ({
+			...prev,
+			[group]: [...prev[group], { check_in_time: '', check_out_time: '' }],
+		}));
+	};
+
+	const removeShift = (group: AttendanceDayGroup, index: number) => {
+		setSchedules((prev) => ({
+			...prev,
+			[group]: prev[group].filter((_, i) => i !== index),
+		}));
+	};
+
+	const updateShift = (
+		group: AttendanceDayGroup,
+		index: number,
+		field: keyof ScheduleRow,
+		value: string
+	) => {
+		setSchedules((prev) => ({
+			...prev,
+			[group]: prev[group].map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+		}));
+	};
 
 	const loadSettings = useCallback(async () => {
 		setLoadingSettings(true);
 		try {
-			const { data: settings } = await getAttendanceSettings();
+			const [{ data: settings }, { data: scheduleRows }] = await Promise.all([
+				getAttendanceSettings(),
+				getSchedules(),
+			]);
 			if (settings?.square_meters) {
 				setAdminSquareMeters(settings.square_meters.toString());
 			} else {
@@ -76,6 +181,15 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			} else {
 				setTargetLongitude(TARGET_LOCATION.longitude.toString());
 			}
+
+			const grouped: Schedules = { weekdays: [], saturday: [], sunday: [] };
+			(scheduleRows ?? []).forEach((row) => {
+				grouped[row.day_group].push({
+					check_in_time: row.check_in_time.slice(0, 5),
+					check_out_time: row.check_out_time.slice(0, 5),
+				});
+			});
+			setSchedules(grouped);
 		} finally {
 			setLoadingSettings(false);
 		}
@@ -134,6 +248,9 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			return;
 		}
 
+		const scheduleRows = buildScheduleRows(schedules, toast);
+		if (scheduleRows === null) return;
+
 		setAdminLoading(true);
 		try {
 			const { error } = await updateAttendanceSettings({
@@ -148,6 +265,17 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 				toast({
 					title: 'Error',
 					description: translateError(error) || 'No se pudo guardar la configuración',
+					variant: 'destructive',
+				});
+				return;
+			}
+
+			const { error: scheduleError } = await replaceSchedules(scheduleRows);
+
+			if (scheduleError) {
+				toast({
+					title: 'Error',
+					description: translateError(scheduleError) || 'No se pudo guardar el horario laboral',
 					variant: 'destructive',
 				});
 			} else {
@@ -207,6 +335,59 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 												className="text-base"
 											/>
 										</div>
+									</CardContent>
+								</Card>
+								<Card>
+									<CardHeader>
+										<CardTitle className="text-lg">Horario laboral</CardTitle>
+										<CardDescription className="text-sm">
+											Turnos de ingreso y salida por grupo de días
+										</CardDescription>
+									</CardHeader>
+									<CardContent className="space-y-6">
+										{DAY_GROUPS.map((group) => (
+											<div key={group.key} className="space-y-2">
+												<Label className="text-sm">{group.label}</Label>
+												{schedules[group.key].map((row, index) => (
+													<div key={index} className="flex items-center gap-2">
+														<Input
+															type="time"
+															aria-label={`${group.label} ingreso ${index + 1}`}
+															value={row.check_in_time}
+															onChange={(e) =>
+																updateShift(group.key, index, 'check_in_time', e.target.value)
+															}
+															className="text-base"
+														/>
+														<Input
+															type="time"
+															aria-label={`${group.label} salida ${index + 1}`}
+															value={row.check_out_time}
+															onChange={(e) =>
+																updateShift(group.key, index, 'check_out_time', e.target.value)
+															}
+															className="text-base"
+														/>
+														<Button
+															variant="ghost"
+															size="sm"
+															type="button"
+															onClick={() => removeShift(group.key, index)}
+														>
+															Quitar
+														</Button>
+													</div>
+												))}
+												<Button
+													variant="outline"
+													size="sm"
+													type="button"
+													onClick={() => addShift(group.key)}
+												>
+													Agregar turno
+												</Button>
+											</div>
+										))}
 									</CardContent>
 								</Card>
 								<Card>

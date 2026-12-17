@@ -701,6 +701,28 @@ FOR DELETE
 TO authenticated
 USING (public.can_edit_any(array['calendar.appointments']));
 
+DROP POLICY IF EXISTS "attendance_schedules insert by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules insert by edit"
+ON public.attendance_schedules
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules update by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules update by edit"
+ON public.attendance_schedules
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['employees.fichajes']))
+WITH CHECK (public.can_edit_any(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules delete by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules delete by edit"
+ON public.attendance_schedules
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['employees.fichajes']));
+
 ------ RESTRICTIONS FOR CUSTOMIZED USERS ------
 -- Restrictive policies are AND-ed with everything else, so they can only take access away.
 -- They only apply to customized users (admins included): hiding a view or an edit is now real
@@ -1530,3 +1552,36 @@ AS RESTRICTIVE
 FOR DELETE
 TO authenticated
 USING (public.edit_allowed(array['calendar.appointments']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict read by view" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict read by view"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict insert by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict insert by edit"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict update by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict update by edit"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['employees.fichajes']))
+WITH CHECK (public.edit_allowed(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict delete by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict delete by edit"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['employees.fichajes']));

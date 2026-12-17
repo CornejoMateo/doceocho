@@ -4,8 +4,6 @@ export interface AttendanceSettings {
 	id: number;
 	square_meters: number | null;
 	tolerance_quantity_minutes: number | null;
-	default_check_in_time: string | null;
-	default_check_out_time: string | null;
 	price_hour: number | null;
 	price_hour_overtime: number | null;
 	target_latitude: number | null;

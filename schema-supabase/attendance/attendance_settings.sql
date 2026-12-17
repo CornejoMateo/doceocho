@@ -3,14 +3,15 @@ create table public.attendance_settings (
   created_at timestamp with time zone not null default now(),
   tolerance_quantity_minutes bigint null,
   square_meters bigint null,
-  default_check_in_time text null,
-  default_check_out_time text null,
   price_hour numeric null,
   price_hour_overtime numeric null,
   target_latitude numeric null,
   target_longitude numeric null,
   constraint attendance_settings_pkey primary key (id)
 ) TABLESPACE pg_default;
+
+alter table public.attendance_settings drop column if exists default_check_in_time;
+alter table public.attendance_settings drop column if exists default_check_out_time;
 
 CREATE POLICY "Attendance settings select"
 ON public.attendance_settings

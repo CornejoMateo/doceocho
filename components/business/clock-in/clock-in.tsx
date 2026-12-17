@@ -24,7 +24,6 @@ export function ClockIn() {
 	const [latitude, setLatitude] = useState<number | null>(null);
 	const [longitude, setLongitude] = useState<number | null>(null);
 	const [pendingClockAction, setPendingClockAction] = useState<{
-		isOvertime: boolean;
 		location: {
 			latitude: number;
 			longitude: number;
@@ -134,12 +133,8 @@ export function ClockIn() {
 				},
 				body: JSON.stringify({
 					token,
-					isOvertime: pendingClockAction?.isOvertime,
 					latitude: pendingClockAction?.location.latitude,
 					longitude: pendingClockAction?.location.longitude,
-					radiusMeters: radiusMeters,
-					lat: latitude || TARGET_LOCATION.latitude,
-					long: longitude || TARGET_LOCATION.longitude,
 				}),
 			});
 
@@ -176,7 +171,7 @@ export function ClockIn() {
 		}
 	};
 
-	const handleClockAction = async (isOvertime: boolean) => {
+	const handleClockAction = async () => {
 		if (!user) {
 			toast({
 				title: 'Error',
@@ -192,7 +187,6 @@ export function ClockIn() {
 			const location = await validateLocation();
 
 			setPendingClockAction({
-				isOvertime,
 				location,
 			});
 
@@ -220,53 +214,15 @@ export function ClockIn() {
 						) : (
 							<div className="flex flex-col items-center gap-4 w-full">
 								<div className="flex flex-col sm:flex-row gap-2 w-full max-w-2xl">
-									{!isClockedIn && !isClockedInOvertime && (
-										<>
-											<Button
-												onClick={() => handleClockAction(false)}
-												className="flex-1"
-												type="button"
-												disabled={validating}
-											>
-												{validating && <Spinner className="mr-2 h-4 w-4" />}
-												Registrar entrada
-											</Button>
-
-											<Button
-												onClick={() => handleClockAction(true)}
-												className="flex-1"
-												type="button"
-												disabled={validating}
-											>
-												{validating && <Spinner className="mr-2 h-4 w-4" />}
-												Registrar entrada (horas extras)
-											</Button>
-										</>
-									)}
-
-									{isClockedIn && (
-										<Button
-											onClick={() => handleClockAction(false)}
-											className="w-full"
-											type="button"
-											disabled={validating}
-										>
-											{validating && <Spinner className="mr-2 h-4 w-4" />}
-											Registrar salida
-										</Button>
-									)}
-
-									{isClockedInOvertime && (
-										<Button
-											onClick={() => handleClockAction(true)}
-											className="w-full"
-											type="button"
-											disabled={validating}
-										>
-											{validating && <Spinner className="mr-2 h-4 w-4" />}
-											Registrar salida (horas extras)
-										</Button>
-									)}
+									<Button
+										onClick={() => handleClockAction()}
+										className="w-full"
+										type="button"
+										disabled={validating}
+									>
+										{validating && <Spinner className="mr-2 h-4 w-4" />}
+										{isClockedIn || isClockedInOvertime ? 'Registrar salida' : 'Registrar entrada'}
+									</Button>
 								</div>
 							</div>
 						)}

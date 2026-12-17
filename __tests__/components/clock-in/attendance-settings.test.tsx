@@ -11,6 +11,11 @@ jest.mock('@/lib/attendance/attendance-settings', () => ({
 	updateAttendanceSettings: jest.fn(),
 }));
 
+jest.mock('@/lib/attendance/attendance-schedules', () => ({
+	getSchedules: jest.fn().mockResolvedValue({ data: [], error: null }),
+	replaceSchedules: jest.fn().mockResolvedValue({ error: null }),
+}));
+
 jest.mock('@/components/ui/use-toast', () => ({
 	toast: jest.fn(),
 }));

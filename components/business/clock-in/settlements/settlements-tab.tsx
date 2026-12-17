@@ -20,6 +20,8 @@ import {
 } from '@/utils/formats-money';
 import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
 import { getAttendanceEntriesForMonth } from '@/lib/attendance/attendance-entries';
+import { getSchedules, type AttendanceSchedule } from '@/lib/attendance/attendance-schedules';
+import { calculateHours } from '@/lib/attendance/attendance-hours';
 import { upsertMonthlySettlement } from '@/lib/attendance/settlements';
 import { translateError } from '@/lib/error-translator';
 import { MONTHS } from '@/constants/attendance/settlements';
@@ -35,8 +37,9 @@ interface UserHours {
 	[key: string]: { regular: number; overtime: number; name: string };
 }
 
-function calculateUserHours(entries: any[]): UserHours {
+function calculateUserHours(entries: any[], schedules: AttendanceSchedule[]): UserHours {
 	const userHours: UserHours = {};
+	const userEntries: { [key: string]: any[] } = {};
 
 	entries.forEach((entry: any) => {
 		const userId = entry.attendance.user_id;
@@ -48,11 +51,6 @@ function calculateUserHours(entries: any[]): UserHours {
 		if (!userHours[userId]) {
 			userHours[userId] = { regular: 0, overtime: 0, name: userName };
 		}
-	});
-
-	const userEntries: { [key: string]: any[] } = {};
-	entries.forEach((entry: any) => {
-		const userId = entry.attendance.user_id;
 		if (!userEntries[userId]) {
 			userEntries[userId] = [];
 		}
@@ -60,36 +58,9 @@ function calculateUserHours(entries: any[]): UserHours {
 	});
 
 	for (const [userId, userEntryList] of Object.entries(userEntries)) {
-		const sortedEntries = userEntryList.sort(
-			(a: any, b: any) => new Date(a.entry_time).getTime() - new Date(b.entry_time).getTime()
-		);
-
-		const pendingRegularIn: any[] = [];
-		const pendingOvertimeIn: any[] = [];
-
-		for (const entry of sortedEntries) {
-			if (entry.type === 'regular_in') {
-				pendingRegularIn.push(entry);
-			} else if (entry.type === 'regular_out' && pendingRegularIn.length > 0) {
-				const matchingIn = pendingRegularIn.shift();
-				if (matchingIn) {
-					const startTime = new Date(matchingIn.entry_time).getTime();
-					const endTime = new Date(entry.entry_time).getTime();
-					const hours = (endTime - startTime) / (1000 * 60 * 60);
-					userHours[userId].regular += hours;
-				}
-			} else if (entry.type === 'overtime_in') {
-				pendingOvertimeIn.push(entry);
-			} else if (entry.type === 'overtime_out' && pendingOvertimeIn.length > 0) {
-				const matchingIn = pendingOvertimeIn.shift();
-				if (matchingIn) {
-					const startTime = new Date(matchingIn.entry_time).getTime();
-					const endTime = new Date(entry.entry_time).getTime();
-					const hours = (endTime - startTime) / (1000 * 60 * 60);
-					userHours[userId].overtime += hours;
-				}
-			}
-		}
+		const { regular, overtime } = calculateHours(userEntryList, schedules);
+		userHours[userId].regular += regular;
+		userHours[userId].overtime += overtime;
 	}
 
 	return userHours;
@@ -140,10 +111,10 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 
 	const fetchAndComputeHours = async (): Promise<UserHours | null> => {
 		const [yearNum, monthNum] = [Number(year), Number(month)];
-		const { data: attendanceData, error: attendanceError } = await getAttendanceEntriesForMonth(
-			yearNum,
-			monthNum
-		);
+		const [
+			{ data: attendanceData, error: attendanceError },
+			{ data: schedules, error: schedulesError },
+		] = await Promise.all([getAttendanceEntriesForMonth(yearNum, monthNum), getSchedules()]);
 
 		if (attendanceError) {
 			toast({
@@ -154,12 +125,21 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 			return null;
 		}
 
+		if (schedulesError) {
+			toast({
+				title: 'Error',
+				description: translateError(schedulesError) || 'Error al cargar el horario laboral',
+				variant: 'destructive',
+			});
+			return null;
+		}
+
 		const filteredAttendanceData =
 			selectedUserId === 'all'
 				? attendanceData
 				: attendanceData?.filter((entry: any) => entry.attendance.user_id === selectedUserId);
 
-		return calculateUserHours(filteredAttendanceData || []);
+		return calculateUserHours(filteredAttendanceData || [], schedules || []);
 	};
 
 	const handleCalculateHours = async () => {

@@ -3,11 +3,17 @@ import {
 	createAttendance,
 	getAttendanceByDate,
 	getLastAttendanceEntry,
+	getAttendanceSettingsForClock,
 } from '@/lib/attendance/attendance-server';
 import { getServerSupabaseClient } from '@/lib/get-server-supabase-client';
+import { getServiceRoleClient } from '@/lib/get-service-role-client';
 
 jest.mock('@/lib/get-server-supabase-client', () => ({
 	getServerSupabaseClient: jest.fn(),
+}));
+
+jest.mock('@/lib/get-service-role-client', () => ({
+	getServiceRoleClient: jest.fn(),
 }));
 
 jest.mock('@/utils/format-date', () => ({
@@ -132,7 +138,7 @@ describe('attendance-server lib', () => {
 	});
 
 	describe('getLastAttendanceEntry', () => {
-		it('fetches last regular entry when isOvertime is false', async () => {
+		it('fetches the last entry across all entry types', async () => {
 			const { supabase, chain } = createSupabaseMock();
 			const entry = {
 				id: 10,
@@ -143,30 +149,13 @@ describe('attendance-server lib', () => {
 			chain.maybeSingle = jest.fn().mockResolvedValue({ data: entry, error: null });
 			(getServerSupabaseClient as jest.Mock).mockResolvedValue(supabase);
 
-			const result = await getLastAttendanceEntry(1, false);
+			const result = await getLastAttendanceEntry(1);
 
 			expect(supabase.from).toHaveBeenCalledWith('attendance_entries');
 			expect(chain.eq).toHaveBeenCalledWith('attendance_id', 1);
-			expect(chain.in).toHaveBeenCalledWith('type', ['regular_in', 'regular_out']);
 			expect(chain.order).toHaveBeenCalledWith('entry_time', { ascending: false });
+			expect(chain.order).toHaveBeenCalledWith('id', { ascending: false });
 			expect(chain.limit).toHaveBeenCalledWith(1);
-			expect(result.data).toEqual(entry);
-		});
-
-		it('fetches last overtime entry when isOvertime is true', async () => {
-			const { supabase, chain } = createSupabaseMock();
-			const entry = {
-				id: 11,
-				attendance_id: 1,
-				type: 'overtime_in',
-				entry_time: '2026-08-15T18:30:00Z',
-			};
-			chain.maybeSingle = jest.fn().mockResolvedValue({ data: entry, error: null });
-			(getServerSupabaseClient as jest.Mock).mockResolvedValue(supabase);
-
-			const result = await getLastAttendanceEntry(1, true);
-
-			expect(chain.in).toHaveBeenCalledWith('type', ['overtime_in', 'overtime_out']);
 			expect(result.data).toEqual(entry);
 		});
 
@@ -176,7 +165,41 @@ describe('attendance-server lib', () => {
 			chain.maybeSingle = jest.fn().mockResolvedValue({ data: null, error });
 			(getServerSupabaseClient as jest.Mock).mockResolvedValue(supabase);
 
-			const result = await getLastAttendanceEntry(1, false);
+			const result = await getLastAttendanceEntry(1);
+
+			expect(result.error).toEqual(error);
+		});
+	});
+
+	describe('getAttendanceSettingsForClock', () => {
+		it('reads the geofence settings via the service-role client', async () => {
+			const settings = { square_meters: 100, target_latitude: -34.6, target_longitude: -58.4 };
+			const chain: Record<string, jest.Mock> = {} as Record<string, jest.Mock>;
+			chain.select = jest.fn(() => chain);
+			chain.eq = jest.fn(() => chain);
+			chain.maybeSingle = jest.fn().mockResolvedValue({ data: settings, error: null });
+			const supabase = { from: jest.fn(() => chain) };
+			(getServiceRoleClient as jest.Mock).mockReturnValue(supabase);
+
+			const result = await getAttendanceSettingsForClock();
+
+			expect(getServiceRoleClient).toHaveBeenCalled();
+			expect(supabase.from).toHaveBeenCalledWith('attendance_settings');
+			expect(chain.select).toHaveBeenCalledWith('square_meters, target_latitude, target_longitude');
+			expect(chain.eq).toHaveBeenCalledWith('id', 1);
+			expect(result.data).toEqual(settings);
+		});
+
+		it('returns the error on failure', async () => {
+			const error = { message: 'Failed' };
+			const chain: Record<string, jest.Mock> = {} as Record<string, jest.Mock>;
+			chain.select = jest.fn(() => chain);
+			chain.eq = jest.fn(() => chain);
+			chain.maybeSingle = jest.fn().mockResolvedValue({ data: null, error });
+			const supabase = { from: jest.fn(() => chain) };
+			(getServiceRoleClient as jest.Mock).mockReturnValue(supabase);
+
+			const result = await getAttendanceSettingsForClock();
 
 			expect(result.error).toEqual(error);
 		});

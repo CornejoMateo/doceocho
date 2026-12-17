@@ -1,5 +1,7 @@
 import { getSupabaseClient } from '../supabase-client';
 import { AttendanceEntryWithDate } from './attendance-entries';
+import { calculateHours } from './attendance-hours';
+import { DaySchedule } from '@/helpers/attendance/schedule-split';
 
 export interface Attendance {
 	id: number;
@@ -48,9 +50,14 @@ export async function getUserAttendanceHistory(
 }
 
 /**
- * Calculate hours worked from entries
+ * Calculate hours worked from entries. `schedules` defaults to none, which keeps every
+ * regular_in/regular_out pair as regular (legacy behavior) for callers that only need
+ * the total — the regular/overtime split doesn't change the sum.
  */
-export function calculateHoursWorked(entries: AttendanceEntryWithDate[]): number {
+export function calculateHoursWorked(
+	entries: AttendanceEntryWithDate[],
+	schedules: DaySchedule[] = []
+): number {
 	let totalHours = 0;
 	const pairedEntries: { [key: string]: AttendanceEntryWithDate[] } = {};
 
@@ -65,37 +72,8 @@ export function calculateHoursWorked(entries: AttendanceEntryWithDate[]): number
 
 	// Calculate hours for each pair
 	Object.values(pairedEntries).forEach((dayEntries) => {
-		const sortedEntries = dayEntries.sort(
-			(a, b) => new Date(a.entry_time).getTime() - new Date(b.entry_time).getTime()
-		);
-
-		// Maintain separate pending entries for regular and overtime
-		const pendingRegularIn: AttendanceEntryWithDate[] = [];
-		const pendingOvertimeIn: AttendanceEntryWithDate[] = [];
-
-		for (const entry of sortedEntries) {
-			if (entry.type === 'regular_in') {
-				pendingRegularIn.push(entry);
-			} else if (entry.type === 'regular_out' && pendingRegularIn.length > 0) {
-				const matchingIn = pendingRegularIn.shift();
-				if (matchingIn) {
-					const startTime = new Date(matchingIn.entry_time).getTime();
-					const endTime = new Date(entry.entry_time).getTime();
-					const hours = (endTime - startTime) / (1000 * 60 * 60);
-					totalHours += hours;
-				}
-			} else if (entry.type === 'overtime_in') {
-				pendingOvertimeIn.push(entry);
-			} else if (entry.type === 'overtime_out' && pendingOvertimeIn.length > 0) {
-				const matchingIn = pendingOvertimeIn.shift();
-				if (matchingIn) {
-					const startTime = new Date(matchingIn.entry_time).getTime();
-					const endTime = new Date(entry.entry_time).getTime();
-					const hours = (endTime - startTime) / (1000 * 60 * 60);
-					totalHours += hours;
-				}
-			}
-		}
+		const { regular, overtime } = calculateHours(dayEntries, schedules);
+		totalHours += regular + overtime;
 	});
 
 	return totalHours;

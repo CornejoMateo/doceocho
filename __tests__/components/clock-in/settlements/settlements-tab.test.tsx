@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { LiquidarTab } from '@/components/business/clock-in/settlements/settlements-tab';
 import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
 import { getAttendanceEntriesForMonth } from '@/lib/attendance/attendance-entries';
+import { getSchedules } from '@/lib/attendance/attendance-schedules';
 import { upsertMonthlySettlement } from '@/lib/attendance/settlements';
 import { toast } from '@/components/ui/use-toast';
 import { User } from '@/lib/users/users';
@@ -55,6 +56,10 @@ jest.mock('@/lib/attendance/attendance-entries', () => ({
 	getAttendanceEntriesForMonth: jest.fn(),
 }));
 
+jest.mock('@/lib/attendance/attendance-schedules', () => ({
+	getSchedules: jest.fn(),
+}));
+
 jest.mock('@/lib/attendance/settlements', () => ({
 	upsertMonthlySettlement: jest.fn(),
 }));
@@ -103,6 +108,10 @@ describe('LiquidarTab', () => {
 			error: null,
 		});
 		(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+			data: [],
+			error: null,
+		});
+		(getSchedules as jest.Mock).mockResolvedValue({
 			data: [],
 			error: null,
 		});

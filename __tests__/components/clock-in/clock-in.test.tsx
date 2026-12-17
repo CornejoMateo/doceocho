@@ -166,14 +166,12 @@ describe('ClockIn', () => {
 	describe('Admin view', () => {
 		beforeEach(() => setupDefaults({ role: 'Admin' }));
 
-		it('renders clock-in buttons after loading, same as Taller', async () => {
+		it('renders clock-in button after loading, same as Taller', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Registrar entrada')).toBeInTheDocument();
 			});
-
-			expect(screen.getByText('Registrar entrada (horas extras)')).toBeInTheDocument();
 		});
 
 		it('does not render QR card', async () => {
@@ -204,14 +202,12 @@ describe('ClockIn', () => {
 	describe('Taller view', () => {
 		beforeEach(() => setupDefaults());
 
-		it('renders clock-in buttons when not clocked in', async () => {
+		it('renders clock-in button when not clocked in', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Registrar entrada')).toBeInTheDocument();
 			});
-
-			expect(screen.getByText('Registrar entrada (horas extras)')).toBeInTheDocument();
 		});
 
 		it('shows "Registrar salida" when clocked in', async () => {
@@ -229,7 +225,7 @@ describe('ClockIn', () => {
 			expect(screen.queryByText('Registrar entrada')).not.toBeInTheDocument();
 		});
 
-		it('shows "Registrar salida (horas extras)" when clocked in overtime', async () => {
+		it('shows "Registrar salida" when clocked in overtime', async () => {
 			mockGetAttendanceStatus.mockResolvedValue({
 				data: { regularOpen: false, overtimeOpen: true },
 				error: null,
@@ -238,13 +234,13 @@ describe('ClockIn', () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
-				expect(screen.getByText('Registrar salida (horas extras)')).toBeInTheDocument();
+				expect(screen.getByText('Registrar salida')).toBeInTheDocument();
 			});
 
 			expect(screen.queryByText('Registrar entrada')).not.toBeInTheDocument();
 		});
 
-		it('all Taller buttons have type="button"', async () => {
+		it('Taller button has type="button"', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
@@ -252,10 +248,6 @@ describe('ClockIn', () => {
 			});
 
 			expect(screen.getByText('Registrar entrada')).toHaveAttribute('type', 'button');
-			expect(screen.getByText('Registrar entrada (horas extras)')).toHaveAttribute(
-				'type',
-				'button'
-			);
 		});
 
 		it('does not render QR section', async () => {
@@ -282,7 +274,7 @@ describe('ClockIn', () => {
 			});
 		});
 
-		it('shows spinner and disables buttons during validation', async () => {
+		it('shows spinner and disables button during validation', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
@@ -292,7 +284,6 @@ describe('ClockIn', () => {
 			fireEvent.click(screen.getByText('Registrar entrada'));
 
 			expect(screen.getByText('Registrar entrada')).toBeDisabled();
-			expect(screen.getByText('Registrar entrada (horas extras)')).toBeDisabled();
 		});
 
 		it('shows error toast when location is outside radius', async () => {
