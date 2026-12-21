@@ -347,8 +347,8 @@ describe('LiquidarTab', () => {
 
 	it('calculates overtime hours correctly', async () => {
 		const entries = [
-			makeAttendanceEntry('u1', 'regular_in', '2026-08-01T18:00:00'),
-			makeAttendanceEntry('u1', 'regular_out', '2026-08-01T20:00:00'),
+			makeAttendanceEntry('u1', 'regular_in', '2026-08-01T18:00:00-03:00'),
+			makeAttendanceEntry('u1', 'regular_out', '2026-08-01T20:00:00-03:00'),
 		];
 		(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
 			data: entries,
