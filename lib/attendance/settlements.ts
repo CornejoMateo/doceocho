@@ -11,6 +11,11 @@ export interface MonthlySettlement {
 	number_overtime_hours: number;
 	price_hour: number;
 	price_overtime_hour: number;
+	description: string | null;
+	// Snapshot of what the system computed from attendance entries at liquidation time,
+	// kept separate from number_hours/number_overtime_hours (the values actually paid).
+	calculated_number_hours: number | null;
+	calculated_number_overtime_hours: number | null;
 }
 
 export interface MonthlySettlementWithUser extends MonthlySettlement {
@@ -26,6 +31,9 @@ export interface MonthlySettlementInput {
 	number_overtime_hours: number;
 	price_hour: number;
 	price_overtime_hour: number;
+	description?: string | null;
+	calculated_number_hours?: number | null;
+	calculated_number_overtime_hours?: number | null;
 }
 
 /**
@@ -168,21 +176,22 @@ export async function deleteMonthlySettlement(
 }
 
 /**
- * Upsert a monthly settlement (create or update)
+ * Upsert monthly settlements for one or more users (create or update).
+ * Accepts a batch so Postgres executes it as a single atomic statement -
+ * either all rows commit or none do, avoiding partial-commit liquidations.
  */
 
 export async function upsertMonthlySettlement(
-	input: MonthlySettlementInput
-): Promise<{ data: MonthlySettlement | null; error: any }> {
+	inputs: MonthlySettlementInput[]
+): Promise<{ data: MonthlySettlement[] | null; error: any }> {
 	const supabase = getSupabaseClient();
 
 	const { data, error } = await supabase
 		.from('monthly_settlements')
-		.upsert(input, {
+		.upsert(inputs, {
 			onConflict: 'user_id,year,month',
 		})
-		.select()
-		.single();
+		.select();
 
 	return { data, error };
 }

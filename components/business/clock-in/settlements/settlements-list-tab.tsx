@@ -125,6 +125,9 @@ export function SettlementsListTab() {
 								</div>
 								<div className="font-bold text-green-600">{formatCurrency(settlement.amount)}</div>
 							</div>
+							{settlement.description && (
+								<div className="mt-2 text-xs text-gray-500">{settlement.description}</div>
+							)}
 						</div>
 					))}
 				</div>

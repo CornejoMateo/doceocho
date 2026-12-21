@@ -19,7 +19,6 @@ import QRScanner from './attendance-qr-scanner';
 // Fichar view: clock in/out for Admin and Taller (own user), QR code card for role QR.
 export function ClockIn() {
 	const [isClockedIn, setIsClockedIn] = useState(false);
-	const [isClockedInOvertime, setIsClockedInOvertime] = useState(false);
 	const [radiusMeters, setRadiusMeters] = useState(DEFAULT_RADIUS_METERS);
 	const [latitude, setLatitude] = useState<number | null>(null);
 	const [longitude, setLongitude] = useState<number | null>(null);
@@ -71,7 +70,6 @@ export function ClockIn() {
 		}
 
 		setIsClockedIn(data?.regularOpen ?? false);
-		setIsClockedInOvertime(data?.overtimeOpen ?? false);
 
 		return data;
 	}, [user]);
@@ -149,7 +147,7 @@ export function ClockIn() {
 
 			await loadAttendanceStatus();
 
-			const isCheckOut = isClockedIn || isClockedInOvertime;
+			const isCheckOut = isClockedIn;
 
 			loadingToast.dismiss();
 
@@ -221,7 +219,7 @@ export function ClockIn() {
 										disabled={validating}
 									>
 										{validating && <Spinner className="mr-2 h-4 w-4" />}
-										{isClockedIn || isClockedInOvertime ? 'Registrar salida' : 'Registrar entrada'}
+										{isClockedIn ? 'Registrar salida' : 'Registrar entrada'}
 									</Button>
 								</div>
 							</div>

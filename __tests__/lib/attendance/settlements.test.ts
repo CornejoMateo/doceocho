@@ -286,30 +286,33 @@ describe('settlements lib', () => {
 	});
 
 	describe('upsertMonthlySettlement', () => {
-		it('upserts a settlement on user, year and month conflict and returns it', async () => {
+		it('upserts a batch of settlements in a single atomic call and returns them', async () => {
 			const { supabase, chain } = createSupabaseMock();
-			const input = buildInput();
-			chain.single = jest.fn().mockResolvedValue({ data: { id: 1, ...input }, error: null });
+			const inputs = [buildInput(), { ...buildInput(), user_id: 'user-2' }];
+			chain.select = jest
+				.fn()
+				.mockResolvedValue({ data: inputs.map((i, idx) => ({ id: idx + 1, ...i })), error: null });
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 
-			const result = await upsertMonthlySettlement(input);
+			const result = await upsertMonthlySettlement(inputs);
 
 			expect(supabase.from).toHaveBeenCalledWith('monthly_settlements');
-			expect(chain.upsert).toHaveBeenCalledWith(input, {
+			expect(chain.upsert).toHaveBeenCalledWith(inputs, {
 				onConflict: 'user_id,year,month',
 			});
-			expect(result.data).toEqual({ id: 1, ...input });
+			expect(result.data).toEqual(inputs.map((i, idx) => ({ id: idx + 1, ...i })));
 		});
 
-		it('returns the error on failure', async () => {
+		it('returns the error on failure with no partial data', async () => {
 			const { supabase, chain } = createSupabaseMock();
-			const input = buildInput();
+			const inputs = [buildInput()];
 			const error = { message: 'Failed' };
-			chain.single = jest.fn().mockResolvedValue({ data: null, error });
+			chain.select = jest.fn().mockResolvedValue({ data: null, error });
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 
-			const result = await upsertMonthlySettlement(input);
+			const result = await upsertMonthlySettlement(inputs);
 
+			expect(result.data).toBeNull();
 			expect(result.error).toEqual(error);
 		});
 	});

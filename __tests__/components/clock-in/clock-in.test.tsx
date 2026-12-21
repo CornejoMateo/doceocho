@@ -115,17 +115,14 @@ function setupAuth(role: string = 'Taller') {
 	});
 }
 
-function setupDefaults(overrides?: {
-	role?: string;
-	status?: { regularOpen: boolean; overtimeOpen: boolean };
-}) {
+function setupDefaults(overrides?: { role?: string; status?: { regularOpen: boolean } }) {
 	setupAuth(overrides?.role ?? 'Taller');
 	mockGetAttendanceSettings.mockResolvedValue({
 		data: { square_meters: 50, target_latitude: -34.6, target_longitude: -58.4 },
 		error: null,
 	});
 	mockGetAttendanceStatus.mockResolvedValue({
-		data: overrides?.status ?? { regularOpen: false, overtimeOpen: false },
+		data: overrides?.status ?? { regularOpen: false },
 		error: null,
 	});
 	mockGetCurrentLocation.mockResolvedValue({ latitude: -34.6, longitude: -58.4 });
@@ -212,22 +209,7 @@ describe('ClockIn', () => {
 
 		it('shows "Registrar salida" when clocked in', async () => {
 			mockGetAttendanceStatus.mockResolvedValue({
-				data: { regularOpen: true, overtimeOpen: false },
-				error: null,
-			});
-
-			render(<ClockIn />);
-
-			await waitFor(() => {
-				expect(screen.getByText('Registrar salida')).toBeInTheDocument();
-			});
-
-			expect(screen.queryByText('Registrar entrada')).not.toBeInTheDocument();
-		});
-
-		it('shows "Registrar salida" when clocked in overtime', async () => {
-			mockGetAttendanceStatus.mockResolvedValue({
-				data: { regularOpen: false, overtimeOpen: true },
+				data: { regularOpen: true },
 				error: null,
 			});
 

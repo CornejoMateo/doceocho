@@ -9,6 +9,9 @@ create table public.monthly_settlements (
   number_overtime_hours numeric not null,
   price_hour numeric not null,
   price_overtime_hour numeric not null,
+  description text null,
+  calculated_number_hours numeric null,
+  calculated_number_overtime_hours numeric null,
   constraint monthly_settlements_pkey primary key (id),
   constraint monthly_settlements_user_year_month_unique unique (user_id, year, month),
   constraint monthly_settlements_user_id_fkey foreign KEY (user_id) references users (uid_user) on update CASCADE on delete CASCADE
@@ -23,8 +26,15 @@ ALTER TABLE public.monthly_settlements
 ADD CONSTRAINT monthly_settlements_user_year_month_unique
 UNIQUE (user_id, year, month);
 
+------ ADDITIVE COLUMNS (idempotent, run on already-deployed table) ------
+
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS description text null;
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS calculated_number_hours numeric null;
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS calculated_number_overtime_hours numeric null;
+
 ------ RLS ------
 
+DROP POLICY IF EXISTS "Monthly settlements select" ON public.monthly_settlements;
 CREATE POLICY "Monthly settlements select"
 ON public.monthly_settlements
 FOR SELECT
@@ -34,11 +44,12 @@ USING (
         SELECT 1
         FROM public.users u
         WHERE u.uid_user = auth.uid()
-          AND u.role = 'Admin'
+          AND public.is_superadmin_role(u.role)
     )
     OR user_id = auth.uid()
 );
 
+DROP POLICY IF EXISTS "Monthly settlements insert" ON public.monthly_settlements;
 CREATE POLICY "Monthly settlements insert"
 ON public.monthly_settlements
 FOR INSERT
@@ -48,10 +59,11 @@ WITH CHECK (
         SELECT 1
         FROM public.users u
         WHERE u.uid_user = auth.uid()
-          AND u.role = 'Admin'
+          AND public.is_superadmin_role(u.role)
     )
 );
 
+DROP POLICY IF EXISTS "Monthly settlements update" ON public.monthly_settlements;
 CREATE POLICY "Monthly settlements update"
 ON public.monthly_settlements
 FOR UPDATE
@@ -61,7 +73,7 @@ USING (
         SELECT 1
         FROM public.users u
         WHERE u.uid_user = auth.uid()
-          AND u.role = 'Admin'
+          AND public.is_superadmin_role(u.role)
     )
 )
 WITH CHECK (
@@ -69,10 +81,11 @@ WITH CHECK (
         SELECT 1
         FROM public.users u
         WHERE u.uid_user = auth.uid()
-          AND u.role = 'Admin'
+          AND public.is_superadmin_role(u.role)
     )
 );
 
+DROP POLICY IF EXISTS "Monthly settlements delete" ON public.monthly_settlements;
 CREATE POLICY "Monthly settlements delete"
 ON public.monthly_settlements
 FOR DELETE
@@ -82,7 +95,6 @@ USING (
         SELECT 1
         FROM public.users u
         WHERE u.uid_user = auth.uid()
-          AND u.role = 'Admin'
+          AND public.is_superadmin_role(u.role)
     )
 );
-

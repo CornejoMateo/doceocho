@@ -103,21 +103,12 @@ describe('attendance lib', () => {
 			expect(calculateHoursWorked(entries)).toBe(8);
 		});
 
-		it('calculates hours from an overtime in/out pair', () => {
-			const entries = [
-				makeEntry({ id: 1, type: 'overtime_in', entry_time: '2026-08-15T18:00:00Z' }),
-				makeEntry({ id: 2, type: 'overtime_out', entry_time: '2026-08-15T20:00:00Z' }),
-			];
-
-			expect(calculateHoursWorked(entries)).toBe(2);
-		});
-
-		it('sums regular and overtime hours', () => {
+		it('sums hours from multiple regular pairs on the same day', () => {
 			const entries = [
 				makeEntry({ id: 1, type: 'regular_in', entry_time: '2026-08-15T10:00:00Z' }),
 				makeEntry({ id: 2, type: 'regular_out', entry_time: '2026-08-15T18:00:00Z' }),
-				makeEntry({ id: 3, type: 'overtime_in', entry_time: '2026-08-15T18:30:00Z' }),
-				makeEntry({ id: 4, type: 'overtime_out', entry_time: '2026-08-15T20:30:00Z' }),
+				makeEntry({ id: 3, type: 'regular_in', entry_time: '2026-08-15T18:30:00Z' }),
+				makeEntry({ id: 4, type: 'regular_out', entry_time: '2026-08-15T20:30:00Z' }),
 			];
 
 			expect(calculateHoursWorked(entries)).toBe(10);
@@ -201,23 +192,6 @@ describe('attendance lib', () => {
 		it('returns false for a regular_out without a pending regular_in', () => {
 			const entries = [
 				makeEntry({ id: 1, type: 'regular_out', entry_time: '2026-08-15T18:00:00Z' }),
-			];
-
-			expect(hasMatchingPair(entries[0], entries)).toBe(false);
-		});
-
-		it('returns true for an overtime_in with a matching overtime_out', () => {
-			const entries = [
-				makeEntry({ id: 1, type: 'overtime_in', entry_time: '2026-08-15T18:00:00Z' }),
-				makeEntry({ id: 2, type: 'overtime_out', entry_time: '2026-08-15T20:00:00Z' }),
-			];
-
-			expect(hasMatchingPair(entries[0], entries)).toBe(true);
-		});
-
-		it('returns false for an overtime_in without a matching out', () => {
-			const entries = [
-				makeEntry({ id: 1, type: 'overtime_in', entry_time: '2026-08-15T18:00:00Z' }),
 			];
 
 			expect(hasMatchingPair(entries[0], entries)).toBe(false);

@@ -40,6 +40,21 @@ function normalizeTime(time: string): string {
 	return time.length === 5 ? `${time}:00` : time;
 }
 
+// Argentina-local 'yyyy-MM-dd' for a given instant.
+export function toArgentinaDateOnly(date: Date): string {
+	return format(toZonedTime(date, ARGENTINA_TIME_ZONE), 'yyyy-MM-dd');
+}
+
+// Argentina-local 'HH:mm' for a given instant.
+export function toArgentinaTimeOnly(date: Date): string {
+	return format(toZonedTime(date, ARGENTINA_TIME_ZONE), 'HH:mm');
+}
+
+// Builds the real instant (UTC) for an Argentina-local 'yyyy-MM-dd' date + 'HH:mm' time.
+export function combineArgentinaDateTime(dateOnly: string, time: string): Date {
+	return fromZonedTime(`${dateOnly}T${normalizeTime(time)}`, ARGENTINA_TIME_ZONE);
+}
+
 // Builds real Date instants (UTC) for the given shifts on an Argentina-local 'yyyy-MM-dd' date.
 export function buildShiftIntervals(dateOnly: string, shifts: ShiftTime[]): ShiftInterval[] {
 	return shifts.map((shift) => ({

@@ -3,7 +3,10 @@ import { LiquidarTab } from '@/components/business/clock-in/settlements/settleme
 import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
 import { getAttendanceEntriesForMonth } from '@/lib/attendance/attendance-entries';
 import { getSchedules } from '@/lib/attendance/attendance-schedules';
-import { upsertMonthlySettlement } from '@/lib/attendance/settlements';
+import {
+	upsertMonthlySettlement,
+	getMonthlySettlementsByMonth,
+} from '@/lib/attendance/settlements';
 import { toast } from '@/components/ui/use-toast';
 import { User } from '@/lib/users/users';
 
@@ -62,6 +65,7 @@ jest.mock('@/lib/attendance/attendance-schedules', () => ({
 
 jest.mock('@/lib/attendance/settlements', () => ({
 	upsertMonthlySettlement: jest.fn(),
+	getMonthlySettlementsByMonth: jest.fn(),
 }));
 
 jest.mock('@/lib/error-translator', () => ({
@@ -89,14 +93,18 @@ const mockUsers: User[] = [
 	{ id: 4, uid_user: 'u4', name: 'Kiosko', last_name: 'QR', username: 'qr', role: 'QR' },
 ];
 
+let nextEntryId = 1;
+
 function makeAttendanceEntry(userId: string, type: string, time: string) {
 	return {
+		id: nextEntryId++,
 		attendance: {
 			user_id: userId,
 			users: { name: 'Juan', last_name: 'Pérez', username: 'jperez' },
 		},
 		type,
 		entry_time: time,
+		description: null,
 	};
 }
 
@@ -117,6 +125,10 @@ describe('LiquidarTab', () => {
 		});
 		(upsertMonthlySettlement as jest.Mock).mockResolvedValue({
 			data: null,
+			error: null,
+		});
+		(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
+			data: [],
 			error: null,
 		});
 	});
@@ -226,14 +238,17 @@ describe('LiquidarTab', () => {
 		fireEvent.click(screen.getByRole('button', { name: /liquidar/i }));
 
 		await waitFor(() => {
-			expect(upsertMonthlySettlement).toHaveBeenCalledWith(
+			expect(upsertMonthlySettlement).toHaveBeenCalledWith([
 				expect.objectContaining({
 					user_id: 'u1',
 					number_hours: 8,
+					number_overtime_hours: 0,
 					price_hour: 1000,
 					price_overtime_hour: 1500,
-				})
-			);
+					calculated_number_hours: 8,
+					calculated_number_overtime_hours: 0,
+				}),
+			]);
 		});
 
 		expect(onLiquidated).toHaveBeenCalled();
@@ -291,17 +306,16 @@ describe('LiquidarTab', () => {
 		fireEvent.click(screen.getByRole('button', { name: /liquidar/i }));
 
 		await waitFor(() => {
-			expect(upsertMonthlySettlement).toHaveBeenCalledTimes(3);
+			expect(upsertMonthlySettlement).toHaveBeenCalledTimes(1);
 		});
 
-		expect(upsertMonthlySettlement).toHaveBeenCalledWith(
-			expect.objectContaining({ user_id: 'u1', number_hours: 0 })
-		);
-		expect(upsertMonthlySettlement).toHaveBeenCalledWith(
-			expect.objectContaining({ user_id: 'u2', number_hours: 0 })
-		);
-		expect(upsertMonthlySettlement).toHaveBeenCalledWith(
-			expect.objectContaining({ user_id: 'u3', number_hours: 0 })
+		const inputs = (upsertMonthlySettlement as jest.Mock).mock.calls[0][0];
+		expect(inputs).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ user_id: 'u1', number_hours: 0 }),
+				expect.objectContaining({ user_id: 'u2', number_hours: 0 }),
+				expect.objectContaining({ user_id: 'u3', number_hours: 0 }),
+			])
 		);
 	});
 
@@ -333,11 +347,18 @@ describe('LiquidarTab', () => {
 
 	it('calculates overtime hours correctly', async () => {
 		const entries = [
-			makeAttendanceEntry('u1', 'overtime_in', '2026-08-01T18:00:00'),
-			makeAttendanceEntry('u1', 'overtime_out', '2026-08-01T20:00:00'),
+			makeAttendanceEntry('u1', 'regular_in', '2026-08-01T18:00:00'),
+			makeAttendanceEntry('u1', 'regular_out', '2026-08-01T20:00:00'),
 		];
 		(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
 			data: entries,
+			error: null,
+		});
+		// 2026-08-01 is a Saturday; shift only covers the first hour, the rest is overtime.
+		(getSchedules as jest.Mock).mockResolvedValue({
+			data: [
+				{ day_group: 'saturday', position: 1, check_in_time: '18:00', check_out_time: '19:00' },
+			],
 			error: null,
 		});
 
@@ -349,8 +370,8 @@ describe('LiquidarTab', () => {
 			expect(screen.getByText('Juan Pérez')).toBeInTheDocument();
 		});
 
-		expect(screen.getByText(/0\.00h normales/)).toBeInTheDocument();
-		expect(screen.getByText(/2\.00h extras/)).toBeInTheDocument();
+		expect(screen.getByText(/1\.00h normales/)).toBeInTheDocument();
+		expect(screen.getByText(/1\.00h extras/)).toBeInTheDocument();
 	});
 
 	it('shows the rates update hint text after calculating', async () => {

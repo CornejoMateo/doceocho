@@ -278,31 +278,7 @@ describe('attendance-entries lib', () => {
 
 			const result = await getAttendanceStatus('user-1');
 
-			expect(result.data).toEqual({ regularOpen: true, overtimeOpen: false });
-		});
-
-		it('returns overtimeOpen=true when last overtime entry is overtime_in', async () => {
-			const { supabase, chain } = createSupabaseMock();
-			const data = [
-				{
-					type: 'overtime_in',
-					entry_time: '2026-08-15T20:00:00Z',
-					description: null,
-					attendance: { date: '2026-08-15', user_id: 'user-1' },
-				},
-				{
-					type: 'regular_out',
-					entry_time: '2026-08-15T18:00:00Z',
-					description: null,
-					attendance: { date: '2026-08-15', user_id: 'user-1' },
-				},
-			];
-			chain.order = jest.fn().mockResolvedValue({ data, error: null });
-			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
-
-			const result = await getAttendanceStatus('user-1');
-
-			expect(result.data).toEqual({ regularOpen: false, overtimeOpen: true });
+			expect(result.data).toEqual({ regularOpen: true });
 		});
 
 		it('returns both closed when last entries are outs', async () => {
@@ -320,7 +296,7 @@ describe('attendance-entries lib', () => {
 
 			const result = await getAttendanceStatus('user-1');
 
-			expect(result.data).toEqual({ regularOpen: false, overtimeOpen: false });
+			expect(result.data).toEqual({ regularOpen: false });
 		});
 
 		it('returns the error on failure', async () => {

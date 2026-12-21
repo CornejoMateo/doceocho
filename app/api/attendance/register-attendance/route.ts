@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
 			throw lastEntryError;
 		}
 
-		const isClockOut = lastEntry?.type === 'regular_in' || lastEntry?.type === 'overtime_in';
+		const isClockOut = lastEntry?.type === 'regular_in';
 		const now = new Date();
 
 		if (isClockOut) {

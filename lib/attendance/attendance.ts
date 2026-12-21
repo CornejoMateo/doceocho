@@ -95,7 +95,6 @@ export function hasMatchingPair(
 	);
 
 	const pendingRegularIn: AttendanceEntryWithDate[] = [];
-	const pendingOvertimeIn: AttendanceEntryWithDate[] = [];
 
 	for (const e of sortedEntries) {
 		if (e.id === entry.id) {
@@ -111,17 +110,6 @@ export function hasMatchingPair(
 			} else if (entry.type === 'regular_out') {
 				const hasMatchingIn = pendingRegularIn.length > 0;
 				return hasMatchingIn;
-			} else if (entry.type === 'overtime_in') {
-				const hasMatchingOut = sortedEntries.some(
-					(laterEntry) =>
-						laterEntry.id !== entry.id &&
-						laterEntry.type === 'overtime_out' &&
-						new Date(laterEntry.entry_time) > new Date(entry.entry_time)
-				);
-				return hasMatchingOut;
-			} else if (entry.type === 'overtime_out') {
-				const hasMatchingIn = pendingOvertimeIn.length > 0;
-				return hasMatchingIn;
 			}
 		}
 
@@ -130,10 +118,6 @@ export function hasMatchingPair(
 			pendingRegularIn.push(e);
 		} else if (e.type === 'regular_out' && pendingRegularIn.length > 0) {
 			pendingRegularIn.shift();
-		} else if (e.type === 'overtime_in') {
-			pendingOvertimeIn.push(e);
-		} else if (e.type === 'overtime_out' && pendingOvertimeIn.length > 0) {
-			pendingOvertimeIn.shift();
 		}
 	}
 
