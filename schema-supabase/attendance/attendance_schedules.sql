@@ -82,9 +82,20 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public
 AS $$
+DECLARE
+  existing_count integer;
+  deleted_count integer;
 BEGIN
+  SELECT count(*) INTO existing_count FROM public.attendance_schedules;
+
   -- WHERE needed: Supabase's pg_safeupdate blocks bare DELETE/UPDATE.
   DELETE FROM public.attendance_schedules WHERE id IS NOT NULL;
+  GET DIAGNOSTICS deleted_count = ROW_COUNT;
+
+  -- RLS can silently filter the delete; fail instead of inserting over leftover rows.
+  IF deleted_count < existing_count THEN
+    RAISE EXCEPTION 'No tenés permiso para modificar el horario laboral' USING ERRCODE = '42501';
+  END IF;
 
   INSERT INTO public.attendance_schedules (day_group, position, check_in_time, check_out_time)
   SELECT day_group, position, check_in_time, check_out_time

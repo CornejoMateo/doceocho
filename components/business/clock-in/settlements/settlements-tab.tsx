@@ -56,6 +56,7 @@ interface PairState {
 	inEntryId: number;
 	outEntryId: number | null;
 	dateOnly: string;
+	outDateOnly: string;
 	originalInTime: string;
 	originalOutTime: string | null;
 	inTime: string;
@@ -91,6 +92,7 @@ function toPairState(pair: HourPair): PairState {
 		inEntryId: pair.inEntry.id,
 		outEntryId: pair.outEntry?.id ?? null,
 		dateOnly: toArgentinaDateOnly(inDate),
+		outDateOnly: outDate ? toArgentinaDateOnly(outDate) : toArgentinaDateOnly(inDate),
 		originalInTime: inTime,
 		originalOutTime: outDate ? outTime : null,
 		inTime,
@@ -105,7 +107,7 @@ function recomputePairState(pair: PairState, schedules: AttendanceSchedule[]): P
 		return { ...pair, regular: 0, overtime: 0 };
 	}
 	const inDate = combineArgentinaDateTime(pair.dateOnly, pair.inTime);
-	const outDate = combineArgentinaDateTime(pair.dateOnly, pair.outTime);
+	const outDate = combineArgentinaDateTime(pair.outDateOnly, pair.outTime);
 	const { regular, overtime } = recalculatePairHours(inDate, outDate, schedules);
 	return { ...pair, regular, overtime };
 }
@@ -123,7 +125,9 @@ function sumPairs(pairs: PairState[]): { regular: number; overtime: number } {
 function buildEmployeeCalcs(
 	entries: any[],
 	schedules: AttendanceSchedule[],
-	existingByUser: Record<string, MonthlySettlement>
+	existingByUser: Record<string, MonthlySettlement>,
+	users: User[],
+	selectedUserId: string
 ): EmployeeCalcMap {
 	const byUser: { [userId: string]: { name: string; entries: HoursEntryWithMeta[] } } = {};
 
@@ -162,6 +166,30 @@ function buildEmployeeCalcs(
 			hasExistingSettlement: !!existing,
 		};
 	}
+
+	// Include users with a saved settlement but no punches this period, so it isn't lost on re-liquidation.
+	for (const [userId, existing] of Object.entries(existingByUser)) {
+		if (result[userId]) continue;
+		if (selectedUserId !== 'all' && selectedUserId !== userId) continue;
+		const user = users.find((u) => u.uid_user === userId);
+		if (user?.role === 'QR') continue;
+		const name =
+			user?.name && user?.last_name
+				? `${user.name} ${user.last_name}`
+				: user?.username || 'Desconocido';
+		result[userId] = {
+			userId,
+			name,
+			pairs: [],
+			calculatedRegular: 0,
+			calculatedOvertime: 0,
+			toPayRegular: formatCurrencyWithoutSymbol(existing.number_hours),
+			toPayOvertime: formatCurrencyWithoutSymbol(existing.number_overtime_hours),
+			description: existing.description ?? '',
+			hasExistingSettlement: true,
+		};
+	}
+
 	return result;
 }
 
@@ -262,7 +290,13 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 		});
 
 		setSchedules(schedulesData || []);
-		return buildEmployeeCalcs(filteredAttendanceData || [], schedulesData || [], existingByUser);
+		return buildEmployeeCalcs(
+			filteredAttendanceData || [],
+			schedulesData || [],
+			existingByUser,
+			users,
+			selectedUserId
+		);
 	};
 
 	const handleCalculateHours = async () => {

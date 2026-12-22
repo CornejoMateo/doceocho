@@ -72,3 +72,13 @@ USING (
           AND u.role = 'Admin'
     )
 );
+
+-- Geofence-only view for all authenticated users, bypassing the Admin-only RLS above.
+CREATE OR REPLACE VIEW public.attendance_geofence AS
+SELECT square_meters, target_latitude, target_longitude
+FROM public.attendance_settings
+ORDER BY id DESC
+LIMIT 1;
+
+REVOKE ALL ON public.attendance_geofence FROM PUBLIC, anon;
+GRANT SELECT ON public.attendance_geofence TO authenticated;

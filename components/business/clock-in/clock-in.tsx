@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { getCurrentLocation } from '@/helpers/attendance/geolocation';
 import { isWithinRadius } from '@/helpers/attendance/distance';
-import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
+import { getAttendanceGeofence } from '@/lib/attendance/attendance-settings';
 import { getAttendanceStatus } from '@/lib/attendance/attendance-entries';
 import { useAuth } from '@/components/provider/auth-provider';
 import { toast } from '@/components/ui/use-toast';
@@ -39,7 +39,7 @@ export function ClockIn() {
 	const [validating, setValidating] = useState(false);
 
 	const loadSettings = useCallback(async () => {
-		const { data: settings } = await getAttendanceSettings();
+		const { data: settings } = await getAttendanceGeofence();
 		if (settings?.square_meters) {
 			setRadiusMeters(settings.square_meters);
 		}

@@ -124,6 +124,8 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 	);
 	const [adminLoading, setAdminLoading] = useState(false);
 	const [loadingSettings, setLoadingSettings] = useState(false);
+	const [loadError, setLoadError] = useState(false);
+	const [schedulesLoaded, setSchedulesLoaded] = useState(false);
 	const [helpDialogOpen, setHelpDialogOpen] = useState(false);
 	const [schedules, setSchedules] = useState<Schedules>(EMPTY_SCHEDULES);
 
@@ -155,11 +157,19 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 
 	const loadSettings = useCallback(async () => {
 		setLoadingSettings(true);
+		setSchedulesLoaded(false);
 		try {
-			const [{ data: settings }, { data: scheduleRows }] = await Promise.all([
-				getAttendanceSettings(),
-				getSchedules(),
-			]);
+			const [
+				{ data: settings, error: settingsError },
+				{ data: scheduleRows, error: schedulesError },
+			] = await Promise.all([getAttendanceSettings(), getSchedules()]);
+
+			if (settingsError || schedulesError) {
+				setLoadError(true);
+				return;
+			}
+			setLoadError(false);
+
 			if (settings?.square_meters) {
 				setAdminSquareMeters(settings.square_meters.toString());
 			} else {
@@ -190,12 +200,22 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 				});
 			});
 			setSchedules(grouped);
+			setSchedulesLoaded(true);
 		} finally {
 			setLoadingSettings(false);
 		}
 	}, []);
 
 	const handleAdminSave = async () => {
+		if (!schedulesLoaded) {
+			toast({
+				title: 'Error',
+				description: 'No se pudo cargar la configuración, no se puede guardar',
+				variant: 'destructive',
+			});
+			return;
+		}
+
 		const radiusValue = parseInt(adminSquareMeters, 10);
 		const priceHourValue = parseArsToNumber(priceHour);
 		const priceHourOvertimeValue = parseArsToNumber(priceHourOvertime);
@@ -293,6 +313,8 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 	useEffect(() => {
 		if (open) {
 			loadSettings();
+		} else {
+			setSchedulesLoaded(false);
 		}
 	}, [open, loadSettings]);
 
@@ -310,6 +332,13 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 						{loadingSettings ? (
 							<div className="flex items-center justify-center h-[200px]">
 								<Spinner className="h-6 w-6 text-muted-foreground" />
+							</div>
+						) : loadError ? (
+							<div className="rounded-md bg-red-50 p-4 text-sm text-red-800 space-y-3">
+								<p>No se pudo cargar la configuración de asistencia</p>
+								<Button variant="outline" size="sm" type="button" onClick={loadSettings}>
+									Reintentar
+								</Button>
 							</div>
 						) : (
 							<>
@@ -478,7 +507,11 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 						)}
 					</div>
 					<DialogFooter>
-						<Button onClick={handleAdminSave} disabled={adminLoading} className="w-full">
+						<Button
+							onClick={handleAdminSave}
+							disabled={adminLoading || !schedulesLoaded}
+							className="w-full"
+						>
 							{adminLoading ? 'Guardando...' : 'Guardar'}
 						</Button>
 					</DialogFooter>

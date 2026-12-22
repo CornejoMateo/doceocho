@@ -25,6 +25,24 @@ export async function getAttendanceSettings(): Promise<{
 	return { data, error };
 }
 
+export interface AttendanceGeofence {
+	square_meters: number | null;
+	target_latitude: number | null;
+	target_longitude: number | null;
+}
+
+// Readable by all authenticated users (no price fields), unlike attendance_settings which is Admin-only.
+export async function getAttendanceGeofence(): Promise<{
+	data: AttendanceGeofence | null;
+	error: any;
+}> {
+	const supabase = getSupabaseClient();
+
+	const { data, error } = await supabase.from('attendance_geofence').select('*').maybeSingle();
+
+	return { data, error };
+}
+
 export async function updateAttendanceSettings(
 	settings: Partial<AttendanceSettings>
 ): Promise<{ data: AttendanceSettings | null; error: any }> {

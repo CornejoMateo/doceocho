@@ -1,5 +1,6 @@
 import {
 	getAttendanceSettings,
+	getAttendanceGeofence,
 	updateAttendanceSettings,
 	type AttendanceSettings,
 } from '@/lib/attendance/attendance-settings';
@@ -73,6 +74,21 @@ describe('attendance-settings lib', () => {
 
 			expect(result.data).toBeNull();
 			expect(result.error).toEqual(error);
+		});
+	});
+
+	describe('getAttendanceGeofence', () => {
+		it('fetches from the attendance_geofence view', async () => {
+			const { supabase, chain } = createSupabaseMock();
+			const geofence = { square_meters: 100, target_latitude: -34.6, target_longitude: -58.4 };
+			chain.maybeSingle = jest.fn().mockResolvedValue({ data: geofence, error: null });
+			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
+
+			const result = await getAttendanceGeofence();
+
+			expect(supabase.from).toHaveBeenCalledWith('attendance_geofence');
+			expect(chain.select).toHaveBeenCalledWith('*');
+			expect(result.data).toEqual(geofence);
 		});
 	});
 

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ClockIn } from '@/components/business/clock-in/clock-in';
 import { useAuth } from '@/components/provider/auth-provider';
-import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
+import { getAttendanceGeofence } from '@/lib/attendance/attendance-settings';
 import { getAttendanceStatus } from '@/lib/attendance/attendance-entries';
 import { getCurrentLocation } from '@/helpers/attendance/geolocation';
 import { isWithinRadius } from '@/helpers/attendance/distance';
@@ -12,7 +12,7 @@ jest.mock('@/components/provider/auth-provider', () => ({
 }));
 
 jest.mock('@/lib/attendance/attendance-settings', () => ({
-	getAttendanceSettings: jest.fn(),
+	getAttendanceGeofence: jest.fn(),
 }));
 
 jest.mock('@/lib/attendance/attendance-entries', () => ({
@@ -94,7 +94,7 @@ jest.mock('next/navigation', () => ({
 }));
 
 const mockUseAuth = useAuth as jest.Mock;
-const mockGetAttendanceSettings = getAttendanceSettings as jest.Mock;
+const mockGetAttendanceGeofence = getAttendanceGeofence as jest.Mock;
 const mockGetAttendanceStatus = getAttendanceStatus as jest.Mock;
 const mockGetCurrentLocation = getCurrentLocation as jest.Mock;
 const mockIsWithinRadius = isWithinRadius as jest.Mock;
@@ -117,7 +117,7 @@ function setupAuth(role: string = 'Taller') {
 
 function setupDefaults(overrides?: { role?: string; status?: { regularOpen: boolean } }) {
 	setupAuth(overrides?.role ?? 'Taller');
-	mockGetAttendanceSettings.mockResolvedValue({
+	mockGetAttendanceGeofence.mockResolvedValue({
 		data: { square_meters: 50, target_latitude: -34.6, target_longitude: -58.4 },
 		error: null,
 	});
@@ -142,7 +142,7 @@ describe('ClockIn', () => {
 	describe('Loading state', () => {
 		it('shows spinner while loading settings and status', () => {
 			setupDefaults();
-			mockGetAttendanceSettings.mockReturnValue(new Promise(() => {}));
+			mockGetAttendanceGeofence.mockReturnValue(new Promise(() => {}));
 
 			render(<ClockIn />);
 
@@ -491,7 +491,7 @@ describe('ClockIn', () => {
 				signIn: jest.fn(),
 				signOutUser: jest.fn(),
 			});
-			mockGetAttendanceSettings.mockResolvedValue({ data: null, error: null });
+			mockGetAttendanceGeofence.mockResolvedValue({ data: null, error: null });
 			mockGetAttendanceStatus.mockResolvedValue({ data: null, error: null });
 
 			render(<ClockIn />);

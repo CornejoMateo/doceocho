@@ -5,6 +5,7 @@ import {
 	updateAttendanceSettings,
 } from '@/lib/attendance/attendance-settings';
 import { toast } from '@/components/ui/use-toast';
+import { getSchedules, replaceSchedules } from '@/lib/attendance/attendance-schedules';
 
 jest.mock('@/lib/attendance/attendance-settings', () => ({
 	getAttendanceSettings: jest.fn(),
@@ -69,6 +70,8 @@ beforeEach(() => {
 	(getAttendanceSettings as jest.Mock).mockReset();
 	(updateAttendanceSettings as jest.Mock).mockReset();
 	(toast as jest.Mock).mockReset();
+	(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+	(replaceSchedules as jest.Mock).mockClear();
 });
 
 describe('AttendanceSettings', () => {
@@ -146,7 +149,7 @@ describe('AttendanceSettings', () => {
 		(updateAttendanceSettings as jest.Mock).mockResolvedValue({ data: {}, error: null });
 		render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
 		await waitFor(() => {
-			expect(screen.getByText('Guardar')).toBeInTheDocument();
+			expect(screen.queryByTestId('spinner')).not.toBeInTheDocument();
 		});
 
 		fireEvent.click(screen.getByText('Guardar'));
@@ -167,7 +170,7 @@ describe('AttendanceSettings', () => {
 		(updateAttendanceSettings as jest.Mock).mockResolvedValue({ data: {}, error: null });
 		render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
 		await waitFor(() => {
-			expect(screen.getByText('Guardar')).toBeInTheDocument();
+			expect(screen.queryByTestId('spinner')).not.toBeInTheDocument();
 		});
 
 		fireEvent.click(screen.getByText('Guardar'));
@@ -186,7 +189,7 @@ describe('AttendanceSettings', () => {
 		(updateAttendanceSettings as jest.Mock).mockResolvedValue({ data: {}, error: null });
 		render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
 		await waitFor(() => {
-			expect(screen.getByText('Guardar')).toBeInTheDocument();
+			expect(screen.queryByTestId('spinner')).not.toBeInTheDocument();
 		});
 
 		fireEvent.click(screen.getByText('Guardar'));
@@ -204,7 +207,7 @@ describe('AttendanceSettings', () => {
 		});
 		render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
 		await waitFor(() => {
-			expect(screen.getByText('Guardar')).toBeInTheDocument();
+			expect(screen.queryByTestId('spinner')).not.toBeInTheDocument();
 		});
 
 		fireEvent.click(screen.getByText('Guardar'));
@@ -223,7 +226,7 @@ describe('AttendanceSettings', () => {
 		(updateAttendanceSettings as jest.Mock).mockReturnValue(new Promise(() => {}));
 		render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
 		await waitFor(() => {
-			expect(screen.getByText('Guardar')).toBeInTheDocument();
+			expect(screen.queryByTestId('spinner')).not.toBeInTheDocument();
 		});
 
 		fireEvent.click(screen.getByText('Guardar'));
@@ -271,5 +274,21 @@ describe('AttendanceSettings', () => {
 			expect(toast).toHaveBeenCalled();
 		});
 		expect(updateAttendanceSettings).not.toHaveBeenCalled();
+	});
+
+	it('shows an error and disables saving when loading schedules fails', async () => {
+		(getAttendanceSettings as jest.Mock).mockResolvedValue({ data: null, error: null });
+		(getSchedules as jest.Mock).mockResolvedValue({ data: null, error: { message: 'DB error' } });
+		render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
+
+		await waitFor(() => {
+			expect(
+				screen.getByText('No se pudo cargar la configuración de asistencia')
+			).toBeInTheDocument();
+		});
+		expect(screen.getByText('Guardar')).toBeDisabled();
+
+		fireEvent.click(screen.getByText('Guardar'));
+		expect(replaceSchedules).not.toHaveBeenCalled();
 	});
 });
