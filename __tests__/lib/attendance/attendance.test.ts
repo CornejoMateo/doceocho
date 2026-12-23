@@ -196,6 +196,97 @@ describe('attendance lib', () => {
 
 			expect(hasMatchingPair(entries[0], entries)).toBe(false);
 		});
+
+		it('pairs an overnight shift across different attendance_date values', () => {
+			const entries = [
+				makeEntry({
+					id: 1,
+					type: 'regular_in',
+					entry_time: '2026-12-24T05:00:00Z',
+					attendance_date: '2026-12-24',
+				}),
+				makeEntry({
+					id: 2,
+					type: 'regular_out',
+					entry_time: '2026-12-25T00:00:00Z',
+					attendance_date: '2026-12-25',
+				}),
+			];
+
+			expect(hasMatchingPair(entries[0], entries)).toBe(true);
+			expect(hasMatchingPair(entries[1], entries)).toBe(true);
+		});
+
+		it('returns false for a regular_in with no later regular_out, even across days', () => {
+			const entries = [
+				makeEntry({
+					id: 1,
+					type: 'regular_in',
+					entry_time: '2026-12-24T05:00:00Z',
+					attendance_date: '2026-12-24',
+				}),
+				makeEntry({
+					id: 2,
+					type: 'regular_in',
+					entry_time: '2026-12-25T06:00:00Z',
+					attendance_date: '2026-12-25',
+				}),
+			];
+
+			expect(hasMatchingPair(entries[1], entries)).toBe(false);
+		});
+
+		it('returns false for a regular_out with no pending regular_in, even across days', () => {
+			const entries = [
+				makeEntry({
+					id: 1,
+					type: 'regular_out',
+					entry_time: '2026-12-24T05:00:00Z',
+					attendance_date: '2026-12-24',
+				}),
+				makeEntry({
+					id: 2,
+					type: 'regular_out',
+					entry_time: '2026-12-25T06:00:00Z',
+					attendance_date: '2026-12-25',
+				}),
+			];
+
+			expect(hasMatchingPair(entries[0], entries)).toBe(false);
+			expect(hasMatchingPair(entries[1], entries)).toBe(false);
+		});
+
+		it('ignores entries from other users', () => {
+			const entries = [
+				makeEntry({
+					id: 1,
+					user_id: 'user-1',
+					type: 'regular_in',
+					entry_time: '2026-08-15T10:00:00Z',
+				}),
+				makeEntry({
+					id: 2,
+					user_id: 'user-2',
+					type: 'regular_out',
+					entry_time: '2026-08-15T18:00:00Z',
+				}),
+			];
+
+			expect(hasMatchingPair(entries[0], entries)).toBe(false);
+			expect(hasMatchingPair(entries[1], entries)).toBe(false);
+		});
+
+		it('agrees with pairEntries FIFO pairing on a mixed in/in/out/out sequence', () => {
+			// in1, in2, out1, out2 -> FIFO pairs (in1,out1) and (in2,out2)
+			const entries = [
+				makeEntry({ id: 1, type: 'regular_in', entry_time: '2026-08-15T08:00:00Z' }),
+				makeEntry({ id: 2, type: 'regular_in', entry_time: '2026-08-15T09:00:00Z' }),
+				makeEntry({ id: 3, type: 'regular_out', entry_time: '2026-08-15T12:00:00Z' }),
+				makeEntry({ id: 4, type: 'regular_out', entry_time: '2026-08-15T18:00:00Z' }),
+			];
+
+			entries.forEach((e) => expect(hasMatchingPair(e, entries)).toBe(true));
+		});
 	});
 
 	describe('getUserAttendanceSummaries', () => {

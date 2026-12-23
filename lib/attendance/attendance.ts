@@ -80,15 +80,15 @@ export function calculateHoursWorked(
 }
 
 /**
- * Check if an entry has a matching pair (in/out)
+ * Check if an entry has a matching pair (in/out). Mirrors pairEntries' FIFO
+ * logic (lib/attendance/attendance-hours.ts) so the UI and settlements agree,
+ * including shifts that cross midnight — pairing ignores attendance_date.
  */
 export function hasMatchingPair(
 	entry: AttendanceEntryWithDate,
 	allEntries: AttendanceEntryWithDate[]
 ): boolean {
-	const userEntries = allEntries.filter(
-		(e) => e.user_id === entry.user_id && e.attendance_date === entry.attendance_date
-	);
+	const userEntries = allEntries.filter((e) => e.user_id === entry.user_id);
 
 	const sortedEntries = userEntries.sort(
 		(a, b) => new Date(a.entry_time).getTime() - new Date(b.entry_time).getTime()
@@ -97,27 +97,11 @@ export function hasMatchingPair(
 	const pendingRegularIn: AttendanceEntryWithDate[] = [];
 
 	for (const e of sortedEntries) {
-		if (e.id === entry.id) {
-			// Check if current entry has a matching pair
-			if (entry.type === 'regular_in') {
-				const hasMatchingOut = sortedEntries.some(
-					(laterEntry) =>
-						laterEntry.id !== entry.id &&
-						laterEntry.type === 'regular_out' &&
-						new Date(laterEntry.entry_time) > new Date(entry.entry_time)
-				);
-				return hasMatchingOut;
-			} else if (entry.type === 'regular_out') {
-				const hasMatchingIn = pendingRegularIn.length > 0;
-				return hasMatchingIn;
-			}
-		}
-
-		// Track pending entries
 		if (e.type === 'regular_in') {
 			pendingRegularIn.push(e);
 		} else if (e.type === 'regular_out' && pendingRegularIn.length > 0) {
-			pendingRegularIn.shift();
+			const matchingIn = pendingRegularIn.shift()!;
+			if (matchingIn.id === entry.id || e.id === entry.id) return true;
 		}
 	}
 
