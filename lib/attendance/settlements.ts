@@ -3,14 +3,27 @@ import { getSupabaseClient } from '../supabase-client';
 export interface MonthlySettlement {
 	id: number;
 	created_at: string;
+	updated_at: string;
 	year: number;
 	month: number;
 	user_id: string;
 	amount: number;
 	number_hours: number;
-	number_overtime_hours: number;
+	number_hours_50: number;
+	number_hours_100: number;
 	price_hour: number;
-	price_overtime_hour: number;
+	price_hour_50: number;
+	price_hour_100: number;
+	description: string | null;
+	// Snapshot of what the system computed from attendance entries at liquidation time,
+	// kept separate from number_hours/number_hours_50/number_hours_100 (the values actually paid).
+	calculated_number_hours: number | null;
+	calculated_number_hours_50: number | null;
+	calculated_number_hours_100: number | null;
+	// Per-employee % adjustment over the total amount (positive or negative), e.g. -10 = 10% less.
+	adjustment_percent: number;
+	// 'YYYY-MM-DD' dates applied as holiday when this settlement was liquidated. Shared across the run.
+	holidays: string[];
 }
 
 export interface MonthlySettlementWithUser extends MonthlySettlement {
@@ -23,9 +36,17 @@ export interface MonthlySettlementInput {
 	user_id: string;
 	amount: number;
 	number_hours: number;
-	number_overtime_hours: number;
+	number_hours_50: number;
+	number_hours_100: number;
 	price_hour: number;
-	price_overtime_hour: number;
+	price_hour_50: number;
+	price_hour_100: number;
+	description?: string | null;
+	calculated_number_hours?: number | null;
+	calculated_number_hours_50?: number | null;
+	calculated_number_hours_100?: number | null;
+	adjustment_percent?: number;
+	holidays?: string[];
 }
 
 /**
@@ -94,7 +115,9 @@ export async function getMonthlySettlementsByMonth(
 		)
 		.eq('year', year)
 		.eq('month', month)
-		.order('created_at', { ascending: false });
+		// updated_at reflects re-liquidaciones (created_at doesn't change on upsert); id breaks ties.
+		.order('updated_at', { ascending: false })
+		.order('id', { ascending: false });
 
 	if (error) {
 		return { data: null, error };
@@ -168,21 +191,22 @@ export async function deleteMonthlySettlement(
 }
 
 /**
- * Upsert a monthly settlement (create or update)
+ * Upsert monthly settlements for one or more users (create or update).
+ * Accepts a batch so Postgres executes it as a single atomic statement -
+ * either all rows commit or none do, avoiding partial-commit liquidations.
  */
 
 export async function upsertMonthlySettlement(
-	input: MonthlySettlementInput
-): Promise<{ data: MonthlySettlement | null; error: any }> {
+	inputs: MonthlySettlementInput[]
+): Promise<{ data: MonthlySettlement[] | null; error: any }> {
 	const supabase = getSupabaseClient();
 
 	const { data, error } = await supabase
 		.from('monthly_settlements')
-		.upsert(input, {
+		.upsert(inputs, {
 			onConflict: 'user_id,year,month',
 		})
-		.select()
-		.single();
+		.select();
 
 	return { data, error };
 }

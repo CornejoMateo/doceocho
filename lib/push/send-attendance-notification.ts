@@ -32,8 +32,6 @@ export async function sendAttendanceCreatedNotification(
 		const typeLabels: Record<string, string> = {
 			regular_in: 'entrada',
 			regular_out: 'salida',
-			overtime_in: 'entrada (extra)',
-			overtime_out: 'salida (extra)',
 		};
 
 		for (let i = 0; i < subscriptions.length; i++) {

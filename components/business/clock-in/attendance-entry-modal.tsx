@@ -163,7 +163,7 @@ export function AttendanceEntryModal({
 					})
 				: await createAdminAttendanceEntry(
 						targetUserId,
-						entryType as 'regular_in' | 'regular_out' | 'overtime_in' | 'overtime_out',
+						entryType as 'regular_in' | 'regular_out',
 						entryTimeISO,
 						description || null
 					);

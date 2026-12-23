@@ -46,9 +46,11 @@ describe('settlements lib', () => {
 		user_id: 'user-1',
 		amount: 100000,
 		number_hours: 160,
-		number_overtime_hours: 10,
+		number_hours_50: 10,
+		number_hours_100: 2,
 		price_hour: 500,
-		price_overtime_hour: 750,
+		price_hour_50: 750,
+		price_hour_100: 1000,
 	});
 
 	describe('getMonthlySettlement', () => {
@@ -125,19 +127,23 @@ describe('settlements lib', () => {
 	});
 
 	describe('getMonthlySettlementsByMonth', () => {
+		// Two chained .order() calls: updated_at (re-liquidación recency) then id (tiebreaker).
 		function mockSettlementResponse(
 			chain: Record<string, jest.Mock>,
 			response: { data: any; error: any }
 		) {
-			chain.order = jest.fn().mockResolvedValue(response);
+			const secondOrder = jest.fn().mockResolvedValue(response);
+			chain.order = jest.fn(() => ({ order: secondOrder }));
+			return secondOrder;
 		}
 
-		it('fetches settlements filtered by year and month with user names', async () => {
+		it('fetches settlements filtered by year and month with user names, ordered by updated_at then id', async () => {
 			const { supabase, chain } = createSupabaseMock();
 			const mockData = [
 				{
 					id: 1,
 					user_id: 'user-1',
+					holidays: ['2026-08-05'],
 					users: {
 						name: 'Juan',
 						last_name: 'Pérez',
@@ -145,7 +151,7 @@ describe('settlements lib', () => {
 				},
 			];
 
-			mockSettlementResponse(chain, { data: mockData, error: null });
+			const secondOrder = mockSettlementResponse(chain, { data: mockData, error: null });
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 
 			const result = await getMonthlySettlementsByMonth(2026, 7);
@@ -154,9 +160,11 @@ describe('settlements lib', () => {
 			expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('users'));
 			expect(chain.eq).toHaveBeenCalledWith('year', 2026);
 			expect(chain.eq).toHaveBeenCalledWith('month', 7);
-			expect(chain.order).toHaveBeenCalledWith('created_at', { ascending: false });
+			expect(chain.order).toHaveBeenCalledWith('updated_at', { ascending: false });
+			expect(secondOrder).toHaveBeenCalledWith('id', { ascending: false });
 			expect(result.data?.[0].id).toBe(1);
 			expect(result.data?.[0].user_name).toBe('Juan Pérez');
+			expect(result.data?.[0].holidays).toEqual(['2026-08-05']);
 		});
 
 		it('builds user_name from username when name and last_name are missing', async () => {
@@ -286,31 +294,46 @@ describe('settlements lib', () => {
 	});
 
 	describe('upsertMonthlySettlement', () => {
-		it('upserts a settlement on user, year and month conflict and returns it', async () => {
+		it('upserts a batch of settlements in a single atomic call and returns them', async () => {
 			const { supabase, chain } = createSupabaseMock();
-			const input = buildInput();
-			chain.single = jest.fn().mockResolvedValue({ data: { id: 1, ...input }, error: null });
+			const inputs = [buildInput(), { ...buildInput(), user_id: 'user-2' }];
+			chain.select = jest
+				.fn()
+				.mockResolvedValue({ data: inputs.map((i, idx) => ({ id: idx + 1, ...i })), error: null });
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 
-			const result = await upsertMonthlySettlement(input);
+			const result = await upsertMonthlySettlement(inputs);
 
 			expect(supabase.from).toHaveBeenCalledWith('monthly_settlements');
-			expect(chain.upsert).toHaveBeenCalledWith(input, {
+			expect(chain.upsert).toHaveBeenCalledWith(inputs, {
 				onConflict: 'user_id,year,month',
 			});
-			expect(result.data).toEqual({ id: 1, ...input });
+			expect(result.data).toEqual(inputs.map((i, idx) => ({ id: idx + 1, ...i })));
 		});
 
-		it('returns the error on failure', async () => {
+		it('returns the error on failure with no partial data', async () => {
 			const { supabase, chain } = createSupabaseMock();
-			const input = buildInput();
+			const inputs = [buildInput()];
 			const error = { message: 'Failed' };
-			chain.single = jest.fn().mockResolvedValue({ data: null, error });
+			chain.select = jest.fn().mockResolvedValue({ data: null, error });
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 
-			const result = await upsertMonthlySettlement(input);
+			const result = await upsertMonthlySettlement(inputs);
 
+			expect(result.data).toBeNull();
 			expect(result.error).toEqual(error);
+		});
+
+		it('passes the holidays list through untouched', async () => {
+			const { supabase, chain } = createSupabaseMock();
+			const inputs = [{ ...buildInput(), holidays: ['2026-08-05', '2026-08-17'] }];
+			chain.select = jest.fn().mockResolvedValue({ data: [{ id: 1, ...inputs[0] }], error: null });
+			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
+
+			const result = await upsertMonthlySettlement(inputs);
+
+			expect(chain.upsert).toHaveBeenCalledWith(inputs, { onConflict: 'user_id,year,month' });
+			expect(result.data?.[0].holidays).toEqual(['2026-08-05', '2026-08-17']);
 		});
 	});
 });

@@ -4,6 +4,7 @@ import {
 	createAttendance,
 	createAttendanceEntry,
 	getLastAttendanceEntry,
+	getAttendanceSettingsForClock,
 } from '@/lib/attendance/attendance-server';
 import { getCurrentUser } from '@/lib/auth';
 import { getLocalDate } from '@/utils/format-date';
@@ -12,11 +13,12 @@ import { verifyQRToken } from '@/lib/qr/qr-token';
 import { getServerSupabaseClient } from '@/lib/get-server-supabase-client';
 import { sendAttendanceCreatedNotification } from '@/lib/push/send-attendance-notification';
 import { getUserByUid } from '@/lib/users/users';
+import { TARGET_LOCATION, DEFAULT_RADIUS_METERS } from '@/constants/attendance/attendance';
 
 export async function POST(req: NextRequest) {
 	try {
 		const user = await getCurrentUser();
-		const { token, isOvertime, latitude, longitude, radiusMeters, lat, long } = await req.json();
+		const { token, latitude, longitude } = await req.json();
 		const userId = user?.id;
 
 		if (!userId) {
@@ -71,31 +73,17 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		if (typeof radiusMeters !== 'number') {
-			return NextResponse.json(
-				{
-					success: false,
-					message: 'Radio inválido',
-				},
-				{
-					status: 400,
-				}
-			);
+		const { data: settings, error: settingsError } = await getAttendanceSettingsForClock();
+
+		if (settingsError) {
+			throw settingsError;
 		}
 
-		if (typeof lat !== 'number' || typeof long !== 'number') {
-			return NextResponse.json(
-				{
-					success: false,
-					message: 'Ubicación de referencia inválida',
-				},
-				{
-					status: 400,
-				}
-			);
-		}
+		const targetLatitude = settings?.target_latitude ?? TARGET_LOCATION.latitude;
+		const targetLongitude = settings?.target_longitude ?? TARGET_LOCATION.longitude;
+		const radiusMeters = settings?.square_meters ?? DEFAULT_RADIUS_METERS;
 
-		if (!isWithinRadius(latitude, longitude, lat, long, radiusMeters)) {
+		if (!isWithinRadius(latitude, longitude, targetLatitude, targetLongitude, radiusMeters)) {
 			return NextResponse.json(
 				{
 					success: false,
@@ -132,27 +120,38 @@ export async function POST(req: NextRequest) {
 		if (!attendance) {
 			throw new Error('No se pudo crear la asistencia');
 		}
-		const { data: lastEntry, error: lastEntryError } = await getLastAttendanceEntry(
-			attendance.id,
-			isOvertime
-		);
+
+		const { data: lastEntry, error: lastEntryError } = await getLastAttendanceEntry(attendance.id);
 
 		if (lastEntryError) {
 			throw lastEntryError;
 		}
 
-		const entryType = isOvertime
-			? lastEntry?.type === 'overtime_in'
-				? 'overtime_out'
-				: 'overtime_in'
-			: lastEntry?.type === 'regular_in'
-				? 'regular_out'
-				: 'regular_in';
+		const isClockOut = lastEntry?.type === 'regular_in';
+		const now = new Date();
+
+		if (isClockOut) {
+			const inTime = new Date(lastEntry!.entry_time);
+
+			if (now.getTime() <= inTime.getTime()) {
+				return NextResponse.json(
+					{
+						success: false,
+						message: 'La salida debe ser posterior a la entrada registrada',
+					},
+					{
+						status: 400,
+					}
+				);
+			}
+		}
+
+		const entryType = isClockOut ? 'regular_out' : 'regular_in';
 
 		const { error: entryError } = await createAttendanceEntry({
 			attendance_id: attendance.id,
 			type: entryType,
-			entry_time: new Date().toISOString(),
+			entry_time: now.toISOString(),
 			latitude,
 			longitude,
 			description: null,

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ClockIn } from '@/components/business/clock-in/clock-in';
 import { useAuth } from '@/components/provider/auth-provider';
-import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
+import { getAttendanceGeofence } from '@/lib/attendance/attendance-settings';
 import { getAttendanceStatus } from '@/lib/attendance/attendance-entries';
 import { getCurrentLocation } from '@/helpers/attendance/geolocation';
 import { isWithinRadius } from '@/helpers/attendance/distance';
@@ -12,7 +12,7 @@ jest.mock('@/components/provider/auth-provider', () => ({
 }));
 
 jest.mock('@/lib/attendance/attendance-settings', () => ({
-	getAttendanceSettings: jest.fn(),
+	getAttendanceGeofence: jest.fn(),
 }));
 
 jest.mock('@/lib/attendance/attendance-entries', () => ({
@@ -94,7 +94,7 @@ jest.mock('next/navigation', () => ({
 }));
 
 const mockUseAuth = useAuth as jest.Mock;
-const mockGetAttendanceSettings = getAttendanceSettings as jest.Mock;
+const mockGetAttendanceGeofence = getAttendanceGeofence as jest.Mock;
 const mockGetAttendanceStatus = getAttendanceStatus as jest.Mock;
 const mockGetCurrentLocation = getCurrentLocation as jest.Mock;
 const mockIsWithinRadius = isWithinRadius as jest.Mock;
@@ -115,17 +115,14 @@ function setupAuth(role: string = 'Taller') {
 	});
 }
 
-function setupDefaults(overrides?: {
-	role?: string;
-	status?: { regularOpen: boolean; overtimeOpen: boolean };
-}) {
+function setupDefaults(overrides?: { role?: string; status?: { regularOpen: boolean } }) {
 	setupAuth(overrides?.role ?? 'Taller');
-	mockGetAttendanceSettings.mockResolvedValue({
+	mockGetAttendanceGeofence.mockResolvedValue({
 		data: { square_meters: 50, target_latitude: -34.6, target_longitude: -58.4 },
 		error: null,
 	});
 	mockGetAttendanceStatus.mockResolvedValue({
-		data: overrides?.status ?? { regularOpen: false, overtimeOpen: false },
+		data: overrides?.status ?? { regularOpen: false },
 		error: null,
 	});
 	mockGetCurrentLocation.mockResolvedValue({ latitude: -34.6, longitude: -58.4 });
@@ -145,7 +142,7 @@ describe('ClockIn', () => {
 	describe('Loading state', () => {
 		it('shows spinner while loading settings and status', () => {
 			setupDefaults();
-			mockGetAttendanceSettings.mockReturnValue(new Promise(() => {}));
+			mockGetAttendanceGeofence.mockReturnValue(new Promise(() => {}));
 
 			render(<ClockIn />);
 
@@ -166,14 +163,12 @@ describe('ClockIn', () => {
 	describe('Admin view', () => {
 		beforeEach(() => setupDefaults({ role: 'Admin' }));
 
-		it('renders clock-in buttons after loading, same as Taller', async () => {
+		it('renders clock-in button after loading, same as Taller', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Registrar entrada')).toBeInTheDocument();
 			});
-
-			expect(screen.getByText('Registrar entrada (horas extras)')).toBeInTheDocument();
 		});
 
 		it('does not render QR card', async () => {
@@ -204,19 +199,17 @@ describe('ClockIn', () => {
 	describe('Taller view', () => {
 		beforeEach(() => setupDefaults());
 
-		it('renders clock-in buttons when not clocked in', async () => {
+		it('renders clock-in button when not clocked in', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Registrar entrada')).toBeInTheDocument();
 			});
-
-			expect(screen.getByText('Registrar entrada (horas extras)')).toBeInTheDocument();
 		});
 
 		it('shows "Registrar salida" when clocked in', async () => {
 			mockGetAttendanceStatus.mockResolvedValue({
-				data: { regularOpen: true, overtimeOpen: false },
+				data: { regularOpen: true },
 				error: null,
 			});
 
@@ -229,22 +222,7 @@ describe('ClockIn', () => {
 			expect(screen.queryByText('Registrar entrada')).not.toBeInTheDocument();
 		});
 
-		it('shows "Registrar salida (horas extras)" when clocked in overtime', async () => {
-			mockGetAttendanceStatus.mockResolvedValue({
-				data: { regularOpen: false, overtimeOpen: true },
-				error: null,
-			});
-
-			render(<ClockIn />);
-
-			await waitFor(() => {
-				expect(screen.getByText('Registrar salida (horas extras)')).toBeInTheDocument();
-			});
-
-			expect(screen.queryByText('Registrar entrada')).not.toBeInTheDocument();
-		});
-
-		it('all Taller buttons have type="button"', async () => {
+		it('Taller button has type="button"', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
@@ -252,10 +230,6 @@ describe('ClockIn', () => {
 			});
 
 			expect(screen.getByText('Registrar entrada')).toHaveAttribute('type', 'button');
-			expect(screen.getByText('Registrar entrada (horas extras)')).toHaveAttribute(
-				'type',
-				'button'
-			);
 		});
 
 		it('does not render QR section', async () => {
@@ -282,7 +256,7 @@ describe('ClockIn', () => {
 			});
 		});
 
-		it('shows spinner and disables buttons during validation', async () => {
+		it('shows spinner and disables button during validation', async () => {
 			render(<ClockIn />);
 
 			await waitFor(() => {
@@ -292,7 +266,6 @@ describe('ClockIn', () => {
 			fireEvent.click(screen.getByText('Registrar entrada'));
 
 			expect(screen.getByText('Registrar entrada')).toBeDisabled();
-			expect(screen.getByText('Registrar entrada (horas extras)')).toBeDisabled();
 		});
 
 		it('shows error toast when location is outside radius', async () => {
@@ -518,7 +491,7 @@ describe('ClockIn', () => {
 				signIn: jest.fn(),
 				signOutUser: jest.fn(),
 			});
-			mockGetAttendanceSettings.mockResolvedValue({ data: null, error: null });
+			mockGetAttendanceGeofence.mockResolvedValue({ data: null, error: null });
 			mockGetAttendanceStatus.mockResolvedValue({ data: null, error: null });
 
 			render(<ClockIn />);
