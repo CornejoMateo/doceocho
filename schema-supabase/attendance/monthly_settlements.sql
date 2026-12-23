@@ -6,12 +6,17 @@ create table public.monthly_settlements (
   user_id uuid not null,
   amount numeric not null,
   number_hours numeric not null,
-  number_overtime_hours numeric not null,
+  number_hours_50 numeric not null,
+  number_hours_100 numeric not null default 0,
   price_hour numeric not null,
-  price_overtime_hour numeric not null,
+  price_hour_50 numeric not null,
+  price_hour_100 numeric not null default 0,
   description text null,
   calculated_number_hours numeric null,
-  calculated_number_overtime_hours numeric null,
+  calculated_number_hours_50 numeric null,
+  calculated_number_hours_100 numeric null,
+  adjustment_percent numeric not null default 0,
+  holidays jsonb not null default '[]'::jsonb,
   constraint monthly_settlements_pkey primary key (id),
   constraint monthly_settlements_user_year_month_unique unique (user_id, year, month),
   constraint monthly_settlements_user_id_fkey foreign KEY (user_id) references users (uid_user) on update CASCADE on delete CASCADE
@@ -30,7 +35,46 @@ UNIQUE (user_id, year, month);
 
 ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS description text null;
 ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS calculated_number_hours numeric null;
-ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS calculated_number_overtime_hours numeric null;
+
+------ RENAMES ------
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'monthly_settlements' AND column_name = 'number_overtime_hours'
+  ) THEN
+    ALTER TABLE public.monthly_settlements RENAME COLUMN number_overtime_hours TO number_hours_50;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'monthly_settlements' AND column_name = 'price_overtime_hour'
+  ) THEN
+    ALTER TABLE public.monthly_settlements RENAME COLUMN price_overtime_hour TO price_hour_50;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'monthly_settlements' AND column_name = 'calculated_number_overtime_hours'
+  ) THEN
+    ALTER TABLE public.monthly_settlements RENAME COLUMN calculated_number_overtime_hours TO calculated_number_hours_50;
+  END IF;
+END $$;
+
+------ ADDITIVE COLUMNS: horas al 100% + ajuste porcentual (idempotent) ------
+
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS number_hours_100 numeric not null default 0;
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS price_hour_100 numeric not null default 0;
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS calculated_number_hours_50 numeric null;
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS calculated_number_hours_100 numeric null;
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS adjustment_percent numeric not null default 0;
+
+------ ADDITIVE COLUMN: feriados del mes aplicados a la liquidación (idempotent) ------
+
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS holidays jsonb not null default '[]'::jsonb;
+
+ALTER TABLE public.monthly_settlements DROP CONSTRAINT IF EXISTS monthly_settlements_holidays_is_array;
+ALTER TABLE public.monthly_settlements ADD CONSTRAINT monthly_settlements_holidays_is_array
+CHECK (jsonb_typeof(holidays) = 'array');
 
 ------ RLS ------
 

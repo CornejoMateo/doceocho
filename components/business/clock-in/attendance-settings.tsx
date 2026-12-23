@@ -21,18 +21,29 @@ import {
 	getSchedules,
 	replaceSchedules,
 	type AttendanceDayGroup,
-	type AttendanceScheduleInput,
+	type AttendanceShiftType,
 } from '@/lib/attendance/attendance-schedules';
+import { suggestOvertimeRates } from '@/lib/attendance/attendance-hours';
+import {
+	DAY_GROUPS,
+	SHIFT_LISTS,
+	emptySchedulesState,
+	groupScheduleRows,
+	validateScheduleForm,
+	buildScheduleRows,
+	type SchedulesState,
+} from '@/helpers/attendance/schedule-form';
 import {
 	DEFAULT_RADIUS_METERS,
 	DEFAULT_PRICE_HOUR,
-	DEFAULT_PRICE_HOUR_OVERTIME,
+	DEFAULT_PRICE_HOUR_50,
+	DEFAULT_PRICE_HOUR_100,
 	TARGET_LOCATION,
 } from '@/constants/attendance/attendance';
 import { toast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
 import { CoordinatesHelpDialog } from './coordinates-help-dialog';
-import { HelpCircleIcon } from 'lucide-react';
+import { HelpCircleIcon, ChevronDown, ChevronRight } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { formatCurrencyWithoutSymbol, formatNumber, parseArsToNumber } from '@/utils/formats-money';
 
@@ -41,83 +52,16 @@ interface AttendanceSettingsProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-type ScheduleRow = { check_in_time: string; check_out_time: string };
-type Schedules = Record<AttendanceDayGroup, ScheduleRow[]>;
-
-const DAY_GROUPS: { key: AttendanceDayGroup; label: string }[] = [
-	{ key: 'weekdays', label: 'Lunes a viernes' },
-	{ key: 'saturday', label: 'Sábado' },
-	{ key: 'sunday', label: 'Domingo' },
-];
-
-const EMPTY_SCHEDULES: Schedules = { weekdays: [], saturday: [], sunday: [] };
-
-// Drops empty rows, checks for half-filled rows and overlaps, and assigns positions. Toasts and returns null on error.
-function buildScheduleRows(
-	schedules: Schedules,
-	toastFn: typeof toast
-): AttendanceScheduleInput[] | null {
-	const rows: AttendanceScheduleInput[] = [];
-
-	for (const group of DAY_GROUPS) {
-		const filled: ScheduleRow[] = [];
-
-		for (const row of schedules[group.key]) {
-			const hasCheckIn = row.check_in_time !== '';
-			const hasCheckOut = row.check_out_time !== '';
-
-			if (!hasCheckIn && !hasCheckOut) continue;
-
-			if (!hasCheckIn || !hasCheckOut) {
-				toastFn({
-					title: 'Error',
-					description: `Completá el horario de ingreso y salida en ${group.label}`,
-					variant: 'destructive',
-				});
-				return null;
-			}
-
-			if (row.check_out_time <= row.check_in_time) {
-				toastFn({
-					title: 'Error',
-					description: `El horario de salida debe ser posterior al de ingreso en ${group.label}`,
-					variant: 'destructive',
-				});
-				return null;
-			}
-
-			filled.push(row);
-		}
-
-		filled.sort((a, b) => (a.check_in_time < b.check_in_time ? -1 : 1));
-
-		for (let i = 1; i < filled.length; i++) {
-			if (filled[i].check_in_time < filled[i - 1].check_out_time) {
-				toastFn({
-					title: 'Error',
-					description: `Los horarios de ${group.label} se superponen`,
-					variant: 'destructive',
-				});
-				return null;
-			}
-		}
-
-		filled.forEach((row, index) => {
-			rows.push({ day_group: group.key, position: index, ...row });
-		});
-	}
-
-	return rows;
-}
+// Days without configured tramos default entirely to al 100% (domingo/feriado today).
+const ALL_100_HELP_DAYS: AttendanceDayGroup[] = ['sunday', 'holiday'];
 
 export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsProps) {
 	const [adminSquareMeters, setAdminSquareMeters] = useState<string>(
 		DEFAULT_RADIUS_METERS.toString()
 	);
 	const [priceHour, setPriceHour] = useState<string>(DEFAULT_PRICE_HOUR.toString());
-	const [priceHourOvertime, setPriceHourOvertime] = useState<string>(
-		DEFAULT_PRICE_HOUR_OVERTIME.toString()
-	);
+	const [priceHour50, setPriceHour50] = useState<string>(DEFAULT_PRICE_HOUR_50.toString());
+	const [priceHour100, setPriceHour100] = useState<string>(DEFAULT_PRICE_HOUR_100.toString());
 	const [targetLatitude, setTargetLatitude] = useState<string>(TARGET_LOCATION.latitude.toString());
 	const [targetLongitude, setTargetLongitude] = useState<string>(
 		TARGET_LOCATION.longitude.toString()
@@ -127,32 +71,86 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 	const [loadError, setLoadError] = useState(false);
 	const [schedulesLoaded, setSchedulesLoaded] = useState(false);
 	const [helpDialogOpen, setHelpDialogOpen] = useState(false);
-	const [schedules, setSchedules] = useState<Schedules>(EMPTY_SCHEDULES);
+	const [schedules, setSchedules] = useState<SchedulesState>(emptySchedulesState());
+	const [openDays, setOpenDays] = useState<Record<AttendanceDayGroup, boolean>>({
+		weekdays: true,
+		saturday: false,
+		sunday: false,
+		holiday: false,
+	});
 
-	const addShift = (group: AttendanceDayGroup) => {
+	const toggleDay = (group: AttendanceDayGroup) => {
+		setOpenDays((prev) => ({ ...prev, [group]: !prev[group] }));
+	};
+
+	const addShift = (group: AttendanceDayGroup, shiftType: AttendanceShiftType) => {
 		setSchedules((prev) => ({
 			...prev,
-			[group]: [...prev[group], { check_in_time: '', check_out_time: '' }],
+			[group]: {
+				...prev[group],
+				[shiftType]: [...prev[group][shiftType], { check_in_time: '', check_out_time: '' }],
+			},
 		}));
 	};
 
-	const removeShift = (group: AttendanceDayGroup, index: number) => {
+	const removeShift = (
+		group: AttendanceDayGroup,
+		shiftType: AttendanceShiftType,
+		index: number
+	) => {
 		setSchedules((prev) => ({
 			...prev,
-			[group]: prev[group].filter((_, i) => i !== index),
+			[group]: {
+				...prev[group],
+				[shiftType]: prev[group][shiftType].filter((_, i) => i !== index),
+			},
 		}));
 	};
 
 	const updateShift = (
 		group: AttendanceDayGroup,
+		shiftType: AttendanceShiftType,
 		index: number,
-		field: keyof ScheduleRow,
+		field: 'check_in_time' | 'check_out_time',
 		value: string
 	) => {
 		setSchedules((prev) => ({
 			...prev,
-			[group]: prev[group].map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+			[group]: {
+				...prev[group],
+				[shiftType]: prev[group][shiftType].map((row, i) =>
+					i === index ? { ...row, [field]: value } : row
+				),
+			},
 		}));
+	};
+
+	const handlePriceHourChange = (value: string) => {
+		setPriceHour(formatNumber(value));
+	};
+
+	const handlePriceHour50Change = (value: string) => {
+		setPriceHour50(formatNumber(value));
+	};
+
+	const handlePriceHour100Change = (value: string) => {
+		setPriceHour100(formatNumber(value));
+	};
+
+	// Normal price must be a valid number > 0 to derive al-50/al-100 from it.
+	const priceHourNumericValue = parseArsToNumber(priceHour);
+	const canSuggestRates = priceHourNumericValue > 0;
+
+	const handleSuggestPriceHour50 = () => {
+		if (!canSuggestRates) return;
+		const { rate50 } = suggestOvertimeRates(priceHourNumericValue);
+		setPriceHour50(formatCurrencyWithoutSymbol(rate50));
+	};
+
+	const handleSuggestPriceHour100 = () => {
+		if (!canSuggestRates) return;
+		const { rate100 } = suggestOvertimeRates(priceHourNumericValue);
+		setPriceHour100(formatCurrencyWithoutSymbol(rate100));
 	};
 
 	const loadSettings = useCallback(async () => {
@@ -175,12 +173,31 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			} else {
 				setAdminSquareMeters(DEFAULT_RADIUS_METERS.toString());
 			}
-			if (settings?.price_hour !== null && settings?.price_hour !== undefined) {
-				setPriceHour(formatCurrencyWithoutSymbol(settings.price_hour));
-			}
-			if (settings?.price_hour_overtime !== null && settings?.price_hour_overtime !== undefined) {
-				setPriceHourOvertime(formatCurrencyWithoutSymbol(settings.price_hour_overtime));
-			}
+
+			const hasPriceHour = settings?.price_hour !== null && settings?.price_hour !== undefined;
+			const priceHourValue = hasPriceHour ? (settings!.price_hour as number) : DEFAULT_PRICE_HOUR;
+			setPriceHour(
+				hasPriceHour ? formatCurrencyWithoutSymbol(priceHourValue) : DEFAULT_PRICE_HOUR.toString()
+			);
+
+			const hasPriceHour50 =
+				settings?.price_hour_50 !== null && settings?.price_hour_50 !== undefined;
+			const hasPriceHour100 =
+				settings?.price_hour_100 !== null && settings?.price_hour_100 !== undefined;
+			const suggested = suggestOvertimeRates(priceHourValue);
+
+			setPriceHour50(
+				hasPriceHour50
+					? formatCurrencyWithoutSymbol(settings!.price_hour_50 as number)
+					: formatCurrencyWithoutSymbol(suggested.rate50)
+			);
+
+			setPriceHour100(
+				hasPriceHour100
+					? formatCurrencyWithoutSymbol(settings!.price_hour_100 as number)
+					: formatCurrencyWithoutSymbol(suggested.rate100)
+			);
+
 			if (settings?.target_latitude !== null && settings?.target_latitude !== undefined) {
 				setTargetLatitude(settings.target_latitude.toString());
 			} else {
@@ -192,18 +209,12 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 				setTargetLongitude(TARGET_LOCATION.longitude.toString());
 			}
 
-			const grouped: Schedules = { weekdays: [], saturday: [], sunday: [] };
-			(scheduleRows ?? []).forEach((row) => {
-				grouped[row.day_group].push({
-					check_in_time: row.check_in_time.slice(0, 5),
-					check_out_time: row.check_out_time.slice(0, 5),
-				});
-			});
-			setSchedules(grouped);
+			setSchedules(groupScheduleRows(scheduleRows ?? []));
 			setSchedulesLoaded(true);
 		} finally {
 			setLoadingSettings(false);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	const handleAdminSave = async () => {
@@ -218,7 +229,8 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 
 		const radiusValue = parseInt(adminSquareMeters, 10);
 		const priceHourValue = parseArsToNumber(priceHour);
-		const priceHourOvertimeValue = parseArsToNumber(priceHourOvertime);
+		const priceHour50Value = parseArsToNumber(priceHour50);
+		const priceHour100Value = parseArsToNumber(priceHour100);
 
 		if (isNaN(radiusValue) || radiusValue < DEFAULT_RADIUS_METERS) {
 			toast({
@@ -238,10 +250,19 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			return;
 		}
 
-		if (isNaN(priceHourOvertimeValue) || priceHourOvertimeValue < 0) {
+		if (isNaN(priceHour50Value) || priceHour50Value < 0) {
 			toast({
 				title: 'Error',
-				description: 'El precio por hora extra debe ser un valor válido',
+				description: 'El precio por hora al 50% debe ser un valor válido',
+				variant: 'destructive',
+			});
+			return;
+		}
+
+		if (isNaN(priceHour100Value) || priceHour100Value < 0) {
+			toast({
+				title: 'Error',
+				description: 'El precio por hora al 100% debe ser un valor válido',
 				variant: 'destructive',
 			});
 			return;
@@ -268,15 +289,20 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			return;
 		}
 
-		const scheduleRows = buildScheduleRows(schedules, toast);
-		if (scheduleRows === null) return;
+		const scheduleError = validateScheduleForm(schedules);
+		if (scheduleError) {
+			toast({ title: 'Error', description: scheduleError, variant: 'destructive' });
+			return;
+		}
+		const scheduleRows = buildScheduleRows(schedules);
 
 		setAdminLoading(true);
 		try {
 			const { error } = await updateAttendanceSettings({
 				square_meters: radiusValue,
 				price_hour: priceHourValue,
-				price_hour_overtime: priceHourOvertimeValue,
+				price_hour_50: priceHour50Value,
+				price_hour_100: priceHour100Value,
 				target_latitude: latitudeValue,
 				target_longitude: longitudeValue,
 			});
@@ -290,12 +316,12 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 				return;
 			}
 
-			const { error: scheduleError } = await replaceSchedules(scheduleRows);
+			const { error: scheduleSaveError } = await replaceSchedules(scheduleRows);
 
-			if (scheduleError) {
+			if (scheduleSaveError) {
 				toast({
 					title: 'Error',
-					description: translateError(scheduleError) || 'No se pudo guardar el horario laboral',
+					description: translateError(scheduleSaveError) || 'No se pudo guardar el horario laboral',
 					variant: 'destructive',
 				});
 			} else {
@@ -321,14 +347,14 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 	return (
 		<>
 			<Dialog open={open} onOpenChange={onOpenChange}>
-				<DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+				<DialogContent className="sm:max-w-[520px] max-h-[85vh] flex flex-col">
 					<DialogHeader>
 						<DialogTitle>Configuración de Asistencia</DialogTitle>
 						<DialogDescription>
 							Configura los parámetros del sistema de asistencia
 						</DialogDescription>
 					</DialogHeader>
-					<div className="space-y-4 py-4">
+					<div className="space-y-4 py-2 overflow-y-auto flex-1 min-h-0">
 						{loadingSettings ? (
 							<div className="flex items-center justify-center h-[200px]">
 								<Spinner className="h-6 w-6 text-muted-foreground" />
@@ -370,51 +396,97 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 									<CardHeader>
 										<CardTitle className="text-lg">Horario laboral</CardTitle>
 										<CardDescription className="text-sm">
-											Turnos de ingreso y salida por grupo de días
+											Turnos de ingreso y salida por tipo de día
 										</CardDescription>
 									</CardHeader>
-									<CardContent className="space-y-6">
+									<CardContent className="space-y-2">
 										{DAY_GROUPS.map((group) => (
-											<div key={group.key} className="space-y-2">
-												<Label className="text-sm">{group.label}</Label>
-												{schedules[group.key].map((row, index) => (
-													<div key={index} className="flex items-center gap-2">
-														<Input
-															type="time"
-															aria-label={`${group.label} ingreso ${index + 1}`}
-															value={row.check_in_time}
-															onChange={(e) =>
-																updateShift(group.key, index, 'check_in_time', e.target.value)
-															}
-															className="text-base"
-														/>
-														<Input
-															type="time"
-															aria-label={`${group.label} salida ${index + 1}`}
-															value={row.check_out_time}
-															onChange={(e) =>
-																updateShift(group.key, index, 'check_out_time', e.target.value)
-															}
-															className="text-base"
-														/>
-														<Button
-															variant="ghost"
-															size="sm"
-															type="button"
-															onClick={() => removeShift(group.key, index)}
-														>
-															Quitar
-														</Button>
-													</div>
-												))}
-												<Button
-													variant="outline"
-													size="sm"
+											<div key={group.key} className="rounded-md border">
+												<button
 													type="button"
-													onClick={() => addShift(group.key)}
+													onClick={() => toggleDay(group.key)}
+													aria-expanded={openDays[group.key]}
+													className="flex w-full items-center justify-between gap-2 px-3 py-2 text-sm font-medium"
 												>
-													Agregar turno
-												</Button>
+													<span>{group.label}</span>
+													{openDays[group.key] ? (
+														<ChevronDown className="h-4 w-4" />
+													) : (
+														<ChevronRight className="h-4 w-4" />
+													)}
+												</button>
+												{openDays[group.key] && (
+													<div className="space-y-3 px-3 pb-3 max-h-64 overflow-y-auto">
+														{group.key === 'holiday' && (
+															<p className="text-xs text-muted-foreground">
+																Se aplica a los días marcados como feriado al liquidar. Los feriados
+																nacionales se cargan automáticamente ahí y se pueden editar en ese
+																momento.
+															</p>
+														)}
+														{ALL_100_HELP_DAYS.includes(group.key) && (
+															<p className="text-xs text-muted-foreground">
+																Sin tramos, todo el día cuenta al 100%
+															</p>
+														)}
+														{SHIFT_LISTS.map((list) => (
+															<div key={list.key} className="space-y-2">
+																<Label className="text-sm">{list.label}</Label>
+																{schedules[group.key][list.key].map((row, index) => (
+																	<div key={index} className="flex items-center gap-2">
+																		<Input
+																			type="time"
+																			aria-label={`${group.label} ${list.label} ingreso ${index + 1}`}
+																			value={row.check_in_time}
+																			onChange={(e) =>
+																				updateShift(
+																					group.key,
+																					list.key,
+																					index,
+																					'check_in_time',
+																					e.target.value
+																				)
+																			}
+																			className="text-base"
+																		/>
+																		<Input
+																			type="time"
+																			aria-label={`${group.label} ${list.label} salida ${index + 1}`}
+																			value={row.check_out_time}
+																			onChange={(e) =>
+																				updateShift(
+																					group.key,
+																					list.key,
+																					index,
+																					'check_out_time',
+																					e.target.value
+																				)
+																			}
+																			className="text-base"
+																		/>
+																		<Button
+																			variant="ghost"
+																			size="sm"
+																			type="button"
+																			onClick={() => removeShift(group.key, list.key, index)}
+																		>
+																			Quitar
+																		</Button>
+																	</div>
+																))}
+																<Button
+																	variant="outline"
+																	size="sm"
+																	type="button"
+																	onClick={() => addShift(group.key, list.key)}
+																>
+																	Agregar turno
+																</Button>
+															</div>
+														))}
+														<p className="text-xs text-muted-foreground">Resto del día: al 100%</p>
+													</div>
+												)}
 											</div>
 										))}
 									</CardContent>
@@ -429,29 +501,68 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 									<CardContent className="space-y-4">
 										<div className="space-y-2">
 											<Label htmlFor="price-hour" className="text-sm">
-												Precio por hora normal
+												Pago por hora
 											</Label>
 											<Input
 												id="price-hour"
 												type="text"
 												value={priceHour}
-												onChange={(e) => setPriceHour(formatNumber(e.target.value))}
+												onChange={(e) => handlePriceHourChange(e.target.value)}
 												placeholder={DEFAULT_PRICE_HOUR.toString()}
 												className="text-base"
 											/>
 										</div>
 										<div className="space-y-2">
-											<Label htmlFor="price-hour-overtime" className="text-sm">
-												Precio por hora extra
+											<Label htmlFor="price-hour-50" className="text-sm">
+												Pago por hora al 50%
 											</Label>
-											<Input
-												id="price-hour-overtime"
-												type="text"
-												value={priceHourOvertime}
-												onChange={(e) => setPriceHourOvertime(formatNumber(e.target.value))}
-												placeholder={DEFAULT_PRICE_HOUR_OVERTIME.toString()}
-												className="text-base"
-											/>
+											<div className="flex items-center gap-2">
+												<Input
+													id="price-hour-50"
+													type="text"
+													value={priceHour50}
+													onChange={(e) => handlePriceHour50Change(e.target.value)}
+													placeholder={DEFAULT_PRICE_HOUR_50.toString()}
+													className="text-base"
+												/>
+												<Button
+													variant="outline"
+													size="sm"
+													type="button"
+													onClick={handleSuggestPriceHour50}
+													disabled={!canSuggestRates}
+													aria-label="Actualizar pago por hora al 50%"
+												>
+													Actualizar
+												</Button>
+											</div>
+											<p className="text-xs text-muted-foreground">Sugerida: ×1,5</p>
+										</div>
+										<div className="space-y-2">
+											<Label htmlFor="price-hour-100" className="text-sm">
+												Pago por hora al 100%
+											</Label>
+											<div className="flex items-center gap-2">
+												<Input
+													id="price-hour-100"
+													type="text"
+													value={priceHour100}
+													onChange={(e) => handlePriceHour100Change(e.target.value)}
+													placeholder={DEFAULT_PRICE_HOUR_100.toString()}
+													className="text-base"
+												/>
+												<Button
+													variant="outline"
+													size="sm"
+													type="button"
+													onClick={handleSuggestPriceHour100}
+													disabled={!canSuggestRates}
+													aria-label="Actualizar pago por hora al 100%"
+												>
+													Actualizar
+												</Button>
+											</div>
+											<p className="text-xs text-muted-foreground">Sugerida: ×2</p>
 										</div>
 									</CardContent>
 								</Card>

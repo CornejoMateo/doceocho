@@ -39,7 +39,8 @@ describe('attendance-settings lib', () => {
 				square_meters: 100,
 				tolerance_quantity_minutes: 10,
 				price_hour: 1000,
-				price_hour_overtime: 1500,
+				price_hour_50: 1500,
+				price_hour_100: 2000,
 				target_latitude: -34.6,
 				target_longitude: -58.4,
 			};
@@ -101,7 +102,8 @@ describe('attendance-settings lib', () => {
 				...input,
 				square_meters: null,
 				tolerance_quantity_minutes: null,
-				price_hour_overtime: null,
+				price_hour_50: null,
+				price_hour_100: null,
 				target_latitude: null,
 				target_longitude: null,
 			};

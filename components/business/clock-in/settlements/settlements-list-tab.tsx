@@ -116,12 +116,20 @@ export function SettlementsListTab() {
 									</div>
 									<div className="text-xs text-gray-400">
 										{settlement.number_hours.toFixed(2)}h normales ·{' '}
-										{settlement.number_overtime_hours.toFixed(2)}h extras
+										{settlement.number_hours_50.toFixed(2)}h al 50% ·{' '}
+										{settlement.number_hours_100.toFixed(2)}h al 100%
 									</div>
 									<div className="text-xs text-gray-400">
 										{formatCurrency(settlement.price_hour)}/h ·{' '}
-										{formatCurrency(settlement.price_overtime_hour)}/h extra
+										{formatCurrency(settlement.price_hour_50)}/h al 50% ·{' '}
+										{formatCurrency(settlement.price_hour_100)}/h al 100%
 									</div>
+									{settlement.adjustment_percent !== 0 && (
+										<div className="text-xs text-gray-400">
+											Ajuste: {settlement.adjustment_percent > 0 ? '+' : ''}
+											{settlement.adjustment_percent}%
+										</div>
+									)}
 								</div>
 								<div className="font-bold text-green-600">{formatCurrency(settlement.amount)}</div>
 							</div>

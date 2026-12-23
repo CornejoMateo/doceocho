@@ -46,9 +46,11 @@ describe('settlements lib', () => {
 		user_id: 'user-1',
 		amount: 100000,
 		number_hours: 160,
-		number_overtime_hours: 10,
+		number_hours_50: 10,
+		number_hours_100: 2,
 		price_hour: 500,
-		price_overtime_hour: 750,
+		price_hour_50: 750,
+		price_hour_100: 1000,
 	});
 
 	describe('getMonthlySettlement', () => {
@@ -138,6 +140,7 @@ describe('settlements lib', () => {
 				{
 					id: 1,
 					user_id: 'user-1',
+					holidays: ['2026-08-05'],
 					users: {
 						name: 'Juan',
 						last_name: 'Pérez',
@@ -157,6 +160,7 @@ describe('settlements lib', () => {
 			expect(chain.order).toHaveBeenCalledWith('created_at', { ascending: false });
 			expect(result.data?.[0].id).toBe(1);
 			expect(result.data?.[0].user_name).toBe('Juan Pérez');
+			expect(result.data?.[0].holidays).toEqual(['2026-08-05']);
 		});
 
 		it('builds user_name from username when name and last_name are missing', async () => {
@@ -314,6 +318,18 @@ describe('settlements lib', () => {
 
 			expect(result.data).toBeNull();
 			expect(result.error).toEqual(error);
+		});
+
+		it('passes the holidays list through untouched', async () => {
+			const { supabase, chain } = createSupabaseMock();
+			const inputs = [{ ...buildInput(), holidays: ['2026-08-05', '2026-08-17'] }];
+			chain.select = jest.fn().mockResolvedValue({ data: [{ id: 1, ...inputs[0] }], error: null });
+			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
+
+			const result = await upsertMonthlySettlement(inputs);
+
+			expect(chain.upsert).toHaveBeenCalledWith(inputs, { onConflict: 'user_id,year,month' });
+			expect(result.data?.[0].holidays).toEqual(['2026-08-05', '2026-08-17']);
 		});
 	});
 });

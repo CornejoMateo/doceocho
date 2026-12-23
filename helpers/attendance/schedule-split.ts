@@ -1,12 +1,14 @@
 import { format, fromZonedTime, toZonedTime } from 'date-fns-tz';
 
-// Pure, timezone-aware helpers to split a worked interval into regular/overtime hours
+// Pure, timezone-aware helpers to split a worked interval into normal/al-50/al-100 hours
 // based on the company's configured work shifts for the day.
 
 const ARGENTINA_TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
-export type AttendanceDayGroup = 'weekdays' | 'saturday' | 'sunday';
-export type ShiftKind = 'regular' | 'overtime';
+export type AttendanceDayGroup = 'weekdays' | 'saturday' | 'sunday' | 'holiday';
+export type ShiftType = 'normal' | 'overtime_50';
+// 'overtime_100' is never stored: anything not covered by a 'normal'/'overtime_50' tramo is al 100.
+export type ShiftKind = 'normal' | 'overtime_50' | 'overtime_100';
 
 export interface ShiftTime {
 	check_in_time: string; // 'HH:mm' or 'HH:mm:ss'
@@ -15,11 +17,13 @@ export interface ShiftTime {
 
 export interface DaySchedule extends ShiftTime {
 	day_group: AttendanceDayGroup;
+	shift_type: ShiftType;
 }
 
 export interface ShiftInterval {
 	start: Date;
 	end: Date;
+	shift_type: ShiftType;
 }
 
 export interface ScheduleSegment {
@@ -28,8 +32,16 @@ export interface ScheduleSegment {
 	end: Date;
 }
 
-// Monday-Friday => weekdays, Saturday => saturday, Sunday => sunday (Argentina local day).
-export function getDayGroupForDate(date: Date): AttendanceDayGroup {
+// Monday-Friday => weekdays, Saturday => saturday, Sunday => sunday (Argentina local day),
+// unless the date is in holidayDates, in which case it's 'holiday' regardless of weekday.
+export function getDayGroupForDate(
+	date: Date,
+	holidayDates?: Set<string> | string[]
+): AttendanceDayGroup {
+	if (holidayDates) {
+		const set = holidayDates instanceof Set ? holidayDates : new Set(holidayDates);
+		if (set.has(toArgentinaDateOnly(date))) return 'holiday';
+	}
 	const localDay = toZonedTime(date, ARGENTINA_TIME_ZONE).getDay();
 	if (localDay === 0) return 'sunday';
 	if (localDay === 6) return 'saturday';
@@ -56,19 +68,24 @@ export function combineArgentinaDateTime(dateOnly: string, time: string): Date {
 }
 
 // Builds real Date instants (UTC) for the given shifts on an Argentina-local 'yyyy-MM-dd' date.
-export function buildShiftIntervals(dateOnly: string, shifts: ShiftTime[]): ShiftInterval[] {
+export function buildShiftIntervals(dateOnly: string, shifts: DaySchedule[]): ShiftInterval[] {
 	return shifts.map((shift) => ({
 		start: fromZonedTime(`${dateOnly}T${normalizeTime(shift.check_in_time)}`, ARGENTINA_TIME_ZONE),
 		end: fromZonedTime(`${dateOnly}T${normalizeTime(shift.check_out_time)}`, ARGENTINA_TIME_ZONE),
+		shift_type: shift.shift_type,
 	}));
 }
 
-function isWithinAnyShift(time: Date, intervals: ShiftInterval[]): boolean {
-	return intervals.some((interval) => time >= interval.start && time < interval.end);
-}
-
+// Normal wins over overtime_50 on overlap; anything covered by neither is overtime_100.
 export function classifyInstant(time: Date, intervals: ShiftInterval[]): ShiftKind {
-	return isWithinAnyShift(time, intervals) ? 'regular' : 'overtime';
+	let best: ShiftKind = 'overtime_100';
+	for (const interval of intervals) {
+		if (time >= interval.start && time < interval.end) {
+			if (interval.shift_type === 'normal') return 'normal';
+			best = 'overtime_50';
+		}
+	}
+	return best;
 }
 
 // Splits [start, end] into contiguous same-kind segments using shift boundaries as cut
@@ -128,25 +145,33 @@ function startOfNextArgentinaDay(date: Date): Date {
 	return fromZonedTime(`${nextDateStr}T00:00:00`, ARGENTINA_TIME_ZONE);
 }
 
+export interface HoursBreakdown {
+	normal: number;
+	overtime50: number;
+	overtime100: number;
+}
+
 export function calculateIntervalHours(
 	start: Date,
 	end: Date,
-	schedules: DaySchedule[]
-): { regular: number; overtime: number } {
+	schedules: DaySchedule[],
+	holidayDates?: Set<string> | string[]
+): HoursBreakdown {
 	if (end.getTime() <= start.getTime()) {
-		return { regular: 0, overtime: 0 };
+		return { normal: 0, overtime50: 0, overtime100: 0 };
 	}
 
 	if (schedules.length === 0) {
-		return { regular: (end.getTime() - start.getTime()) / 3_600_000, overtime: 0 };
+		return { normal: (end.getTime() - start.getTime()) / 3_600_000, overtime50: 0, overtime100: 0 };
 	}
 
-	let regular = 0;
-	let overtime = 0;
+	let normal = 0;
+	let overtime50 = 0;
+	let overtime100 = 0;
 	let cursor = start;
 
 	while (cursor < end) {
-		const dayGroup = getDayGroupForDate(cursor);
+		const dayGroup = getDayGroupForDate(cursor, holidayDates);
 		const dateOnly = format(toZonedTime(cursor, ARGENTINA_TIME_ZONE), 'yyyy-MM-dd');
 		const nextDayStart = startOfNextArgentinaDay(cursor);
 		const chunkEnd = nextDayStart < end ? nextDayStart : end;
@@ -156,16 +181,18 @@ export function calculateIntervalHours(
 			.sort((a, b) => (a.check_in_time < b.check_in_time ? -1 : 1));
 
 		if (todaysShifts.length === 0) {
-			overtime += (chunkEnd.getTime() - cursor.getTime()) / 3_600_000;
+			overtime100 += (chunkEnd.getTime() - cursor.getTime()) / 3_600_000;
 		} else {
 			const intervals = buildShiftIntervals(dateOnly, todaysShifts);
 			const segments = splitIntoSegments(cursor, chunkEnd, intervals);
 			segments.forEach((segment) => {
 				const hours = (segment.end.getTime() - segment.start.getTime()) / 3_600_000;
-				if (segment.kind === 'regular') {
-					regular += hours;
+				if (segment.kind === 'normal') {
+					normal += hours;
+				} else if (segment.kind === 'overtime_50') {
+					overtime50 += hours;
 				} else {
-					overtime += hours;
+					overtime100 += hours;
 				}
 			});
 		}
@@ -173,5 +200,5 @@ export function calculateIntervalHours(
 		cursor = chunkEnd;
 	}
 
-	return { regular, overtime };
+	return { normal, overtime50, overtime100 };
 }

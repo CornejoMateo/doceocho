@@ -8,14 +8,21 @@ export interface MonthlySettlement {
 	user_id: string;
 	amount: number;
 	number_hours: number;
-	number_overtime_hours: number;
+	number_hours_50: number;
+	number_hours_100: number;
 	price_hour: number;
-	price_overtime_hour: number;
+	price_hour_50: number;
+	price_hour_100: number;
 	description: string | null;
 	// Snapshot of what the system computed from attendance entries at liquidation time,
-	// kept separate from number_hours/number_overtime_hours (the values actually paid).
+	// kept separate from number_hours/number_hours_50/number_hours_100 (the values actually paid).
 	calculated_number_hours: number | null;
-	calculated_number_overtime_hours: number | null;
+	calculated_number_hours_50: number | null;
+	calculated_number_hours_100: number | null;
+	// Per-employee % adjustment over the total amount (positive or negative), e.g. -10 = 10% less.
+	adjustment_percent: number;
+	// 'YYYY-MM-DD' dates applied as holiday when this settlement was liquidated. Shared across the run.
+	holidays: string[];
 }
 
 export interface MonthlySettlementWithUser extends MonthlySettlement {
@@ -28,12 +35,17 @@ export interface MonthlySettlementInput {
 	user_id: string;
 	amount: number;
 	number_hours: number;
-	number_overtime_hours: number;
+	number_hours_50: number;
+	number_hours_100: number;
 	price_hour: number;
-	price_overtime_hour: number;
+	price_hour_50: number;
+	price_hour_100: number;
 	description?: string | null;
 	calculated_number_hours?: number | null;
-	calculated_number_overtime_hours?: number | null;
+	calculated_number_hours_50?: number | null;
+	calculated_number_hours_100?: number | null;
+	adjustment_percent?: number;
+	holidays?: string[];
 }
 
 /**

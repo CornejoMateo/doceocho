@@ -72,8 +72,8 @@ export function calculateHoursWorked(
 
 	// Calculate hours for each pair
 	Object.values(pairedEntries).forEach((dayEntries) => {
-		const { regular, overtime } = calculateHours(dayEntries, schedules);
-		totalHours += regular + overtime;
+		const { normal, overtime50, overtime100 } = calculateHours(dayEntries, schedules);
+		totalHours += normal + overtime50 + overtime100;
 	});
 
 	return totalHours;

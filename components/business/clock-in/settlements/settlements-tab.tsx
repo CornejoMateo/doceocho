@@ -1,40 +1,29 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select';
 import { toast } from '@/components/ui/use-toast';
-import {
-	formatCurrency,
-	formatCurrencyWithoutSymbol,
-	formatNumber,
-	parseArsToNumber,
-} from '@/utils/formats-money';
+import { formatCurrencyWithoutSymbol, formatNumber, parseArsToNumber } from '@/utils/formats-money';
 import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
 import { getAttendanceEntriesForMonth } from '@/lib/attendance/attendance-entries';
 import { getSchedules, type AttendanceSchedule } from '@/lib/attendance/attendance-schedules';
 import {
-	calculateHours,
-	calculateHourPairs,
-	recalculatePairHours,
-	type HoursEntryWithMeta,
-	type HourPair,
+	calculateSettlementAmount,
+	suggestOvertimeRates,
+	type SettlementRates,
 } from '@/lib/attendance/attendance-hours';
 import {
-	toArgentinaDateOnly,
-	toArgentinaTimeOnly,
-	combineArgentinaDateTime,
-} from '@/helpers/attendance/schedule-split';
+	parseAdjustmentPercent,
+	sanitizeAdjustmentInput,
+} from '@/helpers/attendance/adjustment-percent';
+import {
+	isDateInMonth,
+	filterHolidaysByMonth,
+	normalizeHolidayList,
+	toggleHoliday,
+	getMonthDateRange,
+} from '@/helpers/attendance/holidays';
+import { listHolidays } from '@/lib/calendar/holidays';
 import {
 	upsertMonthlySettlement,
 	getMonthlySettlementsByMonth,
@@ -42,172 +31,55 @@ import {
 	type MonthlySettlement,
 } from '@/lib/attendance/settlements';
 import { translateError } from '@/lib/error-translator';
-import { MONTHS } from '@/constants/attendance/settlements';
 import { User } from '@/lib/users/users';
-import { Spinner } from '@/components/ui/spinner';
+import {
+	type EmployeeCalc,
+	type EmployeeCalcMap,
+	recomputePairState,
+	sumPairs,
+	recalculateEmployeeForHolidays,
+	buildEmployeeCalcs,
+} from './settlements-tab/employee-calc';
+import { PeriodFilters } from './settlements-tab/period-filters';
+import { RatesInputs } from './settlements-tab/rates-inputs';
+import { HolidaysBlock } from './settlements-tab/holidays-block';
+import { EmployeeCard } from './settlements-tab/employee-card';
+import { AttendancesColumn } from './settlements-tab/attendances-column';
 
 interface LiquidarTabProps {
 	users: User[];
 	onLiquidated: () => void;
 }
 
-interface PairState {
-	key: string;
-	inEntryId: number;
-	outEntryId: number | null;
-	dateOnly: string;
-	outDateOnly: string;
-	originalInTime: string;
-	originalOutTime: string | null;
-	inTime: string;
-	outTime: string;
-	regular: number;
-	overtime: number;
-}
-
-interface EmployeeCalc {
-	userId: string;
-	name: string;
-	pairs: PairState[];
-	calculatedRegular: number;
-	calculatedOvertime: number;
-	toPayRegular: string;
-	toPayOvertime: string;
-	description: string;
-	hasExistingSettlement: boolean;
-}
-
-type EmployeeCalcMap = { [userId: string]: EmployeeCalc };
-
-const HOURS_DIFF_EPSILON = 0.01;
-
-function toPairState(pair: HourPair): PairState {
-	const inDate = new Date(pair.inEntry.entry_time);
-	const outDate = pair.outEntry ? new Date(pair.outEntry.entry_time) : null;
-	const inTime = toArgentinaTimeOnly(inDate);
-	const outTime = outDate ? toArgentinaTimeOnly(outDate) : '';
-
-	return {
-		key: `${pair.inEntry.id}`,
-		inEntryId: pair.inEntry.id,
-		outEntryId: pair.outEntry?.id ?? null,
-		dateOnly: toArgentinaDateOnly(inDate),
-		outDateOnly: outDate ? toArgentinaDateOnly(outDate) : toArgentinaDateOnly(inDate),
-		originalInTime: inTime,
-		originalOutTime: outDate ? outTime : null,
-		inTime,
-		outTime,
-		regular: pair.regular,
-		overtime: pair.overtime,
-	};
-}
-
-function recomputePairState(pair: PairState, schedules: AttendanceSchedule[]): PairState {
-	if (!pair.outTime) {
-		return { ...pair, regular: 0, overtime: 0 };
-	}
-	const inDate = combineArgentinaDateTime(pair.dateOnly, pair.inTime);
-	const outDate = combineArgentinaDateTime(pair.outDateOnly, pair.outTime);
-	const { regular, overtime } = recalculatePairHours(inDate, outDate, schedules);
-	return { ...pair, regular, overtime };
-}
-
-function sumPairs(pairs: PairState[]): { regular: number; overtime: number } {
-	return pairs.reduce(
-		(acc, pair) => ({
-			regular: acc.regular + pair.regular,
-			overtime: acc.overtime + pair.overtime,
-		}),
-		{ regular: 0, overtime: 0 }
-	);
-}
-
-function buildEmployeeCalcs(
-	entries: any[],
-	schedules: AttendanceSchedule[],
-	existingByUser: Record<string, MonthlySettlement>,
-	users: User[],
-	selectedUserId: string
-): EmployeeCalcMap {
-	const byUser: { [userId: string]: { name: string; entries: HoursEntryWithMeta[] } } = {};
-
-	entries.forEach((entry: any) => {
-		const userId = entry.attendance.user_id;
-		const userName =
-			entry.attendance.users?.name && entry.attendance.users?.last_name
-				? `${entry.attendance.users.name} ${entry.attendance.users.last_name}`
-				: entry.attendance.users?.username || 'Desconocido';
-
-		if (!byUser[userId]) byUser[userId] = { name: userName, entries: [] };
-		byUser[userId].entries.push({
-			id: entry.id,
-			type: entry.type,
-			entry_time: entry.entry_time,
-			description: entry.description ?? null,
-		});
-	});
-
-	const result: EmployeeCalcMap = {};
-	for (const [userId, { name, entries: userEntries }] of Object.entries(byUser)) {
-		const { regular, overtime } = calculateHours(userEntries, schedules);
-		const pairs = calculateHourPairs(userEntries, schedules).map(toPairState);
-		const existing = existingByUser[userId];
-		result[userId] = {
-			userId,
-			name,
-			pairs,
-			calculatedRegular: regular,
-			calculatedOvertime: overtime,
-			toPayRegular: formatCurrencyWithoutSymbol(existing ? existing.number_hours : regular),
-			toPayOvertime: formatCurrencyWithoutSymbol(
-				existing ? existing.number_overtime_hours : overtime
-			),
-			description: existing?.description ?? '',
-			hasExistingSettlement: !!existing,
-		};
-	}
-
-	// Include users with a saved settlement but no punches this period, so it isn't lost on re-liquidation.
-	for (const [userId, existing] of Object.entries(existingByUser)) {
-		if (result[userId]) continue;
-		if (selectedUserId !== 'all' && selectedUserId !== userId) continue;
-		const user = users.find((u) => u.uid_user === userId);
-		if (user?.role === 'QR') continue;
-		const name =
-			user?.name && user?.last_name
-				? `${user.name} ${user.last_name}`
-				: user?.username || 'Desconocido';
-		result[userId] = {
-			userId,
-			name,
-			pairs: [],
-			calculatedRegular: 0,
-			calculatedOvertime: 0,
-			toPayRegular: formatCurrencyWithoutSymbol(existing.number_hours),
-			toPayOvertime: formatCurrencyWithoutSymbol(existing.number_overtime_hours),
-			description: existing.description ?? '',
-			hasExistingSettlement: true,
-		};
-	}
-
-	return result;
-}
-
-const currentYear = new Date().getFullYear();
-const years = Array.from({ length: 5 }, (_, i) => (currentYear - i).toString());
-
 export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 	const [year, setYear] = useState(new Date().getFullYear().toString());
 	const [month, setMonth] = useState(new Date().getMonth().toString());
 	const [hourlyRate, setHourlyRate] = useState<string | null>(null);
-	const [overtimeRate, setOvertimeRate] = useState<string | null>(null);
+	const [rate50, setRate50] = useState<string | null>(null);
+	const [rate100, setRate100] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [loadingRates, setLoadingRates] = useState(true);
 	const [selectedUserId, setSelectedUserId] = useState<string>('all');
 	const [calculating, setCalculating] = useState(false);
 	const [calculatedHours, setCalculatedHours] = useState<EmployeeCalcMap | null>(null);
 	const [schedules, setSchedules] = useState<AttendanceSchedule[]>([]);
-	const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+	// Which employees have their "fichajes" block open in the right column; only used in "Todos" mode.
+	const [expandedUserIds, setExpandedUserIds] = useState<Set<string>>(new Set());
+	// Shared holiday list for the period: pre-filled from the holidays API, editable by hand, and
+	// saved per employee row so it affects every employee at once when it changes.
+	const [holidayDates, setHolidayDates] = useState<Set<string>>(new Set());
+	const [holidayWarning, setHolidayWarning] = useState<string | null>(null);
+
+	// Race guard: requestId invalidates in-flight fetches; the three refs mirror the latest
+	// committed year/month/selectedUserId so a late response can detect the period changed under it.
+	const requestIdRef = useRef(0);
+	const yearRef = useRef(year);
+	const monthRef = useRef(month);
+	const selectedUserIdRef = useRef(selectedUserId);
+	// Period/employee calculatedHours was computed for, checked again right before liquidating.
+	const calculatedForRef = useRef<{ year: string; month: string; selectedUserId: string } | null>(
+		null
+	);
 
 	useEffect(() => {
 		setYear(new Date().getFullYear().toString());
@@ -217,8 +89,15 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 	}, []);
 
 	useEffect(() => {
+		requestIdRef.current += 1;
+		yearRef.current = year;
+		monthRef.current = month;
+		selectedUserIdRef.current = selectedUserId;
+		calculatedForRef.current = null;
 		setCalculatedHours(null);
-		setExpandedUserId(null);
+		setExpandedUserIds(new Set());
+		setHolidayDates(new Set());
+		setHolidayWarning(null);
 	}, [selectedUserId, year, month]);
 
 	useEffect(() => {
@@ -229,27 +108,62 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 		setLoadingRates(true);
 		try {
 			const { data: settings } = await getAttendanceSettings();
-			if (settings) {
-				if (settings.price_hour) setHourlyRate(formatCurrencyWithoutSymbol(settings.price_hour));
-				if (settings.price_hour_overtime)
-					setOvertimeRate(formatCurrencyWithoutSymbol(settings.price_hour_overtime));
-			}
+			const hasPriceHour = settings?.price_hour !== null && settings?.price_hour !== undefined;
+			const priceHourValue = hasPriceHour ? (settings!.price_hour as number) : 0;
+			if (hasPriceHour) setHourlyRate(formatCurrencyWithoutSymbol(priceHourValue));
+
+			const suggested = suggestOvertimeRates(priceHourValue);
+
+			const hasPriceHour50 =
+				settings?.price_hour_50 !== null && settings?.price_hour_50 !== undefined;
+			setRate50(
+				hasPriceHour50
+					? formatCurrencyWithoutSymbol(settings!.price_hour_50 as number)
+					: formatCurrencyWithoutSymbol(suggested.rate50)
+			);
+
+			const hasPriceHour100 =
+				settings?.price_hour_100 !== null && settings?.price_hour_100 !== undefined;
+			setRate100(
+				hasPriceHour100
+					? formatCurrencyWithoutSymbol(settings!.price_hour_100 as number)
+					: formatCurrencyWithoutSymbol(suggested.rate100)
+			);
 		} finally {
 			setLoadingRates(false);
 		}
 	};
 
-	const fetchAndComputeHours = async (): Promise<EmployeeCalcMap | null> => {
-		const [yearNum, monthNum] = [Number(year), Number(month)];
+	const fetchAndComputeHours = async (): Promise<{
+		employees: EmployeeCalcMap;
+		holidaySet: Set<string>;
+		calculatedFor: { year: string; month: string; selectedUserId: string };
+	} | null> => {
+		const requestId = ++requestIdRef.current;
+		const launchYear = year;
+		const launchMonth = month;
+		const launchUserId = selectedUserId;
+		const [yearNum, monthNum] = [Number(launchYear), Number(launchMonth)];
 		const [
 			{ data: attendanceData, error: attendanceError },
 			{ data: schedulesData, error: schedulesError },
 			{ data: existingSettlements, error: settlementsError },
+			{ data: apiHolidays, error: apiHolidaysError },
 		] = await Promise.all([
 			getAttendanceEntriesForMonth(yearNum, monthNum),
 			getSchedules(),
 			getMonthlySettlementsByMonth(yearNum, monthNum),
+			listHolidays(yearNum),
 		]);
+
+		// A newer request started, or the period/employee changed while this one was in flight:
+		// discard silently so a late response never overwrites a different period's state.
+		const isStale =
+			requestIdRef.current !== requestId ||
+			yearRef.current !== launchYear ||
+			monthRef.current !== launchMonth ||
+			selectedUserIdRef.current !== launchUserId;
+		if (isStale) return null;
 
 		if (attendanceError) {
 			toast({
@@ -279,24 +193,58 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 			return null;
 		}
 
+		// A saved non-empty holiday list wins over the API; otherwise (no settlements, or all empty) use the API's.
+		const existingList = existingSettlements || [];
+		const apiHolidayDates = filterHolidaysByMonth(
+			(apiHolidays || [])
+				.filter((holiday) => holiday.type !== 'puente')
+				.map((holiday) => holiday.date),
+			yearNum,
+			monthNum
+		);
+		const savedHolidays = normalizeHolidayList(
+			filterHolidaysByMonth(
+				existingList.flatMap((settlement) => settlement.holidays || []),
+				yearNum,
+				monthNum
+			)
+		);
+		const resolvedHolidays =
+			savedHolidays.length > 0 ? savedHolidays : normalizeHolidayList(apiHolidayDates);
+		const holidaySet = new Set(resolvedHolidays);
+
+		setHolidayDates(holidaySet);
+		setHolidayWarning(
+			apiHolidaysError
+				? 'No se pudieron cargar los feriados automáticos; podés agregarlos a mano'
+				: null
+		);
+
 		const filteredAttendanceData =
-			selectedUserId === 'all'
+			launchUserId === 'all'
 				? attendanceData
-				: attendanceData?.filter((entry: any) => entry.attendance.user_id === selectedUserId);
+				: attendanceData?.filter((entry: any) => entry.attendance.user_id === launchUserId);
 
 		const existingByUser: Record<string, MonthlySettlement> = {};
-		(existingSettlements || []).forEach((settlement) => {
+		existingList.forEach((settlement) => {
 			existingByUser[settlement.user_id] = settlement;
 		});
 
 		setSchedules(schedulesData || []);
-		return buildEmployeeCalcs(
+		const employees = buildEmployeeCalcs(
 			filteredAttendanceData || [],
 			schedulesData || [],
+			holidaySet,
 			existingByUser,
 			users,
-			selectedUserId
+			launchUserId
 		);
+
+		return {
+			employees,
+			holidaySet,
+			calculatedFor: { year: launchYear, month: launchMonth, selectedUserId: launchUserId },
+		};
 	};
 
 	const handleCalculateHours = async () => {
@@ -311,9 +259,10 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 				return;
 			}
 
-			const hours = await fetchAndComputeHours();
-			if (hours) {
-				setCalculatedHours(hours);
+			const result = await fetchAndComputeHours();
+			if (result) {
+				calculatedForRef.current = result.calculatedFor;
+				setCalculatedHours(result.employees);
 			}
 		} finally {
 			setCalculating(false);
@@ -321,7 +270,16 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 	};
 
 	const toggleExpanded = (userId: string) => {
-		setExpandedUserId((prev) => (prev === userId ? null : userId));
+		setExpandedUserIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(userId)) next.delete(userId);
+			else next.add(userId);
+			return next;
+		});
+	};
+
+	const toggleExpandAll = (allUserIds: string[], expand: boolean) => {
+		setExpandedUserIds(expand ? new Set(allUserIds) : new Set());
 	};
 
 	const handlePairTimeChange = (
@@ -334,7 +292,9 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 			if (!prev) return prev;
 			const employee = prev[userId];
 			const updatedPairs = employee.pairs.map((pair) =>
-				pair.key === pairKey ? recomputePairState({ ...pair, [field]: value }, schedules) : pair
+				pair.key === pairKey
+					? recomputePairState({ ...pair, [field]: value }, schedules, holidayDates)
+					: pair
 			);
 			const sums = sumPairs(updatedPairs);
 			return {
@@ -342,8 +302,9 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 				[userId]: {
 					...employee,
 					pairs: updatedPairs,
-					toPayRegular: formatCurrencyWithoutSymbol(sums.regular),
-					toPayOvertime: formatCurrencyWithoutSymbol(sums.overtime),
+					toPayNormal: formatCurrencyWithoutSymbol(sums.normal),
+					toPay50: formatCurrencyWithoutSymbol(sums.overtime50),
+					toPay100: formatCurrencyWithoutSymbol(sums.overtime100),
 				},
 			};
 		});
@@ -351,12 +312,22 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 
 	const handleToPayChange = (
 		userId: string,
-		field: 'toPayRegular' | 'toPayOvertime',
+		field: 'toPayNormal' | 'toPay50' | 'toPay100',
 		value: string
 	) => {
 		setCalculatedHours((prev) => {
 			if (!prev) return prev;
 			return { ...prev, [userId]: { ...prev[userId], [field]: formatNumber(value) } };
+		});
+	};
+
+	const handleAdjustmentChange = (userId: string, value: string) => {
+		setCalculatedHours((prev) => {
+			if (!prev) return prev;
+			return {
+				...prev,
+				[userId]: { ...prev[userId], adjustmentPercent: sanitizeAdjustmentInput(value) },
+			};
 		});
 	};
 
@@ -374,7 +345,8 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 			const resetPairs = employee.pairs.map((pair) =>
 				recomputePairState(
 					{ ...pair, inTime: pair.originalInTime, outTime: pair.originalOutTime ?? '' },
-					schedules
+					schedules,
+					holidayDates
 				)
 			);
 			return {
@@ -382,29 +354,50 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 				[userId]: {
 					...employee,
 					pairs: resetPairs,
-					toPayRegular: formatCurrencyWithoutSymbol(employee.calculatedRegular),
-					toPayOvertime: formatCurrencyWithoutSymbol(employee.calculatedOvertime),
+					toPayNormal: formatCurrencyWithoutSymbol(employee.calculatedHours.normal),
+					toPay50: formatCurrencyWithoutSymbol(employee.calculatedHours.overtime50),
+					toPay100: formatCurrencyWithoutSymbol(employee.calculatedHours.overtime100),
 				},
 			};
 		});
 	};
 
-	const isEmployeeAdjusted = (employee: EmployeeCalc): boolean => {
-		const toPayRegular = parseArsToNumber(employee.toPayRegular);
-		const toPayOvertime = parseArsToNumber(employee.toPayOvertime);
-		return (
-			Math.abs(toPayRegular - employee.calculatedRegular) > HOURS_DIFF_EPSILON ||
-			Math.abs(toPayOvertime - employee.calculatedOvertime) > HOURS_DIFF_EPSILON
-		);
+	// Shared holiday list change: recalculates every employee's "Calculadas" (from their original
+	// punches) and re-splits every pair's (possibly edited) in/out times against the new list.
+	const updateHolidays = (nextHolidayDates: Set<string>) => {
+		setHolidayDates(nextHolidayDates);
+		setCalculatedHours((prev) => {
+			if (!prev) return prev;
+			const next: EmployeeCalcMap = {};
+			for (const [userId, employee] of Object.entries(prev)) {
+				next[userId] = recalculateEmployeeForHolidays(employee, schedules, nextHolidayDates);
+			}
+			return next;
+		});
 	};
 
-	const employeeAmount = (employee: EmployeeCalc): number => {
-		const toPayRegular = parseArsToNumber(employee.toPayRegular);
-		const toPayOvertime = parseArsToNumber(employee.toPayOvertime);
-		return (
-			toPayRegular * parseArsToNumber(hourlyRate || '1') +
-			toPayOvertime * parseArsToNumber(overtimeRate || '1')
-		);
+	// Returns whether `date` was consumed (added, or already present) so the caller can clear its
+	// input; an invalid date returns false and leaves the input untouched.
+	const handleAddHoliday = (date: string): boolean => {
+		const yearNum = Number(year);
+		const monthNum = Number(month);
+		if (!date || !isDateInMonth(date, yearNum, monthNum)) return false;
+		if (holidayDates.has(date)) return true;
+		const next = new Set(holidayDates);
+		next.add(date);
+		updateHolidays(next);
+		return true;
+	};
+
+	const handleRemoveHoliday = (date: string) => {
+		if (!holidayDates.has(date)) return;
+		const next = new Set(holidayDates);
+		next.delete(date);
+		updateHolidays(next);
+	};
+
+	const handlePairHolidayToggle = (dateOnly: string) => {
+		updateHolidays(toggleHoliday(holidayDates, dateOnly));
 	};
 
 	const handleLiquidate = async () => {
@@ -416,29 +409,63 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 					description: 'El pago por hora debe ser un número válido y no negativo',
 					variant: 'destructive',
 				});
-				setLoading(false);
 				return;
 			}
 
-			if (overtimeRate === null || parseArsToNumber(overtimeRate) < 0) {
+			if (rate50 === null || parseArsToNumber(rate50) < 0) {
 				toast({
 					title: 'Error de validación',
-					description: 'El pago por hora extra debe ser un número válido y no negativo',
+					description: 'El pago por hora al 50% debe ser un número válido y no negativo',
 					variant: 'destructive',
 				});
-				setLoading(false);
+				return;
+			}
+
+			if (rate100 === null || parseArsToNumber(rate100) < 0) {
+				toast({
+					title: 'Error de validación',
+					description: 'El pago por hora al 100% debe ser un número válido y no negativo',
+					variant: 'destructive',
+				});
 				return;
 			}
 
 			const [yearNum, monthNum] = [Number(year), Number(month)];
 
-			const computedHours = calculatedHours ?? (await fetchAndComputeHours());
-			if (!computedHours) {
-				setLoading(false);
-				return;
+			let employeeMap: EmployeeCalcMap;
+			let holidaySetToSave: Set<string>;
+			if (calculatedHours) {
+				// Defense in depth: calculatedHours is cleared on period/employee change, but double-check
+				// it was actually computed for what's currently selected before saving it.
+				const calculatedFor = calculatedForRef.current;
+				const matchesCurrentSelection =
+					calculatedFor !== null &&
+					calculatedFor.year === year &&
+					calculatedFor.month === month &&
+					calculatedFor.selectedUserId === selectedUserId;
+				if (!matchesCurrentSelection) {
+					toast({
+						title: 'Error',
+						description:
+							'El período o el empleado cambiaron después de calcular las horas; volvé a calcular antes de liquidar.',
+						variant: 'destructive',
+					});
+					return;
+				}
+				employeeMap = { ...calculatedHours };
+				holidaySetToSave = holidayDates;
+			} else {
+				const fetchResult = await fetchAndComputeHours();
+				if (!fetchResult) {
+					return;
+				}
+				employeeMap = { ...fetchResult.employees };
+				holidaySetToSave = fetchResult.holidaySet;
 			}
 
-			const employeeMap: EmployeeCalcMap = { ...computedHours };
+			const holidaysToSave = normalizeHolidayList(
+				filterHolidaysByMonth(Array.from(holidaySetToSave), yearNum, monthNum)
+			);
 
 			if (Object.keys(employeeMap).length === 0) {
 				const usersToSeed =
@@ -454,57 +481,84 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 								? `${user.name} ${user.last_name}`
 								: user.username || 'Desconocido',
 						pairs: [],
-						calculatedRegular: 0,
-						calculatedOvertime: 0,
-						toPayRegular: formatCurrencyWithoutSymbol(0),
-						toPayOvertime: formatCurrencyWithoutSymbol(0),
+						originalEntries: [],
+						calculatedHours: { normal: 0, overtime50: 0, overtime100: 0 },
+						toPayNormal: formatCurrencyWithoutSymbol(0),
+						toPay50: formatCurrencyWithoutSymbol(0),
+						toPay100: formatCurrencyWithoutSymbol(0),
+						adjustmentPercent: '',
 						description: '',
 						hasExistingSettlement: false,
 					};
 				});
 			}
 
+			const rates: SettlementRates = {
+				normal: parseArsToNumber(hourlyRate),
+				rate50: parseArsToNumber(rate50),
+				rate100: parseArsToNumber(rate100),
+			};
+
 			const inputs: MonthlySettlementInput[] = [];
 			for (const employee of Object.values(employeeMap)) {
-				const toPayRegular = parseArsToNumber(employee.toPayRegular);
-				const toPayOvertime = parseArsToNumber(employee.toPayOvertime);
+				const toPayNormal = parseArsToNumber(employee.toPayNormal);
+				const toPay50 = parseArsToNumber(employee.toPay50);
+				const toPay100 = parseArsToNumber(employee.toPay100);
 
-				if (toPayRegular < 0) {
+				if (toPayNormal < 0 || toPay50 < 0 || toPay100 < 0) {
 					toast({
 						title: 'Error de validación',
-						description: `Las horas normales a liquidar de ${employee.name} deben ser un número válido y no negativo`,
+						description: `Las horas a liquidar de ${employee.name} deben ser números válidos y no negativos`,
 						variant: 'destructive',
 					});
-					setLoading(false);
 					return;
 				}
 
-				if (toPayOvertime < 0) {
+				const adjustmentPercent = parseAdjustmentPercent(employee.adjustmentPercent);
+				if (adjustmentPercent === null) {
 					toast({
 						title: 'Error de validación',
-						description: `Las horas extra a liquidar de ${employee.name} deben ser un número válido y no negativo`,
+						description: `El ajuste (%) de ${employee.name} debe ser un número válido mayor o igual a -100`,
 						variant: 'destructive',
 					});
-					setLoading(false);
 					return;
 				}
 
-				const amount =
-					toPayRegular * parseArsToNumber(hourlyRate) +
-					toPayOvertime * parseArsToNumber(overtimeRate);
+				let amount: number;
+				try {
+					const result = calculateSettlementAmount({
+						hours: { normal: toPayNormal, overtime50: toPay50, overtime100: toPay100 },
+						rates,
+						adjustmentPercent,
+					});
+					amount = result.finalAmount;
+				} catch (error) {
+					toast({
+						title: 'Error de validación',
+						description:
+							translateError(error) || `No se pudo calcular el monto de ${employee.name}`,
+						variant: 'destructive',
+					});
+					return;
+				}
 
 				inputs.push({
 					user_id: employee.userId,
 					year: yearNum,
 					month: monthNum,
 					amount,
-					number_hours: toPayRegular,
-					number_overtime_hours: toPayOvertime,
-					price_hour: parseArsToNumber(hourlyRate),
-					price_overtime_hour: parseArsToNumber(overtimeRate),
+					number_hours: toPayNormal,
+					number_hours_50: toPay50,
+					number_hours_100: toPay100,
+					price_hour: rates.normal,
+					price_hour_50: rates.rate50,
+					price_hour_100: rates.rate100,
+					holidays: holidaysToSave,
 					description: employee.description.trim() || null,
-					calculated_number_hours: employee.calculatedRegular,
-					calculated_number_overtime_hours: employee.calculatedOvertime,
+					calculated_number_hours: employee.calculatedHours.normal,
+					calculated_number_hours_50: employee.calculatedHours.overtime50,
+					calculated_number_hours_100: employee.calculatedHours.overtime100,
+					adjustment_percent: adjustmentPercent,
 				});
 			}
 
@@ -528,275 +582,106 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 		}
 	};
 
+	const currentRates: SettlementRates = {
+		normal: parseArsToNumber(hourlyRate || '0'),
+		rate50: parseArsToNumber(rate50 || '0'),
+		rate100: parseArsToNumber(rate100 || '0'),
+	};
+	const monthRange = getMonthDateRange(Number(year), Number(month));
+
+	const employeesList: EmployeeCalc[] = calculatedHours ? Object.values(calculatedHours) : [];
+	const allEmployeesExpanded =
+		selectedUserId === 'all' &&
+		employeesList.length > 0 &&
+		employeesList.every((employee) => expandedUserIds.has(employee.userId));
+
 	return (
 		<div className="space-y-4 py-4">
-			<div className="space-y-2">
-				<Label htmlFor="user-select">Empleado</Label>
-				<Select value={selectedUserId} onValueChange={setSelectedUserId}>
-					<SelectTrigger id="user-select">
-						<SelectValue placeholder="Selecciona empleado" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="all">Todos los empleados</SelectItem>
-						{users
-							.filter((user) => user.role !== 'QR')
-							.map((user) => (
-								<SelectItem key={user.uid_user} value={user.uid_user}>
-									{user.name && user.last_name ? `${user.name} ${user.last_name}` : user.username}
-								</SelectItem>
-							))}
-					</SelectContent>
-				</Select>
-			</div>
-			<div className="grid grid-cols-2 gap-4">
-				<div className="space-y-2">
-					<Label htmlFor="year">Año</Label>
-					<Select value={year} onValueChange={setYear}>
-						<SelectTrigger id="year">
-							<SelectValue placeholder="Selecciona año" />
-						</SelectTrigger>
-						<SelectContent>
-							{years.map((y) => (
-								<SelectItem key={y} value={y}>
-									{y}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
-				<div className="space-y-2">
-					<Label htmlFor="month">Mes</Label>
-					<Select value={month} onValueChange={setMonth}>
-						<SelectTrigger id="month">
-							<SelectValue placeholder="Selecciona mes" />
-						</SelectTrigger>
-						<SelectContent>
-							{MONTHS.map((m) => (
-								<SelectItem key={m.value} value={m.value}>
-									{m.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
-			</div>
-			<div className="grid grid-cols-2 gap-4">
-				<div className="space-y-2">
-					<Label htmlFor="hourly-rate">Pago por hora</Label>
-					<div className="relative">
-						<Input
-							id="hourly-rate"
-							type="text"
-							value={hourlyRate !== null ? hourlyRate : ''}
-							onChange={(e) => setHourlyRate(formatNumber(e.target.value))}
-							disabled={loadingRates}
-							className="pr-10"
+			<div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+				<div className="space-y-4">
+					<PeriodFilters
+						users={users}
+						selectedUserId={selectedUserId}
+						year={year}
+						month={month}
+						disabled={calculating || loading}
+						onUserChange={setSelectedUserId}
+						onYearChange={setYear}
+						onMonthChange={setMonth}
+					/>
+					<RatesInputs
+						hourlyRate={hourlyRate}
+						rate50={rate50}
+						rate100={rate100}
+						loadingRates={loadingRates}
+						onHourlyRateChange={setHourlyRate}
+						onRate50Change={setRate50}
+						onRate100Change={setRate100}
+					/>
+					{!calculatedHours && (
+						<Button
+							onClick={handleCalculateHours}
+							disabled={calculating || loading}
+							variant="outline"
+							className="w-full"
+						>
+							{calculating ? 'Calculando horas...' : 'Calcular horas trabajadas'}
+						</Button>
+					)}
+					{calculatedHours && employeesList.some((employee) => employee.hasExistingSettlement) && (
+						<div className="rounded-md bg-blue-50 p-2 text-xs text-blue-800">
+							Ya existe una liquidación para este período en al menos un empleado. Las horas, el
+							ajuste y la descripción guardadas se precargaron abajo; al liquidar nuevamente se
+							sobrescribirán.
+						</div>
+					)}
+					{calculatedHours && (
+						<HolidaysBlock
+							holidayWarning={holidayWarning}
+							holidayDates={holidayDates}
+							monthRange={monthRange}
+							onAddHoliday={handleAddHoliday}
+							onRemoveHoliday={handleRemoveHoliday}
 						/>
-						{loadingRates && (
-							<Spinner className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-						)}
-					</div>
+					)}
+					{calculatedHours && employeesList.length > 0 && (
+						<div className="space-y-3">
+							{employeesList.map((employee) => (
+								<EmployeeCard
+									key={employee.userId}
+									employee={employee}
+									rates={currentRates}
+									onToPayChange={handleToPayChange}
+									onAdjustmentChange={handleAdjustmentChange}
+									onDescriptionChange={handleDescriptionChange}
+									onReset={handleResetEmployee}
+								/>
+							))}
+						</div>
+					)}
 				</div>
-				<div className="space-y-2">
-					<Label htmlFor="overtime-rate">Pago por hora extra</Label>
-					<div className="relative">
-						<Input
-							id="overtime-rate"
-							type="text"
-							value={overtimeRate !== null ? overtimeRate : ''}
-							onChange={(e) => setOvertimeRate(formatNumber(e.target.value))}
-							disabled={loadingRates}
-							className="pr-10"
-						/>
-						{loadingRates && (
-							<Spinner className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-						)}
-					</div>
-				</div>
-			</div>
-			{!calculatedHours && (
-				<Button
-					onClick={handleCalculateHours}
-					disabled={calculating || loading}
-					variant="outline"
-					className="w-full"
-				>
-					{calculating ? 'Calculando horas...' : 'Calcular horas trabajadas'}
-				</Button>
-			)}
-			{calculatedHours &&
-				Object.values(calculatedHours).some((employee) => employee.hasExistingSettlement) && (
-					<div className="rounded-md bg-blue-50 p-2 text-xs text-blue-800">
-						Ya existe una liquidación para este período en al menos un empleado. Las horas y la
-						descripción guardadas se precargaron abajo; al liquidar nuevamente se sobrescribirán.
-					</div>
+
+				{calculatedHours && employeesList.length > 0 && (
+					<AttendancesColumn
+						employeesList={employeesList}
+						selectedUserId={selectedUserId}
+						expandedUserIds={expandedUserIds}
+						allEmployeesExpanded={allEmployeesExpanded}
+						onToggleExpanded={toggleExpanded}
+						onToggleExpandAll={toggleExpandAll}
+						holidayDates={holidayDates}
+						rates={currentRates}
+						onPairTimeChange={handlePairTimeChange}
+						onPairHolidayToggle={handlePairHolidayToggle}
+					/>
 				)}
-			{calculatedHours && Object.keys(calculatedHours).length > 0 && (
-				<div className="space-y-3 overflow-y-auto max-h-[12rem]">
-					{Object.values(calculatedHours).map((employee) => {
-						const expanded = expandedUserId === employee.userId;
-						const adjusted = isEmployeeAdjusted(employee);
-
-						return (
-							<div key={employee.userId} className="rounded-lg border p-3 space-y-3">
-								<div className="flex items-start gap-2">
-									<button
-										type="button"
-										onClick={() => toggleExpanded(employee.userId)}
-										aria-expanded={expanded}
-										aria-label={expanded ? 'Ocultar fichajes' : 'Mostrar fichajes'}
-										className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-									>
-										{expanded ? (
-											<ChevronDown className="h-4 w-4" />
-										) : (
-											<ChevronRight className="h-4 w-4" />
-										)}
-									</button>
-									<div className="min-w-0 flex-1 space-y-1">
-										<div className="flex items-center justify-between gap-2">
-											<div className="flex items-center gap-2">
-												<div className="font-medium">{employee.name}</div>
-												{employee.hasExistingSettlement && (
-													<span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
-														Liquidación existente
-													</span>
-												)}
-											</div>
-											<div className="font-semibold">
-												{formatCurrency(employeeAmount(employee))}
-											</div>
-										</div>
-										<div className="text-xs text-gray-500">
-											Calculadas: {employee.calculatedRegular.toFixed(2)}h normales ·{' '}
-											{employee.calculatedOvertime.toFixed(2)}h extras
-										</div>
-									</div>
-								</div>
-
-								<div className="grid grid-cols-2 gap-3 pl-8">
-									<div className="space-y-1">
-										<Label htmlFor={`to-pay-regular-${employee.userId}`} className="text-xs">
-											Horas normales a liquidar
-										</Label>
-										<Input
-											id={`to-pay-regular-${employee.userId}`}
-											type="text"
-											inputMode="decimal"
-											value={employee.toPayRegular}
-											onChange={(e) =>
-												handleToPayChange(employee.userId, 'toPayRegular', e.target.value)
-											}
-										/>
-									</div>
-									<div className="space-y-1">
-										<Label htmlFor={`to-pay-overtime-${employee.userId}`} className="text-xs">
-											Horas extra a liquidar
-										</Label>
-										<Input
-											id={`to-pay-overtime-${employee.userId}`}
-											type="text"
-											inputMode="decimal"
-											value={employee.toPayOvertime}
-											onChange={(e) =>
-												handleToPayChange(employee.userId, 'toPayOvertime', e.target.value)
-											}
-										/>
-									</div>
-								</div>
-
-								{adjusted && (
-									<div className="ml-8 rounded-md bg-amber-50 p-2 text-xs text-amber-800">
-										Las horas a liquidar difieren de las calculadas. Para mantener la consistencia,
-										es recomendable corregir también el fichaje correspondiente en el historial de
-										fichajes.
-									</div>
-								)}
-
-								<div className="pl-8">
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => handleResetEmployee(employee.userId)}
-										disabled={!adjusted}
-									>
-										Restablecer
-									</Button>
-								</div>
-
-								<div className="space-y-1 pl-8">
-									<Label htmlFor={`description-${employee.userId}`} className="text-xs">
-										Descripción (opcional)
-									</Label>
-									<Textarea
-										id={`description-${employee.userId}`}
-										value={employee.description}
-										onChange={(e) => handleDescriptionChange(employee.userId, e.target.value)}
-										placeholder="Observaciones de la liquidación"
-										rows={2}
-									/>
-								</div>
-
-								{expanded && (
-									<div className="ml-8 space-y-2 border-t pt-2">
-										{employee.pairs.length === 0 ? (
-											<p className="text-xs text-gray-500">No hay fichajes en el período</p>
-										) : (
-											employee.pairs.map((pair) => (
-												<div key={pair.key} className="flex flex-wrap items-center gap-2 text-xs">
-													<span className="text-gray-500">{pair.dateOnly}</span>
-													<Input
-														type="time"
-														value={pair.inTime}
-														onChange={(e) =>
-															handlePairTimeChange(
-																employee.userId,
-																pair.key,
-																'inTime',
-																e.target.value
-															)
-														}
-														className="h-7 w-24 px-1"
-													/>
-													<span>→</span>
-													<Input
-														type="time"
-														value={pair.outTime}
-														onChange={(e) =>
-															handlePairTimeChange(
-																employee.userId,
-																pair.key,
-																'outTime',
-																e.target.value
-															)
-														}
-														className="h-7 w-24 px-1"
-													/>
-													{!pair.outEntryId && (
-														<span className="text-amber-600">
-															{pair.outTime ? 'Salida sin registrar (estimada)' : 'Fichaje abierto'}
-														</span>
-													)}
-													<span className="text-gray-500">
-														{pair.regular.toFixed(2)}h normales · {pair.overtime.toFixed(2)}h extras
-													</span>
-												</div>
-											))
-										)}
-									</div>
-								)}
-							</div>
-						);
-					})}
-				</div>
-			)}
-			{calculatedHours && Object.keys(calculatedHours).length > 0 && (
+			</div>
+			{calculatedHours && employeesList.length > 0 && (
 				<p className="text-xs text-gray-400 text-center">
 					Los montos se actualizan al modificar las tasas
 				</p>
 			)}
-			{calculatedHours && Object.keys(calculatedHours).length === 0 && (
+			{calculatedHours && employeesList.length === 0 && (
 				<div className="py-2 text-center text-sm text-gray-500">
 					No hay horas para calcular en el período seleccionado
 				</div>

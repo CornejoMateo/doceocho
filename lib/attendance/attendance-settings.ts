@@ -5,7 +5,8 @@ export interface AttendanceSettings {
 	square_meters: number | null;
 	tolerance_quantity_minutes: number | null;
 	price_hour: number | null;
-	price_hour_overtime: number | null;
+	price_hour_50: number | null;
+	price_hour_100: number | null;
 	target_latitude: number | null;
 	target_longitude: number | null;
 }

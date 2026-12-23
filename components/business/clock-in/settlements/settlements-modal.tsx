@@ -24,7 +24,7 @@ export function SettlementsModal({ open, onOpenChange, users = [] }: Settlements
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="w-full sm:max-w-[600px] h-auto">
+			<DialogContent className="w-full sm:max-w-[600px] lg:max-w-6xl h-auto max-h-[90vh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>Liquidaciones</DialogTitle>
 					<DialogDescription>Gestiona las liquidaciones de sueldos</DialogDescription>

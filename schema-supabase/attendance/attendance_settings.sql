@@ -4,7 +4,8 @@ create table public.attendance_settings (
   tolerance_quantity_minutes bigint null,
   square_meters bigint null,
   price_hour numeric null,
-  price_hour_overtime numeric null,
+  price_hour_50 numeric null,
+  price_hour_100 numeric null,
   target_latitude numeric null,
   target_longitude numeric null,
   constraint attendance_settings_pkey primary key (id)
@@ -12,6 +13,18 @@ create table public.attendance_settings (
 
 alter table public.attendance_settings drop column if exists default_check_in_time;
 alter table public.attendance_settings drop column if exists default_check_out_time;
+
+-- Rename legacy "overtime" column and add the al-100 tier (idempotent on an already-deployed table).
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'attendance_settings' AND column_name = 'price_hour_overtime'
+  ) THEN
+    ALTER TABLE public.attendance_settings RENAME COLUMN price_hour_overtime TO price_hour_50;
+  END IF;
+END $$;
+alter table public.attendance_settings add column if not exists price_hour_100 numeric null;
 
 CREATE POLICY "Attendance settings select"
 ON public.attendance_settings

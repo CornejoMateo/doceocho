@@ -108,7 +108,7 @@ BEGIN
         AT TIME ZONE 'America/Argentina/Buenos_Aires';
 
     argentina_close_time :=
-        argentina_close_time + interval '23 hours';
+        argentina_close_time + interval '23 hours 59 minutes';
 
     INSERT INTO public.attendance_entries (
         attendance_id,
@@ -146,8 +146,9 @@ $$;
 
 REVOKE ALL ON FUNCTION public.close_pending_attendance_entries() FROM PUBLIC, anon, authenticated;
 
+-- 23:59 Argentina (UTC-3) = 02:59 UTC the next day.
 SELECT cron.schedule(
     'close-pending-attendance-entries',
-    '0 2 * * *',
+    '59 2 * * *',
     $$SELECT public.close_pending_attendance_entries();$$
 );

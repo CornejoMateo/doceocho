@@ -13,7 +13,7 @@ jest.mock('@/lib/supabase-client', () => ({
 
 jest.mock('@/lib/attendance/attendance-settings', () => ({
 	getAttendanceSettings: jest.fn().mockResolvedValue({
-		data: { price_hour: 1000, price_hour_overtime: 1500 },
+		data: { price_hour: 1000, price_hour_50: 1500, price_hour_100: 2000 },
 		error: null,
 	}),
 }));
