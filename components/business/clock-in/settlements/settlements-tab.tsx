@@ -202,12 +202,16 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 			yearNum,
 			monthNum
 		);
+		// Only the month's most recently re-liquidated settlement's list applies (updated_at tracks
+		// re-saves since upsert never touches created_at); id breaks ties, including invalid dates.
+		const mostRecentSettlement = [...existingList].sort((a, b) => {
+			const aTime = new Date(a.updated_at || a.created_at).getTime();
+			const bTime = new Date(b.updated_at || b.created_at).getTime();
+			const byUpdatedAt = bTime - aTime;
+			return Number.isNaN(byUpdatedAt) || byUpdatedAt === 0 ? b.id - a.id : byUpdatedAt;
+		})[0];
 		const savedHolidays = normalizeHolidayList(
-			filterHolidaysByMonth(
-				existingList.flatMap((settlement) => settlement.holidays || []),
-				yearNum,
-				monthNum
-			)
+			filterHolidaysByMonth(mostRecentSettlement?.holidays || [], yearNum, monthNum)
 		);
 		const resolvedHolidays =
 			savedHolidays.length > 0 ? savedHolidays : normalizeHolidayList(apiHolidayDates);

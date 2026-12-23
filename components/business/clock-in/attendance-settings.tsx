@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
 	Dialog,
 	DialogContent,
@@ -153,7 +153,11 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 		setPriceHour100(formatCurrencyWithoutSymbol(rate100));
 	};
 
+	// Guards against a stale load (from a closed/reopened dialog) overwriting a newer load or edits.
+	const loadRequestIdRef = useRef(0);
+
 	const loadSettings = useCallback(async () => {
+		const requestId = ++loadRequestIdRef.current;
 		setLoadingSettings(true);
 		setSchedulesLoaded(false);
 		try {
@@ -161,6 +165,8 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 				{ data: settings, error: settingsError },
 				{ data: scheduleRows, error: schedulesError },
 			] = await Promise.all([getAttendanceSettings(), getSchedules()]);
+
+			if (requestId !== loadRequestIdRef.current) return;
 
 			if (settingsError || schedulesError) {
 				setLoadError(true);
@@ -212,7 +218,9 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			setSchedules(groupScheduleRows(scheduleRows ?? []));
 			setSchedulesLoaded(true);
 		} finally {
-			setLoadingSettings(false);
+			if (requestId === loadRequestIdRef.current) {
+				setLoadingSettings(false);
+			}
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
@@ -340,6 +348,7 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 		if (open) {
 			loadSettings();
 		} else {
+			loadRequestIdRef.current++; // invalidate any load still in flight
 			setSchedulesLoaded(false);
 		}
 	}, [open, loadSettings]);
@@ -426,7 +435,8 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 														)}
 														{ALL_100_HELP_DAYS.includes(group.key) && (
 															<p className="text-xs text-muted-foreground">
-																Sin tramos, todo el día cuenta al 100%
+																Sin tramos, todo el día cuenta al 100% (salvo que no haya ningún
+																horario cargado en ningún día, ahí cuenta como normal)
 															</p>
 														)}
 														{SHIFT_LISTS.map((list) => (
@@ -484,7 +494,10 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 																</Button>
 															</div>
 														))}
-														<p className="text-xs text-muted-foreground">Resto del día: al 100%</p>
+														<p className="text-xs text-muted-foreground">
+															Resto del día: al 100% (salvo que no haya ningún horario cargado en
+															ningún día, ahí cuenta como normal)
+														</p>
 													</div>
 												)}
 											</div>

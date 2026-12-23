@@ -52,6 +52,15 @@ function normalizeTime(time: string): string {
 	return time.length === 5 ? `${time}:00` : time;
 }
 
+function isEndOfDayMarker(time: string): boolean {
+	return normalizeTime(time) === '24:00:00';
+}
+
+function addDaysToDateOnly(dateOnly: string, days: number): string {
+	const [y, m, d] = dateOnly.split('-').map(Number);
+	return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 // Argentina-local 'yyyy-MM-dd' for a given instant.
 export function toArgentinaDateOnly(date: Date): string {
 	return format(toZonedTime(date, ARGENTINA_TIME_ZONE), 'yyyy-MM-dd');
@@ -63,15 +72,20 @@ export function toArgentinaTimeOnly(date: Date): string {
 }
 
 // Builds the real instant (UTC) for an Argentina-local 'yyyy-MM-dd' date + 'HH:mm' time.
+// '24:00'/'24:00:00' rolls over to 00:00 of the following day instead of pinning to midnight of
+// the same day, which would otherwise invert the interval.
 export function combineArgentinaDateTime(dateOnly: string, time: string): Date {
+	if (isEndOfDayMarker(time)) {
+		return fromZonedTime(`${addDaysToDateOnly(dateOnly, 1)}T00:00:00`, ARGENTINA_TIME_ZONE);
+	}
 	return fromZonedTime(`${dateOnly}T${normalizeTime(time)}`, ARGENTINA_TIME_ZONE);
 }
 
 // Builds real Date instants (UTC) for the given shifts on an Argentina-local 'yyyy-MM-dd' date.
 export function buildShiftIntervals(dateOnly: string, shifts: DaySchedule[]): ShiftInterval[] {
 	return shifts.map((shift) => ({
-		start: fromZonedTime(`${dateOnly}T${normalizeTime(shift.check_in_time)}`, ARGENTINA_TIME_ZONE),
-		end: fromZonedTime(`${dateOnly}T${normalizeTime(shift.check_out_time)}`, ARGENTINA_TIME_ZONE),
+		start: combineArgentinaDateTime(dateOnly, shift.check_in_time),
+		end: combineArgentinaDateTime(dateOnly, shift.check_out_time),
 		shift_type: shift.shift_type,
 	}));
 }

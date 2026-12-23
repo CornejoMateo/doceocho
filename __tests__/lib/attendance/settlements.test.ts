@@ -127,14 +127,17 @@ describe('settlements lib', () => {
 	});
 
 	describe('getMonthlySettlementsByMonth', () => {
+		// Two chained .order() calls: updated_at (re-liquidación recency) then id (tiebreaker).
 		function mockSettlementResponse(
 			chain: Record<string, jest.Mock>,
 			response: { data: any; error: any }
 		) {
-			chain.order = jest.fn().mockResolvedValue(response);
+			const secondOrder = jest.fn().mockResolvedValue(response);
+			chain.order = jest.fn(() => ({ order: secondOrder }));
+			return secondOrder;
 		}
 
-		it('fetches settlements filtered by year and month with user names', async () => {
+		it('fetches settlements filtered by year and month with user names, ordered by updated_at then id', async () => {
 			const { supabase, chain } = createSupabaseMock();
 			const mockData = [
 				{
@@ -148,7 +151,7 @@ describe('settlements lib', () => {
 				},
 			];
 
-			mockSettlementResponse(chain, { data: mockData, error: null });
+			const secondOrder = mockSettlementResponse(chain, { data: mockData, error: null });
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 
 			const result = await getMonthlySettlementsByMonth(2026, 7);
@@ -157,7 +160,8 @@ describe('settlements lib', () => {
 			expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('users'));
 			expect(chain.eq).toHaveBeenCalledWith('year', 2026);
 			expect(chain.eq).toHaveBeenCalledWith('month', 7);
-			expect(chain.order).toHaveBeenCalledWith('created_at', { ascending: false });
+			expect(chain.order).toHaveBeenCalledWith('updated_at', { ascending: false });
+			expect(secondOrder).toHaveBeenCalledWith('id', { ascending: false });
 			expect(result.data?.[0].id).toBe(1);
 			expect(result.data?.[0].user_name).toBe('Juan Pérez');
 			expect(result.data?.[0].holidays).toEqual(['2026-08-05']);

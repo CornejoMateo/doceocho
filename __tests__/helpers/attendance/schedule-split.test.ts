@@ -4,6 +4,7 @@ import {
 	splitIntoSegments,
 	calculateIntervalHours,
 	buildShiftIntervals,
+	combineArgentinaDateTime,
 	type DaySchedule,
 } from '@/helpers/attendance/schedule-split';
 
@@ -401,6 +402,31 @@ describe('calculateIntervalHours: midnight crossing between different day groups
 		);
 		// Fri 20-22 al50 (weekday tramo) + 22-24 al100; Sat 00-06 fully inside the holiday tramo.
 		expect(result).toEqual({ normal: 6, overtime50: 2, overtime100: 2 });
+	});
+});
+
+describe('"24:00" as an end-of-day marker', () => {
+	it('combineArgentinaDateTime rolls "24:00" over to 00:00 of the following day', () => {
+		expect(combineArgentinaDateTime(MON, '24:00')).toEqual(at(TUE, '00:00'));
+		expect(combineArgentinaDateTime(MON, '24:00:00')).toEqual(at(TUE, '00:00'));
+	});
+
+	it('buildShiftIntervals does not invert a tramo ending at "24:00"', () => {
+		const [interval] = buildShiftIntervals(MON, [
+			schedule('weekdays', 'overtime_50', '16:00', '24:00'),
+		]);
+		expect(interval.start < interval.end).toBe(true);
+		expect(classifyInstant(at(MON, '23:00'), [interval])).toBe('overtime_50');
+	});
+
+	it('a shift normal 16:00-24:00 classifies 16-22 al 50% and 22-24 al 100%, without inversion', () => {
+		const schedules = [schedule('weekdays', 'overtime_50', '16:00', '22:00')];
+		const result = calculateIntervalHours(
+			at(MON, '16:00'),
+			combineArgentinaDateTime(MON, '24:00'),
+			schedules
+		);
+		expect(result).toEqual({ normal: 0, overtime50: 6, overtime100: 2 });
 	});
 });
 

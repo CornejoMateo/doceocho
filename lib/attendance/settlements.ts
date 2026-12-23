@@ -3,6 +3,7 @@ import { getSupabaseClient } from '../supabase-client';
 export interface MonthlySettlement {
 	id: number;
 	created_at: string;
+	updated_at: string;
 	year: number;
 	month: number;
 	user_id: string;
@@ -114,7 +115,9 @@ export async function getMonthlySettlementsByMonth(
 		)
 		.eq('year', year)
 		.eq('month', month)
-		.order('created_at', { ascending: false });
+		// updated_at reflects re-liquidaciones (created_at doesn't change on upsert); id breaks ties.
+		.order('updated_at', { ascending: false })
+		.order('id', { ascending: false });
 
 	if (error) {
 		return { data: null, error };

@@ -15,9 +15,16 @@ export function parseAdjustmentPercent(value: string): number | null {
 	return parsed;
 }
 
-// Formats a stored percentage back into the editable string (comma decimal). 0/null/undefined
-// render as '' so an untouched field shows no adjustment.
+// Formats a stored percentage back into the editable string (comma decimal), preserving its full
+// saved precision. 0/null/undefined render as '' so an untouched field shows no adjustment.
 export function formatAdjustmentPercent(value: number | null | undefined): string {
+	if (!value) return '';
+	return value.toString().replace('.', ',');
+}
+
+// Display-only variant (e.g. header "Base: ... (+X%)"), rounded to 2 decimals for readability.
+// Never use this to populate the editable input - it would truncate the saved value.
+export function formatAdjustmentPercentForDisplay(value: number | null | undefined): string {
 	if (!value) return '';
 	const rounded = Math.round(value * 100) / 100;
 	return rounded.toString().replace('.', ',');

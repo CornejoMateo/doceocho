@@ -1,6 +1,7 @@
 import {
 	parseAdjustmentPercent,
 	formatAdjustmentPercent,
+	formatAdjustmentPercentForDisplay,
 	sanitizeAdjustmentInput,
 } from '@/helpers/attendance/adjustment-percent';
 
@@ -108,6 +109,26 @@ describe('formatAdjustmentPercent', () => {
 	it('round-trips through parseAdjustmentPercent', () => {
 		const formatted = formatAdjustmentPercent(-100);
 		expect(parseAdjustmentPercent(formatted)).toBe(-100);
+	});
+
+	it('preserves a saved value smaller than the display rounding, instead of truncating it to 0', () => {
+		expect(formatAdjustmentPercent(0.004)).toBe('0,004');
+	});
+});
+
+describe('formatAdjustmentPercentForDisplay', () => {
+	it('formats 0/null/undefined as an empty string', () => {
+		expect(formatAdjustmentPercentForDisplay(0)).toBe('');
+		expect(formatAdjustmentPercentForDisplay(null)).toBe('');
+		expect(formatAdjustmentPercentForDisplay(undefined)).toBe('');
+	});
+
+	it('rounds to 2 decimals for display', () => {
+		expect(formatAdjustmentPercentForDisplay(10.567)).toBe('10,57');
+	});
+
+	it('rounds a tiny value down to "0" (display-only, unlike the editable formatter)', () => {
+		expect(formatAdjustmentPercentForDisplay(0.004)).toBe('0');
 	});
 });
 

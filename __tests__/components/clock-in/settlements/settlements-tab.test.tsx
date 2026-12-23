@@ -10,6 +10,7 @@ import {
 import { listHolidays } from '@/lib/calendar/holidays';
 import { toast } from '@/components/ui/use-toast';
 import { User } from '@/lib/users/users';
+import { formatNumber } from '@/utils/formats-money';
 
 jest.mock('@/components/ui/select', () => ({
 	Select: ({ children, onValueChange, disabled }: any) => (
@@ -52,7 +53,7 @@ jest.mock('@/components/ui/use-toast', () => ({
 jest.mock('@/utils/formats-money', () => ({
 	formatCurrency: (v: number) => `$${v}`,
 	formatCurrencyWithoutSymbol: (v: number) => `${v}`,
-	formatNumber: (v: string) => v,
+	formatNumber: jest.fn((v: string) => v),
 	parseArsToNumber: (v: string) => Number(v) || 0,
 }));
 
@@ -714,6 +715,92 @@ describe('LiquidarTab', () => {
 			expect(screen.getByText('Fichaje abierto')).toBeInTheDocument();
 			expect(container.querySelector('#to-pay-normal-u1')).toHaveValue('0');
 		});
+
+		it("keeps a punch's seconds-level precision across a holiday-triggered recompute", async () => {
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', `${MON}T09:00:59-03:00`),
+					makeAttendanceEntry('u1', 'regular_out', `${MON}T17:00:00-03:00`),
+				],
+				error: null,
+			});
+			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			setYearMonth('2026', '7');
+			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
+
+			const before = (container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value;
+			expect(Number(before)).toBeCloseTo(7.9836, 3); // not a round 8, thanks to the 59s/1s edges
+
+			// Toggle an unrelated holiday on/off: forces a recompute pass over every pair.
+			fireEvent.change(screen.getByLabelText('Nuevo feriado'), {
+				target: { value: '2026-08-10' },
+			});
+			fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+			fireEvent.click(screen.getByLabelText('Quitar feriado 10/08'));
+
+			expect((container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value).toBe(before);
+		});
+
+		it('recalculates from the edited value when only one side of a punch is edited', async () => {
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', `${MON}T09:00:59-03:00`),
+					makeAttendanceEntry('u1', 'regular_out', `${MON}T17:00:00-03:00`),
+				],
+				error: null,
+			});
+			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
+
+			fireEvent.click(screen.getByRole('button', { name: 'Mostrar fichajes' }));
+			const timeInputs = container.querySelectorAll('input[type="time"]');
+			fireEvent.change(timeInputs[1], { target: { value: '18:00' } });
+
+			// outTime is now the edited '18:00' (no seconds); inTime keeps its original 09:00:59.
+			const expectedHours =
+				(new Date(`${MON}T18:00:00-03:00`).getTime() -
+					new Date(`${MON}T09:00:59-03:00`).getTime()) /
+				3_600_000;
+			expect((container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value).toBe(
+				String(expectedHours)
+			);
+		});
+
+		it('restores the exact original hours (with seconds) on "Restablecer"', async () => {
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', `${MON}T09:00:59-03:00`),
+					makeAttendanceEntry('u1', 'regular_out', `${MON}T17:00:00-03:00`),
+				],
+				error: null,
+			});
+			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
+
+			const original = (container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value;
+
+			fireEvent.click(screen.getByRole('button', { name: 'Mostrar fichajes' }));
+			const timeInputs = container.querySelectorAll('input[type="time"]');
+			fireEvent.change(timeInputs[1], { target: { value: '18:00' } });
+			expect((container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value).not.toBe(
+				original
+			);
+
+			fireEvent.click(screen.getByText('Restablecer'));
+
+			expect((container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value).toBe(
+				original
+			);
+		});
 	});
 
 	describe('expand/collapse fichajes blocks (right column)', () => {
@@ -852,6 +939,46 @@ describe('LiquidarTab', () => {
 			expect(container.querySelector('#adjustment-u1')).toHaveValue('-5');
 		});
 
+		it('preloads a saved adjustment smaller than the display rounding without truncating it to 0', async () => {
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
+					makeAttendanceEntry('u1', 'regular_out', iso(MON, '17:00')),
+				],
+				error: null,
+			});
+			(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
+				data: [
+					{
+						id: 1,
+						user_id: 'u1',
+						year: 2026,
+						month: 7,
+						number_hours: 8,
+						number_hours_50: 0,
+						number_hours_100: 0,
+						price_hour: 1000,
+						price_hour_50: 1500,
+						price_hour_100: 2000,
+						description: null,
+						calculated_number_hours: 8,
+						calculated_number_hours_50: 0,
+						calculated_number_hours_100: 0,
+						adjustment_percent: 0.004,
+						amount: 8000,
+						created_at: '2026-08-01T00:00:00Z',
+					},
+				],
+				error: null,
+			});
+
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
+
+			expect(container.querySelector('#adjustment-u1')).toHaveValue('0,004');
+		});
+
 		it('includes an employee with a saved settlement but no punches, and re-saves it unchanged', async () => {
 			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({ data: [], error: null });
 			(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
@@ -928,7 +1055,7 @@ describe('LiquidarTab', () => {
 			expect(upsertMonthlySettlement).not.toHaveBeenCalled();
 		});
 
-		it('blocks liquidation when the hours to liquidate are negative', async () => {
+		it('discards the "-" sign on input, so typing negative hours does not block liquidation', async () => {
 			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
 				data: [
 					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
@@ -941,18 +1068,21 @@ describe('LiquidarTab', () => {
 			await calculate();
 			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 
-			fireEvent.change(container.querySelector('#to-pay-normal-u1')!, { target: { value: '-5' } });
+			// Use the real formatNumber for this one keystroke, instead of the identity mock
+			// used elsewhere, so the test reflects its actual sign-stripping behavior.
+			(formatNumber as jest.Mock).mockImplementationOnce(
+				jest.requireActual('@/utils/formats-money').formatNumber
+			);
+			const input = container.querySelector('#to-pay-normal-u1') as HTMLInputElement;
+			fireEvent.change(input, { target: { value: '-5' } });
+
+			// formatNumber strips the "-", so the field ends up positive, not negative.
+			expect(input.value).toBe('5');
+
 			fireEvent.click(screen.getByRole('button', { name: /^liquidar$/i }));
 
-			await waitFor(() => {
-				expect(toast).toHaveBeenCalledWith(
-					expect.objectContaining({
-						variant: 'destructive',
-						description: expect.stringContaining('Juan Pérez'),
-					})
-				);
-			});
-			expect(upsertMonthlySettlement).not.toHaveBeenCalled();
+			await waitFor(() => expect(upsertMonthlySettlement).toHaveBeenCalledTimes(1));
+			expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }));
 		});
 	});
 
@@ -1215,7 +1345,7 @@ describe('LiquidarTab', () => {
 				expect(screen.getByText('17/08')).toBeInTheDocument();
 			});
 
-			it('unions the saved lists across employee rows, normalized and deduped', async () => {
+			it('uses only the most recently saved settlement of the month, not a union across rows', async () => {
 				(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
 					data: [
 						{
@@ -1234,7 +1364,7 @@ describe('LiquidarTab', () => {
 							calculated_number_hours_50: 0,
 							calculated_number_hours_100: 0,
 							adjustment_percent: 0,
-							holidays: ['2026-08-05', '2026-08-17'],
+							holidays: ['2026-08-05'],
 							amount: 0,
 							created_at: '2026-08-01T00:00:00Z',
 						},
@@ -1256,7 +1386,66 @@ describe('LiquidarTab', () => {
 							adjustment_percent: 0,
 							holidays: ['2026-08-17'],
 							amount: 0,
+							created_at: '2026-08-02T00:00:00Z',
+						},
+					],
+					error: null,
+				});
+
+				await renderOnAugust2026();
+				await calculate();
+
+				expect(screen.getByText('17/08')).toBeInTheDocument();
+				expect(screen.queryByText('05/08')).not.toBeInTheDocument();
+			});
+
+			it('does not bring back a holiday removed and re-saved, from a settlement row created earlier but re-liquidated later', async () => {
+				// B's row (created after A's) was never touched again. A's row is older by created_at
+				// but was edited and re-saved afterwards (upsert bumps updated_at, not created_at), so
+				// A's current, reduced list must win on reopening - not B's stale created_at-newer row.
+				(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
+					data: [
+						{
+							id: 1,
+							user_id: 'u2', // "B": created after A, but never re-liquidated since
+							year: 2026,
+							month: 7,
+							number_hours: 0,
+							number_hours_50: 0,
+							number_hours_100: 0,
+							price_hour: 1000,
+							price_hour_50: 1500,
+							price_hour_100: 2000,
+							description: null,
+							calculated_number_hours: 0,
+							calculated_number_hours_50: 0,
+							calculated_number_hours_100: 0,
+							adjustment_percent: 0,
+							holidays: ['2026-08-05', '2026-08-17'],
+							amount: 0,
+							created_at: '2026-08-02T00:00:00Z',
+							updated_at: '2026-08-02T00:00:00Z',
+						},
+						{
+							id: 2,
+							user_id: 'u1', // "A": created before B, but re-liquidated afterwards with 08-17 removed
+							year: 2026,
+							month: 7,
+							number_hours: 0,
+							number_hours_50: 0,
+							number_hours_100: 0,
+							price_hour: 1000,
+							price_hour_50: 1500,
+							price_hour_100: 2000,
+							description: null,
+							calculated_number_hours: 0,
+							calculated_number_hours_50: 0,
+							calculated_number_hours_100: 0,
+							adjustment_percent: 0,
+							holidays: ['2026-08-05'],
+							amount: 0,
 							created_at: '2026-08-01T00:00:00Z',
+							updated_at: '2026-08-10T00:00:00Z',
 						},
 					],
 					error: null,
@@ -1266,7 +1455,123 @@ describe('LiquidarTab', () => {
 				await calculate();
 
 				expect(screen.getByText('05/08')).toBeInTheDocument();
-				expect(screen.getByText('17/08')).toBeInTheDocument();
+				expect(screen.queryByText('17/08')).not.toBeInTheDocument();
+			});
+
+			it('falls back to created_at, without crashing, when a row has no updated_at (old data predating the column)', async () => {
+				// A has no updated_at at all (predates the column) and falls back to its created_at,
+				// which is genuinely older than B's updated_at, so B correctly still wins.
+				(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
+					data: [
+						{
+							id: 1,
+							user_id: 'u1', // "A": no updated_at at all
+							year: 2026,
+							month: 7,
+							number_hours: 0,
+							number_hours_50: 0,
+							number_hours_100: 0,
+							price_hour: 1000,
+							price_hour_50: 1500,
+							price_hour_100: 2000,
+							description: null,
+							calculated_number_hours: 0,
+							calculated_number_hours_50: 0,
+							calculated_number_hours_100: 0,
+							adjustment_percent: 0,
+							holidays: ['2026-08-17'],
+							amount: 0,
+							created_at: '2026-08-01T00:00:00Z',
+						},
+						{
+							id: 2,
+							user_id: 'u2', // "B": has a later updated_at
+							year: 2026,
+							month: 7,
+							number_hours: 0,
+							number_hours_50: 0,
+							number_hours_100: 0,
+							price_hour: 1000,
+							price_hour_50: 1500,
+							price_hour_100: 2000,
+							description: null,
+							calculated_number_hours: 0,
+							calculated_number_hours_50: 0,
+							calculated_number_hours_100: 0,
+							adjustment_percent: 0,
+							holidays: ['2026-08-05'],
+							amount: 0,
+							created_at: '2026-08-02T00:00:00Z',
+							updated_at: '2026-08-05T00:00:00Z',
+						},
+					],
+					error: null,
+				});
+
+				await renderOnAugust2026();
+				await calculate();
+
+				expect(screen.getByText('05/08')).toBeInTheDocument();
+				expect(screen.queryByText('17/08')).not.toBeInTheDocument();
+			});
+
+			it('falls back to the id tiebreaker, without crashing, when updated_at is an unparseable string', async () => {
+				// A's updated_at is garbage (NaN on both sides of the subtraction), so the time
+				// comparison can't decide; the id tiebreaker (B > A) must take over instead of
+				// throwing or silently picking the wrong row.
+				(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
+					data: [
+						{
+							id: 1,
+							user_id: 'u1', // "A": unparseable updated_at
+							year: 2026,
+							month: 7,
+							number_hours: 0,
+							number_hours_50: 0,
+							number_hours_100: 0,
+							price_hour: 1000,
+							price_hour_50: 1500,
+							price_hour_100: 2000,
+							description: null,
+							calculated_number_hours: 0,
+							calculated_number_hours_50: 0,
+							calculated_number_hours_100: 0,
+							adjustment_percent: 0,
+							holidays: ['2026-08-17'],
+							amount: 0,
+							created_at: '2026-08-01T00:00:00Z',
+							updated_at: 'not-a-date',
+						},
+						{
+							id: 2,
+							user_id: 'u2', // "B": higher id, wins the tiebreak
+							year: 2026,
+							month: 7,
+							number_hours: 0,
+							number_hours_50: 0,
+							number_hours_100: 0,
+							price_hour: 1000,
+							price_hour_50: 1500,
+							price_hour_100: 2000,
+							description: null,
+							calculated_number_hours: 0,
+							calculated_number_hours_50: 0,
+							calculated_number_hours_100: 0,
+							adjustment_percent: 0,
+							holidays: ['2026-08-05'],
+							amount: 0,
+							created_at: '2026-08-02T00:00:00Z',
+							updated_at: '2026-08-02T00:00:00Z',
+						},
+					],
+					error: null,
+				});
+
+				await renderOnAugust2026();
+				await calculate();
+
+				expect(screen.getByText('05/08')).toBeInTheDocument();
+				expect(screen.queryByText('17/08')).not.toBeInTheDocument();
 			});
 
 			it('drops saved holiday dates that belong to a different month than the one being calculated', async () => {

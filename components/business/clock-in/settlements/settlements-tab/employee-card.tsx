@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatCurrency } from '@/utils/formats-money';
-import { formatAdjustmentPercent } from '@/helpers/attendance/adjustment-percent';
+import { formatAdjustmentPercentForDisplay } from '@/helpers/attendance/adjustment-percent';
 import type { SettlementRates } from '@/lib/attendance/attendance-hours';
 import { type EmployeeCalc, computeEmployeeAmount, isEmployeeAdjusted } from './employee-calc';
 
@@ -49,7 +49,7 @@ export function EmployeeCard({
 							<div className="text-xs text-gray-500">
 								{`Base: ${formatCurrency(amountResult.baseAmount)} (${
 									amountResult.adjustmentPercent > 0 ? '+' : ''
-								}${formatAdjustmentPercent(amountResult.adjustmentPercent)}%)`}
+								}${formatAdjustmentPercentForDisplay(amountResult.adjustmentPercent)}%)`}
 							</div>
 						)}
 					</div>

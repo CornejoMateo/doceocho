@@ -97,6 +97,9 @@ DECLARE
   existing_count integer;
   deleted_count integer;
 BEGIN
+  -- Serializes concurrent replaces so their delete+insert pairs never interleave.
+  PERFORM pg_advisory_xact_lock(hashtext('public.attendance_schedules'));
+
   SELECT count(*) INTO existing_count FROM public.attendance_schedules;
 
   -- WHERE needed: Supabase's pg_safeupdate blocks bare DELETE/UPDATE.

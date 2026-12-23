@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { AttendanceSettings } from '@/components/business/clock-in/attendance-settings';
 import {
 	getAttendanceSettings,
@@ -93,6 +93,15 @@ function expandDay(label: string) {
 	fireEvent.click(screen.getByText(label));
 }
 
+// Controllable promise: lets a test resolve an in-flight fetch at a chosen moment.
+function makeDeferred<T>() {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((res) => {
+		resolve = res;
+	});
+	return { promise, resolve };
+}
+
 describe('AttendanceSettings', () => {
 	it('does not render when closed', () => {
 		render(<AttendanceSettings open={false} onOpenChange={mockOnOpenChange} />);
@@ -148,6 +157,33 @@ describe('AttendanceSettings', () => {
 		expect(replaceSchedules).not.toHaveBeenCalled();
 	});
 
+	it('ignores a stale load left in flight after closing and reopening the dialog', async () => {
+		const deferredA = makeDeferred<{ data: any; error: null }>();
+		(getAttendanceSettings as jest.Mock)
+			.mockReturnValueOnce(deferredA.promise)
+			.mockResolvedValueOnce({ data: { price_hour: 2000 }, error: null });
+
+		const { rerender } = render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
+
+		// Close while load A is still pending, then reopen: triggers load B.
+		rerender(<AttendanceSettings open={false} onOpenChange={mockOnOpenChange} />);
+		rerender(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
+
+		await waitFor(() => expect(screen.getByLabelText('Pago por hora')).toHaveValue('2.000'));
+
+		// Edit after B loaded.
+		fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '9999' } });
+
+		// Now resolve the stale A: it must not override B's data nor the edit.
+		await act(async () => {
+			deferredA.resolve({ data: { price_hour: 100 }, error: null });
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(screen.getByLabelText('Pago por hora')).toHaveValue('9.999');
+	});
+
 	it('retries loading when clicking "Reintentar"', async () => {
 		(getAttendanceSettings as jest.Mock).mockResolvedValue({ data: null, error: null });
 		(getSchedules as jest.Mock)
@@ -193,7 +229,7 @@ describe('AttendanceSettings', () => {
 
 		it('shows the fixed "Resto del día: al 100%" line for the expanded day', async () => {
 			await renderLoaded();
-			expect(screen.getByText('Resto del día: al 100%')).toBeInTheDocument();
+			expect(screen.getByText(/^Resto del día: al 100%/)).toBeInTheDocument();
 		});
 
 		it('shows the all-100% help text for Domingo and Feriado, not for weekdays/sábado', async () => {
@@ -201,7 +237,7 @@ describe('AttendanceSettings', () => {
 			expandDay('Sábado');
 			expandDay('Domingo');
 			expandDay('Feriado');
-			expect(screen.getAllByText('Sin tramos, todo el día cuenta al 100%')).toHaveLength(2);
+			expect(screen.getAllByText(/^Sin tramos, todo el día cuenta al 100%/)).toHaveLength(2);
 		});
 
 		it('shows the holiday-at-liquidation help text only for Feriado', async () => {

@@ -31,6 +31,10 @@ export interface PairState extends HoursBreakdown {
 	outDateOnly: string;
 	originalInTime: string;
 	originalOutTime: string | null;
+	// Full-precision (with seconds) original instants, used to recompute hours without rounding
+	// to the minute as long as the corresponding field hasn't been hand-edited.
+	originalInEntryTime: string;
+	originalOutEntryTime: string | null;
 	inTime: string;
 	outTime: string;
 }
@@ -68,6 +72,8 @@ export function toPairState(pair: HourPair): PairState {
 		outDateOnly: outDate ? toArgentinaDateOnly(outDate) : toArgentinaDateOnly(inDate),
 		originalInTime: inTime,
 		originalOutTime: outDate ? outTime : null,
+		originalInEntryTime: pair.inEntry.entry_time,
+		originalOutEntryTime: outDate ? pair.outEntry!.entry_time : null,
 		inTime,
 		outTime,
 		normal: pair.normal,
@@ -84,8 +90,15 @@ export function recomputePairState(
 	if (!pair.outTime) {
 		return { ...pair, normal: 0, overtime50: 0, overtime100: 0 };
 	}
-	const inDate = combineArgentinaDateTime(pair.dateOnly, pair.inTime);
-	const outDate = combineArgentinaDateTime(pair.outDateOnly, pair.outTime);
+	// Unedited fields keep the original (sub-minute) instant instead of rounding through 'HH:mm'.
+	const inDate =
+		pair.inTime === pair.originalInTime
+			? new Date(pair.originalInEntryTime)
+			: combineArgentinaDateTime(pair.dateOnly, pair.inTime);
+	const outDate =
+		pair.outTime === pair.originalOutTime && pair.originalOutEntryTime
+			? new Date(pair.originalOutEntryTime)
+			: combineArgentinaDateTime(pair.outDateOnly, pair.outTime);
 	const breakdown = recalculatePairHours(inDate, outDate, schedules, holidayDates);
 	return { ...pair, ...breakdown };
 }
