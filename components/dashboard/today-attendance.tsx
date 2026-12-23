@@ -24,21 +24,16 @@ function isStillWorking(entries: AttendanceEntryWithDate[]): boolean {
 	);
 
 	const pendingRegularIn: AttendanceEntryWithDate[] = [];
-	const pendingOvertimeIn: AttendanceEntryWithDate[] = [];
 
 	for (const entry of sorted) {
 		if (entry.type === 'regular_in') {
 			pendingRegularIn.push(entry);
 		} else if (entry.type === 'regular_out' && pendingRegularIn.length > 0) {
 			pendingRegularIn.shift();
-		} else if (entry.type === 'overtime_in') {
-			pendingOvertimeIn.push(entry);
-		} else if (entry.type === 'overtime_out' && pendingOvertimeIn.length > 0) {
-			pendingOvertimeIn.shift();
 		}
 	}
 
-	return pendingRegularIn.length > 0 || pendingOvertimeIn.length > 0;
+	return pendingRegularIn.length > 0;
 }
 
 export function TodayAttendance() {

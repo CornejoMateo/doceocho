@@ -271,3 +271,12 @@ TO authenticated
 USING (
     public.can_view('calendar.appointments')
 );
+
+DROP POLICY IF EXISTS "attendance_schedules select by view" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules select by view"
+ON public.attendance_schedules
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('employees.fichajes')
+);

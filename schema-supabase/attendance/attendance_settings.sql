@@ -3,14 +3,28 @@ create table public.attendance_settings (
   created_at timestamp with time zone not null default now(),
   tolerance_quantity_minutes bigint null,
   square_meters bigint null,
-  default_check_in_time text null,
-  default_check_out_time text null,
   price_hour numeric null,
-  price_hour_overtime numeric null,
+  price_hour_50 numeric null,
+  price_hour_100 numeric null,
   target_latitude numeric null,
   target_longitude numeric null,
   constraint attendance_settings_pkey primary key (id)
 ) TABLESPACE pg_default;
+
+alter table public.attendance_settings drop column if exists default_check_in_time;
+alter table public.attendance_settings drop column if exists default_check_out_time;
+
+-- Rename legacy "overtime" column and add the al-100 tier (idempotent on an already-deployed table).
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'attendance_settings' AND column_name = 'price_hour_overtime'
+  ) THEN
+    ALTER TABLE public.attendance_settings RENAME COLUMN price_hour_overtime TO price_hour_50;
+  END IF;
+END $$;
+alter table public.attendance_settings add column if not exists price_hour_100 numeric null;
 
 CREATE POLICY "Attendance settings select"
 ON public.attendance_settings
@@ -71,3 +85,12 @@ USING (
           AND u.role = 'Admin'
     )
 );
+
+-- Geofence-only view for all authenticated users, bypassing the Admin-only RLS above.
+CREATE OR REPLACE VIEW public.attendance_geofence AS
+SELECT square_meters, target_latitude, target_longitude
+FROM public.attendance_settings
+WHERE id = 1;
+
+REVOKE ALL ON public.attendance_geofence FROM PUBLIC, anon;
+GRANT SELECT ON public.attendance_geofence TO authenticated;

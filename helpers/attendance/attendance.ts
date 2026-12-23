@@ -4,10 +4,6 @@ export function getEntryTypeLabel(type: string): string {
 			return 'Entrada';
 		case 'regular_out':
 			return 'Salida';
-		case 'overtime_in':
-			return 'Entrada (HE)';
-		case 'overtime_out':
-			return 'Salida (HE)';
 		default:
 			return type;
 	}
@@ -19,10 +15,6 @@ export function getEntryTypeColor(type: string): string {
 			return 'text-green-500 dark:text-green-400';
 		case 'regular_out':
 			return 'text-red-500 dark:text-red-400';
-		case 'overtime_in':
-			return 'text-blue-500 dark:text-blue-400';
-		case 'overtime_out':
-			return 'text-orange-500 dark:text-orange-400';
 		default:
 			return 'text-muted-foreground';
 	}

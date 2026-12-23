@@ -44,9 +44,12 @@ const mockSettlements = [
 		month: 6,
 		amount: 160000,
 		number_hours: 160,
-		number_overtime_hours: 10,
+		number_hours_50: 10,
+		number_hours_100: 2,
 		price_hour: 1000,
-		price_overtime_hour: 1500,
+		price_hour_50: 1500,
+		price_hour_100: 2000,
+		adjustment_percent: 0,
 		created_at: '2026-07-01T00:00:00Z',
 	},
 	{
@@ -57,9 +60,12 @@ const mockSettlements = [
 		month: 6,
 		amount: 140000,
 		number_hours: 140,
-		number_overtime_hours: 0,
+		number_hours_50: 0,
+		number_hours_100: 0,
 		price_hour: 1000,
-		price_overtime_hour: 1500,
+		price_hour_50: 1500,
+		price_hour_100: 2000,
+		adjustment_percent: -10,
 		created_at: '2026-07-01T00:00:00Z',
 	},
 ];
@@ -122,9 +128,41 @@ describe('SettlementsListTab', () => {
 		});
 
 		expect(screen.getByText(/160\.00h normales/)).toBeInTheDocument();
-		expect(screen.getByText(/10\.00h extras/)).toBeInTheDocument();
+		expect(screen.getByText(/10\.00h al 50%/)).toBeInTheDocument();
+		expect(screen.getByText(/2\.00h al 100%/)).toBeInTheDocument();
 		expect(screen.getAllByText(/\$1000\/h/).length).toBeGreaterThanOrEqual(1);
-		expect(screen.getAllByText(/\$1500\/h extra/).length).toBeGreaterThanOrEqual(1);
+		expect(screen.getAllByText(/\$1500\/h al 50%/).length).toBeGreaterThanOrEqual(1);
+		expect(screen.getAllByText(/\$2000\/h al 100%/).length).toBeGreaterThanOrEqual(1);
+	});
+
+	it('shows the adjustment percent when non-zero', async () => {
+		(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
+			data: mockSettlements,
+			error: null,
+		});
+
+		render(<SettlementsListTab />);
+
+		await waitFor(() => {
+			expect(screen.getByText('María García')).toBeInTheDocument();
+		});
+
+		expect(screen.getByText(/Ajuste: -10%/)).toBeInTheDocument();
+	});
+
+	it('does not show the adjustment line when it is zero', async () => {
+		(getMonthlySettlementsByMonth as jest.Mock).mockResolvedValue({
+			data: [mockSettlements[0]],
+			error: null,
+		});
+
+		render(<SettlementsListTab />);
+
+		await waitFor(() => {
+			expect(screen.getByText('Juan Pérez')).toBeInTheDocument();
+		});
+
+		expect(screen.queryByText(/Ajuste:/)).not.toBeInTheDocument();
 	});
 
 	it('shows error toast on fetch failure', async () => {
