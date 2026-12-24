@@ -9,6 +9,16 @@ import { roundToTwoDecimals } from '@/utils/formats-money';
 const NO_DATA_LABEL = 'Sin dato';
 const PERCEPTION_FALLBACK_LABEL = 'Percepción';
 
+/** Text-only format for a party cell: "Razón social (secundario)", or just the primary line. */
+function partyText(
+	primary: string | null,
+	secondary?: string | null,
+	fallback: string = NO_DATA_LABEL
+): string {
+	if (!primary) return fallback;
+	return secondary ? `${primary} (${secondary})` : primary;
+}
+
 /** 'YYYY-MM-DD' to a UTC-midnight Date: a real Excel date cell, independent of the browser's timezone. */
 function dateOnlyToDate(v: string): Date {
 	const [y, m, d] = v.split('-').map(Number);
@@ -80,7 +90,12 @@ export function incomeExpenseColumns(
 				]
 			: []),
 		{ key: 'voucher', label: 'Comprobante', align: 'center', accessor: voucherCell },
-		{ key: 'party', label: partyLabel, align: 'center', accessor: (e) => e.party_name },
+		{
+			key: 'party',
+			label: partyLabel,
+			align: 'center',
+			accessor: (e) => partyText(e.party_name, e.party_secondary_name),
+		},
 		{
 			key: 'work',
 			label: 'Obra',
@@ -138,7 +153,8 @@ export function collectionPaymentColumns(
 						key: 'party',
 						label: partyLabel,
 						align: 'center' as const,
-						accessor: (e: CollectionPaymentEntry) => e.party_name || NO_DATA_LABEL,
+						accessor: (e: CollectionPaymentEntry) =>
+							partyText(e.party_name, e.party_secondary_name),
 					},
 				]),
 		{
@@ -184,7 +200,7 @@ export function pendingExpenseColumns(): ExportColumn<PendingExpense>[] {
 			key: 'supplier',
 			label: 'Proveedor',
 			align: 'center',
-			accessor: (e) => e.supplier_name || 'Sin proveedor',
+			accessor: (e) => partyText(e.supplier_name, e.supplier_secondary_name, 'Sin proveedor'),
 		},
 		{
 			key: 'date',

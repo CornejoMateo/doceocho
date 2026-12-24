@@ -133,7 +133,10 @@ export function IncomeExpenseTab({
 
 	const deleteDescription = (() => {
 		if (!state.entryToDelete) return '';
-		const base = `Se eliminará el ${entityLabel} de ${state.entryToDelete.party_name} por ${formatCurrency(state.entryToDelete.total_amount)}.`;
+		const partyLabel = state.entryToDelete.party_secondary_name
+			? `${state.entryToDelete.party_name} (${state.entryToDelete.party_secondary_name})`
+			: state.entryToDelete.party_name;
+		const base = `Se eliminará el ${entityLabel} de ${partyLabel} por ${formatCurrency(state.entryToDelete.total_amount)}.`;
 		if (!cascadeDeleteWarning) return `${base} Esta acción no se puede deshacer.`;
 		return base;
 	})();

@@ -6,6 +6,11 @@ export function workTitle(w: WorkWithProgress): string {
 }
 
 export function workClient(w: WorkWithProgress): string {
+	if (w.client_display_name) {
+		return w.client_secondary_name
+			? `${w.client_display_name} (${w.client_secondary_name})`
+			: w.client_display_name;
+	}
 	const name = w.client_name ?? w.clients?.name ?? '';
 	const last = w.client_last_name ?? w.clients?.last_name ?? '';
 	return `${name} ${last}`.replace(/\s+/g, ' ').trim();

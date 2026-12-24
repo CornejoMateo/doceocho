@@ -238,7 +238,13 @@ export function CollectionPaymentTab({
 					state.entryToDelete
 						? state.hideParty
 							? `Se eliminará el ${entityLabel} por ${formatCurrency(state.entryToDelete.amount)}. Esta acción no se puede deshacer.`
-							: `Se eliminará el ${entityLabel} de ${state.entryToDelete.party_name ?? `sin ${partyLabel.toLowerCase()} asignado`} por ${formatCurrency(state.entryToDelete.amount)}. Esta acción no se puede deshacer.`
+							: `Se eliminará el ${entityLabel} de ${
+									state.entryToDelete.party_name
+										? state.entryToDelete.party_secondary_name
+											? `${state.entryToDelete.party_name} (${state.entryToDelete.party_secondary_name})`
+											: state.entryToDelete.party_name
+										: `sin ${partyLabel.toLowerCase()} asignado`
+								} por ${formatCurrency(state.entryToDelete.amount)}. Esta acción no se puede deshacer.`
 						: ''
 				}
 				confirmText="Eliminar"

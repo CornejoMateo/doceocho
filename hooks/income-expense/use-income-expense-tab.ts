@@ -82,6 +82,8 @@ export type IncomeExpenseEntry = {
 	work_name: string | null;
 	party_id: number | null;
 	party_name: string;
+	// Secondary line: Apellido Nombre (client) or Nombre (supplier), shown only when party_name is a business_name.
+	party_secondary_name?: string | null;
 	category_id: number | null;
 	category_name: string;
 	description: string | null;
@@ -314,7 +316,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			if (search) {
 				const term = search.trim().toLowerCase();
 				const haystack =
-					`${entry.voucher_number ?? ''} ${entry.description ?? ''} ${entry.party_name}`.toLowerCase();
+					`${entry.voucher_number ?? ''} ${entry.description ?? ''} ${entry.party_name} ${entry.party_secondary_name ?? ''}`.toLowerCase();
 				if (term && !haystack.includes(term)) return false;
 			}
 			return true;

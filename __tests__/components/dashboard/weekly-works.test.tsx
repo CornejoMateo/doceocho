@@ -28,6 +28,8 @@ const works = [
 		address: 'Av. Siempre Viva 123',
 		client_name: 'Juan',
 		client_last_name: 'Perez',
+		client_display_name: 'Perez Juan',
+		client_secondary_name: null,
 		created_at: '2026-06-15',
 	},
 ];
@@ -55,7 +57,7 @@ describe('WeeklyWorks', () => {
 		expect(screen.getByText('Obra Centro')).toBeInTheDocument();
 		expect(screen.getByText('CABA')).toBeInTheDocument();
 		expect(screen.getByText('Av. Siempre Viva 123')).toBeInTheDocument();
-		expect(screen.getByText('Cliente: Perez, Juan')).toBeInTheDocument();
+		expect(screen.getByText('Perez Juan')).toBeInTheDocument();
 	});
 
 	it('shows the loading message while loading', () => {

@@ -38,6 +38,8 @@ export type CollectionPaymentEntry = {
 	work_name: string | null;
 	party_id: number | null;
 	party_name: string | null;
+	// Secondary line: Apellido Nombre (client), shown only when party_name is a business_name.
+	party_secondary_name?: string | null;
 	category_id: number | null;
 	category_name: string | null;
 	description: string | null;
@@ -295,7 +297,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 			if (search) {
 				const term = search.trim().toLowerCase();
 				const haystack =
-					`${entry.receipt_number ?? ''} ${entry.description ?? ''} ${entry.party_name ?? ''}`.toLowerCase();
+					`${entry.receipt_number ?? ''} ${entry.description ?? ''} ${entry.party_name ?? ''} ${entry.party_secondary_name ?? ''}`.toLowerCase();
 				if (term && !haystack.includes(term)) return false;
 			}
 			return true;

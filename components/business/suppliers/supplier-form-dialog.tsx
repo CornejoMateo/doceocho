@@ -82,10 +82,10 @@ export function SupplierFormDialog({
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (isSubmitting) return;
-		if (!name.trim()) {
+		if (!businessName.trim()) {
 			toast({
 				title: 'Datos incompletos',
-				description: 'Completá el nombre del proveedor.',
+				description: 'Completá la razón social del proveedor.',
 				variant: 'destructive',
 			});
 			return;
@@ -158,22 +158,23 @@ export function SupplierFormDialog({
 
 				<form onSubmit={handleSubmit} className="space-y-4">
 					<div className="space-y-2">
-						<Label htmlFor="supplier-name">Nombre comercial *</Label>
+						<Label htmlFor="supplier-business-name">Razón social *</Label>
 						<Input
-							id="supplier-name"
-							value={name}
-							onChange={(e) => setName(e.target.value)}
+							id="supplier-business-name"
+							value={businessName}
+							onChange={(e) => setBusinessName(e.target.value)}
 							maxLength={SUPPLIER_NAME_MAX_LENGTH}
 							required
 						/>
 					</div>
 
 					<div className="space-y-2">
-						<Label htmlFor="supplier-business-name">Razón social</Label>
+						<Label htmlFor="supplier-name">Nombre comercial (opcional)</Label>
 						<Input
-							id="supplier-business-name"
-							value={businessName}
-							onChange={(e) => setBusinessName(e.target.value)}
+							id="supplier-name"
+							value={name}
+							onChange={(e) => setName(e.target.value)}
+							maxLength={SUPPLIER_NAME_MAX_LENGTH}
 						/>
 					</div>
 

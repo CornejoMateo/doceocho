@@ -5,6 +5,7 @@ import { Work } from '@/lib/works/works';
 import { Building2 } from 'lucide-react';
 import { formatCreatedAt } from '@/utils/format-date';
 import { useRouter } from 'next/navigation';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 export function WeeklyWorks() {
 	const router = useRouter();
@@ -57,10 +58,12 @@ export function WeeklyWorks() {
 									<p className="text-xs text-muted-foreground truncate">{work.address}</p>
 								)}
 
-								{work.client_name && work.client_last_name && (
-									<p className="text-xs text-muted-foreground truncate">
-										Cliente: {work.client_last_name}, {work.client_name}
-									</p>
+								{work.client_display_name && (
+									<TwoLineName
+										primary={work.client_display_name}
+										secondary={work.client_secondary_name}
+										className="text-xs text-muted-foreground truncate"
+									/>
 								)}
 
 								{work.created_at && (

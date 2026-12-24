@@ -30,6 +30,7 @@ import { PaymentForm } from '@/components/business/suppliers/payment-form';
 import { DeletePurchaseDialog } from '@/components/business/suppliers/delete-purchase-dialog';
 import { DeletePaymentDialog } from '@/components/business/suppliers/delete-payment-dialog';
 import type { Work } from '@/lib/works/works';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 export { purchaseStatus };
 export type { PurchaseStatus };
@@ -39,6 +40,7 @@ type TabValue = 'pending' | 'paid';
 interface SupplierDetailsDialogProps {
 	supplierId: number | null;
 	supplierName: string;
+	supplierSecondaryName?: string | null;
 	supplierPaymentTermsDays: number | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -48,6 +50,7 @@ interface SupplierDetailsDialogProps {
 export function SupplierDetailsDialog({
 	supplierId,
 	supplierName,
+	supplierSecondaryName,
 	supplierPaymentTermsDays,
 	open,
 	onOpenChange,
@@ -216,7 +219,13 @@ export function SupplierDetailsDialog({
 					<>
 						<DialogHeader>
 							<div className="flex items-center justify-between gap-2">
-								<DialogTitle className="min-w-0 truncate">{supplierName}</DialogTitle>
+								<DialogTitle className="min-w-0 truncate" asChild>
+									<TwoLineName
+										primary={supplierName}
+										secondary={supplierSecondaryName}
+										className="min-w-0 truncate"
+									/>
+								</DialogTitle>
 								<Button
 									variant="ghost"
 									size="icon"

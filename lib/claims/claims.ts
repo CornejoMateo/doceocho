@@ -1,10 +1,12 @@
 import { getSupabaseClient } from '../supabase-client';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export type Claim = {
 	id: number;
 	created_at?: string;
 	client_id?: number | null;
 	client_name?: string | null;
+	client_secondary_name?: string | null;
 	client_phone?: string | null;
 	work_zone?: string | null;
 	work_locality?: string | null;
@@ -26,18 +28,18 @@ type ClaimRowWithClient = Claim & {
 		name?: string | null;
 		last_name?: string | null;
 		phone_number?: string | null;
+		business_name?: string | null;
 	} | null;
 };
 
 // function to map claim row with client data to claim with client_name and client_phone
 function mapClaim(row: ClaimRowWithClient): Claim {
-	const firstName = row.clients?.name?.trim() || '';
-	const lastName = row.clients?.last_name?.trim() || '';
-	const fullName = `${firstName} ${lastName}`.trim();
+	const linkedName = row.clients ? getClientDisplayName(row.clients) : '';
 
 	return {
 		...row,
-		client_name: row.client_name || fullName || null,
+		client_name: row.client_name || linkedName || null,
+		client_secondary_name: row.clients ? getClientSecondaryName(row.clients) : null,
 		client_phone: row.client_phone || row.clients?.phone_number || null,
 	};
 }
@@ -46,7 +48,7 @@ export async function listClaims(): Promise<{ data: Claim[] | null; error: any }
 	const supabase = getSupabaseClient();
 	const { data, error } = await supabase
 		.from(TABLE)
-		.select('*, clients:client_id(name, last_name, phone_number)')
+		.select('*, clients:client_id(name, last_name, phone_number, business_name)')
 		.order('date', { ascending: false })
 		.order('created_at', { ascending: false });
 
@@ -61,7 +63,7 @@ export async function getClaimById(id: number): Promise<{ data: Claim | null; er
 	const supabase = getSupabaseClient();
 	const { data, error } = await supabase
 		.from(TABLE)
-		.select('*, clients:client_id(name, last_name, phone_number)')
+		.select('*, clients:client_id(name, last_name, phone_number, business_name)')
 		.eq('id', id)
 		.single();
 

@@ -1,0 +1,47 @@
+import * as React from 'react';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
+import { getSupplierDisplayName, getSupplierSecondaryName } from '@/lib/suppliers/display-name';
+import type { ClientNameFields } from '@/lib/clients/display-name';
+import type { SupplierNameFields } from '@/lib/suppliers/display-name';
+
+interface TwoLineNameProps extends React.HTMLAttributes<HTMLDivElement> {
+	primary: string;
+	secondary?: string | null;
+}
+
+// Single shared two-line display: primary (bold) + secondary (muted, text-sm) below, or one line when no secondary.
+// Spreads ...rest onto the root div so it also works as a Radix `asChild` target (e.g. inside DialogTitle).
+export function TwoLineName({ primary, secondary, className, ...rest }: TwoLineNameProps) {
+	return (
+		<div className={className} {...rest}>
+			{/* No color here: inherits from the wrapper so callers (e.g. overdue red) still apply. */}
+			<div className="font-semibold">{primary}</div>
+			{secondary && <div className="text-sm text-muted-foreground">{secondary}</div>}
+		</div>
+	);
+}
+
+// Convenience wrapper for call sites that still hold the raw client fields.
+export function ClientDisplay({ className, ...client }: ClientNameFields & { className?: string }) {
+	return (
+		<TwoLineName
+			primary={getClientDisplayName(client)}
+			secondary={getClientSecondaryName(client)}
+			className={className}
+		/>
+	);
+}
+
+// Convenience wrapper for call sites that still hold the raw supplier fields.
+export function SupplierDisplay({
+	className,
+	...supplier
+}: SupplierNameFields & { className?: string }) {
+	return (
+		<TwoLineName
+			primary={getSupplierDisplayName(supplier)}
+			secondary={getSupplierSecondaryName(supplier)}
+			className={className}
+		/>
+	);
+}

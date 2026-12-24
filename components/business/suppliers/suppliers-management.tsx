@@ -22,7 +22,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/components/provider/auth-provider';
 import { useSuppliers } from '@/hooks/suppliers/use-suppliers';
 import { Supplier, deleteSupplier, updateSupplier } from '@/lib/suppliers/suppliers';
-import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
+import { getSupplierDisplayName, getSupplierSecondaryName } from '@/lib/suppliers/display-name';
 import {
 	getSuppliersAccountsSummary,
 	type SupplierAccountSummary,
@@ -66,6 +66,7 @@ export function SuppliersManagement() {
 	const [selectedSupplier, setSelectedSupplier] = useState<{
 		id: number;
 		name: string;
+		secondaryName: string | null;
 		paymentTermsDays: number | null;
 	} | null>(null);
 
@@ -337,6 +338,7 @@ export function SuppliersManagement() {
 								setSelectedSupplier({
 									id: supplier.id,
 									name: getSupplierDisplayName(supplier),
+									secondaryName: getSupplierSecondaryName(supplier),
 									paymentTermsDays: supplier.payment_terms_days,
 								})
 							}
@@ -376,6 +378,7 @@ export function SuppliersManagement() {
 				<SupplierDetailsDialog
 					supplierId={selectedSupplier?.id ?? null}
 					supplierName={selectedSupplier?.name ?? ''}
+					supplierSecondaryName={selectedSupplier?.secondaryName ?? null}
 					supplierPaymentTermsDays={selectedSupplier?.paymentTermsDays ?? null}
 					open={!!selectedSupplier}
 					onOpenChange={handleSupplierDetailsOpenChange}

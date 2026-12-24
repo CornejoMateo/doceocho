@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../supabase-client';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export type Event = {
 	id: number;
@@ -10,6 +11,8 @@ export type Event = {
 	description?: string | null;
 	client_id?: number | null;
 	client_name?: string | null;
+	// Set only when client_id is linked: business_name-aware display name + secondary line.
+	client_secondary_name?: string | null;
 	status?: string | null;
 	is_overdue?: boolean;
 	remember?: boolean;
@@ -29,7 +32,7 @@ export async function listEvents(): Promise<{ data: Event[] | null; error: any }
 			.select(
 				`
 				*,
-				clients:client_id (name, last_name)
+				clients:client_id (name, last_name, business_name)
 			`
 			)
 			.order('created_at', { ascending: true });
@@ -41,9 +44,8 @@ export async function listEvents(): Promise<{ data: Event[] | null; error: any }
 
 		const eventsWithClientName = (data ?? []).map((event: any) => ({
 			...event,
-			client_name: event.clients
-				? [event.clients.last_name, event.clients.name].filter(Boolean).join(' ')
-				: event.client_name,
+			client_name: event.clients ? getClientDisplayName(event.clients) : event.client_name,
+			client_secondary_name: event.clients ? getClientSecondaryName(event.clients) : null,
 		}));
 
 		return { data: eventsWithClientName, error: null };

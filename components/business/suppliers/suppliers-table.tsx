@@ -16,7 +16,8 @@ import { Card } from '@/components/ui/card';
 import { Edit, Ban, RotateCcw, Trash2 } from 'lucide-react';
 import { AddressLink } from '@/components/ui/address-link';
 import { Supplier } from '@/lib/suppliers/suppliers';
-import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
+import { getSupplierDisplayName, getSupplierSecondaryName } from '@/lib/suppliers/display-name';
+import { TwoLineName } from '@/components/ui/two-line-name';
 import { isValidEmail, formatCuit, getWhatsappUrl } from '@/lib/suppliers/validation';
 import { SUPPLIER_LABELS } from '@/constants/suppliers/suppliers';
 import type { SupplierAccountSummary } from '@/lib/suppliers/account-summary';
@@ -212,10 +213,11 @@ export function SuppliersTable({
 									onKeyDown={(e) => handleRowKeyDown(e, s)}
 								>
 									<TableCell>
-										<div className="font-medium text-center">{getSupplierDisplayName(s)}</div>
-										{s.business_name?.trim() && (
-											<div className="text-xs text-muted-foreground text-center">{s.name}</div>
-										)}
+										<TwoLineName
+											primary={getSupplierDisplayName(s)}
+											secondary={getSupplierSecondaryName(s)}
+											className="text-center"
+										/>
 									</TableCell>
 									<TableCell className="text-center">
 										{s.tax_id ? formatCuit(s.tax_id) : dash}
@@ -256,12 +258,10 @@ export function SuppliersTable({
 						onKeyDown={(e) => handleRowKeyDown(e, s)}
 					>
 						<div className="flex items-start justify-between gap-2">
-							<div>
-								<div className="font-medium">{getSupplierDisplayName(s)}</div>
-								{s.business_name?.trim() && (
-									<div className="text-xs text-muted-foreground">{s.name}</div>
-								)}
-							</div>
+							<TwoLineName
+								primary={getSupplierDisplayName(s)}
+								secondary={getSupplierSecondaryName(s)}
+							/>
 							{badge(s)}
 						</div>
 						<dl className="space-y-1 text-sm">

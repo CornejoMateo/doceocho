@@ -50,7 +50,7 @@ describe('useWorkChecklistData', () => {
 		});
 		expect(result.current.clientData).toEqual({
 			id: 5,
-			name: 'Juan Perez',
+			name: 'Perez Juan',
 			phone_number: '123456789',
 		});
 		expect(result.current.checklists).toHaveLength(1);
@@ -107,7 +107,7 @@ describe('useWorkChecklistData', () => {
 
 		expect(result.current.clientData).toEqual({
 			id: 5,
-			name: '',
+			name: 'Cliente sin nombre',
 			phone_number: '123',
 		});
 	});

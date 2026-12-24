@@ -57,6 +57,10 @@ export async function createClient(
 	client: Omit<Client, 'id' | 'created_at'>,
 	supabaseClient?: SupabaseClient
 ): Promise<{ data: Client | null; error: any }> {
+	// Razón social is the only required identity field; name/last_name are optional.
+	if (!client.business_name?.trim()) {
+		return { data: null, error: { message: 'La razón social es obligatoria' } };
+	}
 	const supabase = supabaseClient ?? getSupabaseClient();
 	const payload = {
 		...client,
@@ -73,6 +77,10 @@ export async function updateClient(
 	id: number,
 	changes: Partial<Client>
 ): Promise<{ data: Client | null; error: any }> {
+	// If business_name is part of this update, it can't be cleared out.
+	if ('business_name' in changes && !changes.business_name?.trim()) {
+		return { data: null, error: { message: 'La razón social es obligatoria' } };
+	}
 	const supabase = getSupabaseClient();
 	const payload = { ...changes };
 	if ('identity_number' in payload) {

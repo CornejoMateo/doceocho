@@ -23,6 +23,7 @@ export type BudgetWithWorkAndClient = BudgetWithWork & {
 		id: number;
 		name?: string | null;
 		last_name?: string | null;
+		business_name?: string | null;
 	} | null;
 };
 

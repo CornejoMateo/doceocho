@@ -17,6 +17,20 @@ export function getClientSecondaryName(client: ClientNameFields): string | null 
 	return fullName(client) || null;
 }
 
+// Single-line format for text-only surfaces (PDF, Excel, calendar, plain lists): "Razón social (Apellido Nombre)".
+export function getClientTextFormat(client: ClientNameFields): string {
+	const primary = getClientDisplayName(client);
+	const secondary = getClientSecondaryName(client);
+	return secondary ? `${primary} (${secondary})` : primary;
+}
+
+// Email/WhatsApp greetings address the person ("Nombre Apellido"), but name/last_name are optional:
+// fall back to razón social, then to a generic placeholder, when there is no personal name.
+export function getClientEmailGreeting(client: ClientNameFields): string {
+	const personal = [client.name, client.last_name].filter(Boolean).join(' ').trim();
+	return personal || client.business_name?.trim() || 'Cliente';
+}
+
 export function getClientSearchKeywords(client: ClientNameFields): string[] {
 	const nameFirst = [client.name, client.last_name].filter(Boolean).join(' ').trim();
 	const lastFirst = [client.last_name, client.name].filter(Boolean).join(' ').trim();

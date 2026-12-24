@@ -4,6 +4,7 @@ import { ChecklistItem, deleteChecklist } from '@/lib/checklists/checklists';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { getLocalDate } from '@/utils/format-date';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export type Work = {
 	id: number;
@@ -14,6 +15,9 @@ export type Work = {
 	client_id?: number | null;
 	client_name?: string | null;
 	client_last_name?: string | null;
+	// Display name (business_name primary or Apellido Nombre) and secondary line, set alongside client_name/client_last_name.
+	client_display_name?: string | null;
+	client_secondary_name?: string | null;
 	status?: string | null;
 	completion_date?: string | null;
 	architect?: string | null;
@@ -25,6 +29,7 @@ export type Work = {
 	clients?: {
 		name: string;
 		last_name: string;
+		business_name?: string | null;
 	} | null;
 };
 
@@ -57,7 +62,7 @@ export async function listWorks(): Promise<{ data: Work[] | null; error: any }> 
 			.select(
 				`
 					*,
-					clients:client_id (name, last_name)
+					clients:client_id (name, last_name, business_name)
 				`
 			)
 			.order('created_at', { ascending: false });
@@ -75,9 +80,10 @@ export async function listWorks(): Promise<{ data: Work[] | null; error: any }> 
 			...work,
 			client_name: work.clients?.name || null,
 			client_last_name: work.clients?.last_name || null,
+			client_display_name: work.clients ? getClientDisplayName(work.clients) : null,
+			client_secondary_name: work.clients ? getClientSecondaryName(work.clients) : null,
 		}));
 
-		console.log('Obras con nombres de clientes:', worksWithClientNames);
 		return { data: worksWithClientNames, error: null };
 	} catch (error) {
 		console.error('Error inesperado en listWorks:', error);
@@ -95,7 +101,7 @@ export async function getWorkById(id: number): Promise<{ data: Work | null; erro
 		.select(
 			`
 				*,
-				clients:client_id (name, last_name)
+				clients:client_id (name, last_name, business_name)
 			`
 		)
 		.eq('id', id)
@@ -104,6 +110,8 @@ export async function getWorkById(id: number): Promise<{ data: Work | null; erro
 	if (data && data.clients) {
 		data.client_name = data.clients.name;
 		data.client_last_name = data.clients.last_name;
+		data.client_display_name = getClientDisplayName(data.clients);
+		data.client_secondary_name = getClientSecondaryName(data.clients);
 	}
 
 	return { data, error };
@@ -307,7 +315,7 @@ export async function updateWorkGeneralNote(
 			.select(
 				`
         *,
-        clients:client_id (name, last_name)
+        clients:client_id (name, last_name, business_name)
       `
 			)
 			.single();
@@ -321,6 +329,8 @@ export async function updateWorkGeneralNote(
 		if (data && data.clients) {
 			data.client_name = data.clients.name;
 			data.client_last_name = data.clients.last_name;
+			data.client_display_name = getClientDisplayName(data.clients);
+			data.client_secondary_name = getClientSecondaryName(data.clients);
 		}
 
 		return { data, error: null };
@@ -356,7 +366,7 @@ export async function getWorksThisWeek(): Promise<{ data: Work[] | null; error: 
 		.select(
 			`
 			*,
-			clients:client_id (name, last_name)
+			clients:client_id (name, last_name, business_name)
 		`
 		)
 		.gte('created_at', startOfWeekUTC.toISOString())
@@ -370,6 +380,8 @@ export async function getWorksThisWeek(): Promise<{ data: Work[] | null; error: 
 		...work,
 		client_name: work.clients?.name || null,
 		client_last_name: work.clients?.last_name || null,
+		client_display_name: work.clients ? getClientDisplayName(work.clients) : null,
+		client_secondary_name: work.clients ? getClientSecondaryName(work.clients) : null,
 	}));
 
 	return { data: worksWithClientNames, error: null };

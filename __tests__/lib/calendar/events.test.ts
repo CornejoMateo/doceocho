@@ -19,7 +19,7 @@ describe('lib/calendar/events', () => {
 		const res = await listEvents();
 
 		expect(res.error).toBeNull();
-		expect(res.data).toEqual([{ id: 1, date: '2023-01-01' }]);
+		expect(res.data).toEqual([{ id: 1, date: '2023-01-01', client_secondary_name: null }]);
 		expect(mockSupabase.from).toHaveBeenCalledWith('events');
 	});
 

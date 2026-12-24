@@ -81,6 +81,7 @@ function cleanLabel(value: string | null | undefined): string {
 }
 
 function clientFullName(w: WorkWithProgress): string {
+	if (w.client_display_name) return w.client_display_name;
 	const name = w.client_name ?? w.clients?.name ?? '';
 	const last = w.client_last_name ?? w.clients?.last_name ?? '';
 	return `${name} ${last}`.replace(/\s+/g, ' ').trim();
@@ -217,6 +218,8 @@ export function applyWorkFilters(
 				w.client_last_name,
 				w.clients?.name,
 				w.clients?.last_name,
+				w.clients?.business_name,
+				w.client_secondary_name,
 				w.name,
 			];
 			if (!hay.some((h) => normalizeText(h).includes(search))) return false;

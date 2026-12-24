@@ -67,7 +67,7 @@ describe('SupplierFormDialog', () => {
 			expect(screen.queryByText('Para cambiar el estado usá el botón de la lista.')).toBeNull();
 		});
 
-		it('shows a toast and does not save when the name is empty', () => {
+		it('shows a toast and does not save when razón social is empty', () => {
 			setup();
 			submit();
 			expect(mockToast).toHaveBeenCalledWith(
@@ -78,7 +78,7 @@ describe('SupplierFormDialog', () => {
 
 		it('rejects a CUIT that does not have 11 digits', () => {
 			setup();
-			type(/Nombre comercial/, 'X');
+			type(/Razón social/, 'X');
 			type('CUIT', '30-1234');
 			submit();
 			expect(mockToast).toHaveBeenCalledWith(
@@ -89,14 +89,14 @@ describe('SupplierFormDialog', () => {
 
 		it('creates with trimmed values, null optionals, digits-only CUIT and is_active true', async () => {
 			const { onSaved } = setup();
-			type(/Nombre comercial/, '  Nuevo Prov  ');
+			type(/Razón social/, '  Nuevo Prov  ');
 			type('CUIT', '30-71234567-8');
 			type(/Condición de pago/, '45');
 			submit();
 			await waitFor(() => expect(onSaved).toHaveBeenCalled());
 			expect(createSupplier).toHaveBeenCalledWith({
-				name: 'Nuevo Prov',
-				business_name: null,
+				name: '',
+				business_name: 'Nuevo Prov',
 				tax_id: '30712345678',
 				whatsapp: null,
 				email: null,
@@ -112,7 +112,7 @@ describe('SupplierFormDialog', () => {
 
 		it('sends payment_terms_days null when empty and is_active false when the switch is off', async () => {
 			const { onSaved } = setup();
-			type(/Nombre comercial/, 'A');
+			type(/Razón social/, 'A');
 			fireEvent.click(screen.getByRole('switch'));
 			submit();
 			await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -123,7 +123,7 @@ describe('SupplierFormDialog', () => {
 
 		it('trims WhatsApp without validating it', async () => {
 			const { onSaved } = setup();
-			type(/Nombre comercial/, 'A');
+			type(/Razón social/, 'A');
 			type('WhatsApp', '  5491112345678 ');
 			submit();
 			await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -168,7 +168,7 @@ describe('SupplierFormDialog', () => {
 				error: { message: 'duplicate key ... "suppliers_tax_id_unique_idx"' },
 			});
 			const { onSaved } = setup();
-			type(/Nombre comercial/, 'A');
+			type(/Razón social/, 'A');
 			submit();
 			await waitFor(() =>
 				expect(mockToast).toHaveBeenCalledWith(
@@ -185,7 +185,7 @@ describe('SupplierFormDialog', () => {
 			(createSupplier as jest.Mock).mockResolvedValue({ data: null, error: { message: 'x' } });
 			(translateError as jest.Mock).mockReturnValueOnce('Error traducido');
 			const { onSaved } = setup();
-			type(/Nombre comercial/, 'A');
+			type(/Razón social/, 'A');
 			submit();
 			await waitFor(() =>
 				expect(mockToast).toHaveBeenCalledWith(
@@ -207,7 +207,7 @@ describe('SupplierFormDialog', () => {
 		it('handles thrown errors', async () => {
 			(createSupplier as jest.Mock).mockRejectedValue(new Error('network'));
 			const { onSaved } = setup();
-			type(/Nombre comercial/, 'A');
+			type(/Razón social/, 'A');
 			submit();
 			await waitFor(() =>
 				expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }))
@@ -220,7 +220,7 @@ describe('SupplierFormDialog', () => {
 		let resolve: (v: any) => void = () => {};
 		(createSupplier as jest.Mock).mockImplementation(() => new Promise((r) => (resolve = r)));
 		const { onOpenChange } = setup();
-		type(/Nombre comercial/, 'A');
+		type(/Razón social/, 'A');
 		submit();
 		await waitFor(() => expect(screen.getByText('Guardando...')).toBeDisabled());
 		expect(screen.getByText('Cancelar')).toBeDisabled();

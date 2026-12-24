@@ -3,10 +3,11 @@
 import { createClient as createClientDb, createClientFolder } from '@/lib/clients/clients';
 import { getServerSupabaseClient } from '@/lib/get-server-supabase-client';
 import { sendClientCreatedNotification } from '@/actions/push/send-client-notification';
+import { getClientTextFormat } from '@/lib/clients/display-name';
 
 export async function createClientAction(clientData: {
-	name: string;
-	last_name: string;
+	name?: string | null;
+	last_name?: string | null;
 	email?: string | null;
 	phone_number?: string | null;
 	locality?: string | null;
@@ -20,12 +21,17 @@ export async function createClientAction(clientData: {
 	payer_phone_number?: string | null;
 }) {
 	try {
-		const name = clientData.name?.trim();
-		if (!name) {
-			return { success: false, error: 'El nombre es obligatorio' };
+		const businessName = clientData.business_name?.trim();
+		if (!businessName) {
+			return { success: false, error: 'La razón social es obligatoria' };
 		}
 
-		const payload = { ...clientData, name };
+		const payload = {
+			...clientData,
+			name: clientData.name?.trim() || '',
+			last_name: clientData.last_name?.trim() || '',
+			business_name: businessName,
+		};
 
 		const supabase = await getServerSupabaseClient();
 
@@ -50,7 +56,7 @@ export async function createClientAction(clientData: {
 			const { after } = await import('next/server');
 			after(async () => {
 				try {
-					await sendClientCreatedNotification(supabase, payload.name, clientData.last_name);
+					await sendClientCreatedNotification(supabase, getClientTextFormat(payload));
 				} catch (error: any) {
 					console.error('Failed to send client notification:', error.message);
 				}

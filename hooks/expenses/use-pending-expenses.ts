@@ -18,6 +18,7 @@ export const SIN_PROVEEDOR = '__sin_proveedor__';
 export type PendingExpenseGroup = {
 	key: string;
 	supplierName: string;
+	supplierSecondaryName: string | null;
 	rows: PendingExpense[];
 	subtotal: number;
 };
@@ -252,7 +253,9 @@ export function usePendingExpenses() {
 		for (const entry of visibleEntries) {
 			const key = entry.supplier_id !== null ? String(entry.supplier_id) : SIN_PROVEEDOR;
 			const supplierName = entry.supplier_name ?? 'Sin proveedor';
-			if (!map.has(key)) map.set(key, { key, supplierName, rows: [], subtotal: 0 });
+			const supplierSecondaryName = entry.supplier_secondary_name ?? null;
+			if (!map.has(key))
+				map.set(key, { key, supplierName, supplierSecondaryName, rows: [], subtotal: 0 });
 			const group = map.get(key)!;
 			group.rows.push(entry);
 			group.subtotal += entry.balance_ars;

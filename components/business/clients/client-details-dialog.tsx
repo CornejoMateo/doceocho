@@ -36,6 +36,8 @@ import { useClientBalances } from '@/hooks/clients/use-client-balances';
 import { useCanView } from '@/hooks/permissions/use-can-view';
 import { useCanEdit } from '@/hooks/permissions/use-can-edit';
 import { EditScope } from '@/components/permissions/edit-scope';
+import { TwoLineName } from '@/components/ui/two-line-name';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 type ClientTab = 'info' | 'works' | 'budgets' | 'balances' | 'images';
 
@@ -300,9 +302,11 @@ export function ClientDetailsDialog({
 
 				<div className="flex-1 overflow-y-auto p-2 sm:p-3 pt-0">
 					<div className="mb-2">
-						<h3 className="text-lg text-center font-semibold mb-1">
-							{clientData.last_name} {clientData.name}
-						</h3>
+						<TwoLineName
+							primary={getClientDisplayName(clientData)}
+							secondary={getClientSecondaryName(clientData)}
+							className="text-lg text-center mb-1"
+						/>
 						<div className="flex flex-wrap justify-center gap-6">
 							<>
 								{clientData.email && (
@@ -352,12 +356,7 @@ export function ClientDetailsDialog({
 							<div className="mt-2">
 								<TabsContent value="info">
 									<div className="space-y-4">
-										{clientData.business_name && (
-											<div className="flex items-center gap-1 text-sm">
-												<span className="text-muted-foreground">Razón social:</span>
-												<span>{clientData.business_name}</span>
-											</div>
-										)}
+										{/* Razón social already shown in the header above; not repeated here. */}
 										{(clientData.fiscal_address || clientData.work_address) && (
 											<div className="space-y-1">
 												{clientData.fiscal_address && (

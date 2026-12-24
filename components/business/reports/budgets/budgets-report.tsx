@@ -18,6 +18,7 @@ import { formatBudgetStatus } from '@/helpers/budgets/formats';
 import { BUDGETS_REPORT_COLUMNS, BUDGETS_REPORT_TITLE } from '@/constants/budgets/budgets-report';
 import { BudgetWithWorkAndClient } from '@/lib/budgets/budgets';
 import { listBudgetsForReport } from '@/lib/reports/budgets/methods';
+import { getClientTextFormat } from '@/lib/clients/display-name';
 import { Button } from '@/components/ui/button';
 import { ArrowUpDown, ArrowUp, ArrowDown, RefreshCw, Filter, Download } from 'lucide-react';
 import type { BudgetReportRow } from './types';
@@ -58,7 +59,7 @@ export function BudgetsReport() {
 			}
 
 			const next: BudgetReportRow[] = budgets.map((b) => {
-				const clientName = `${b.client?.last_name ?? ''} ${b.client?.name ?? ''}`.trim() || '-';
+				const clientName = b.client ? getClientTextFormat(b.client) : '-';
 				const workLocality = b.folder_budget?.work?.locality ?? '';
 				const workAddress = b.folder_budget?.work?.address ?? '';
 				const work =
