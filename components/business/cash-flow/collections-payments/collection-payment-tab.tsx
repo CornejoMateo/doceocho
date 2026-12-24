@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useCollectionPaymentTab } from '@/hooks/collection-payment/use-collection-payment-tab';
+import {
+	CollectionPaymentEntry,
+	useCollectionPaymentTab,
+} from '@/hooks/collection-payment/use-collection-payment-tab';
 import { CollectionPaymentFilters } from '@/components/business/cash-flow/collections-payments/collection-payment-filters';
 import { CollectionPaymentSummary } from '@/components/business/cash-flow/collections-payments/collection-payment-summary';
 import { CollectionPaymentMonthlyGrid } from '@/components/business/cash-flow/collections-payments/collection-payment-monthly-grid';
@@ -31,7 +34,6 @@ type CollectionPaymentTabProps = {
 	emptyLabel: string;
 	monthlyGridTitle: string;
 	categoriesConfig: React.ReactNode;
-	// Pagos-only; Cobros never sets this (unified-expenses-payments-single-table.md).
 	attachmentsKind?: 'payment';
 	exportFilenameBase?: string;
 };
@@ -48,10 +50,6 @@ export function CollectionPaymentTab({
 	attachmentsKind,
 	exportFilenameBase = 'export',
 }: CollectionPaymentTabProps) {
-	// Pagos-only (attachmentsKind === 'payment'): opens the read-only detail dialog for a row.
-	// Stores only the id and re-derives the entry from the live, unfiltered list on every render,
-	// so a filter change (visibleEntries) never closes the dialog and edits elsewhere show up live.
-	const showAttachmentsDialog = attachmentsKind === 'payment';
 	const [entryForDetailsId, setEntryForDetailsId] = useState<number | null>(null);
 	const entryForDetails =
 		entryForDetailsId != null
@@ -63,6 +61,35 @@ export function CollectionPaymentTab({
 	useEffect(() => {
 		if (entryForDetailsId != null && entryForDetails == null) setEntryForDetailsId(null);
 	}, [entryForDetailsId, entryForDetails]);
+
+	const [deleteFromDetail, setDeleteFromDetail] = useState(false);
+	useEffect(() => {
+		if (!state.entryToDelete) setDeleteFromDetail(false);
+	}, [state.entryToDelete]);
+
+	const handleAskDelete = (entry: CollectionPaymentEntry) => {
+		setDeleteFromDetail(false);
+		state.setEntryToDelete(entry);
+	};
+
+	const handleCancelDelete = (open: boolean) => {
+		if (!open && !state.deleting) {
+			state.setEntryToDelete(null);
+			setDeleteFromDetail(false);
+		}
+	};
+
+	const deleteDescription = state.entryToDelete
+		? state.hideParty
+			? `Se eliminará el ${entityLabel} por ${formatCurrency(state.entryToDelete.amount)}. Esta acción no se puede deshacer.`
+			: `Se eliminará el ${entityLabel} de ${
+					state.entryToDelete.party_name
+						? state.entryToDelete.party_secondary_name
+							? `${state.entryToDelete.party_name} (${state.entryToDelete.party_secondary_name})`
+							: state.entryToDelete.party_name
+						: `sin ${partyLabel.toLowerCase()} asignado`
+				} por ${formatCurrency(state.entryToDelete.amount)}. Esta acción no se puede deshacer.`
+		: '';
 
 	const detailsSummary: EntityAttachmentsSummaryRow[] = entryForDetails
 		? [
@@ -139,10 +166,8 @@ export function CollectionPaymentTab({
 						hideParty={state.hideParty}
 						emptyLabel={emptyLabel}
 						onEdit={state.handleEdit}
-						onAskDelete={state.setEntryToDelete}
-						onRowClick={
-							showAttachmentsDialog ? (entry) => setEntryForDetailsId(entry.id) : undefined
-						}
+						onAskDelete={handleAskDelete}
+						onRowClick={(entry) => setEntryForDetailsId(entry.id)}
 						pageResetKey={[
 							state.year,
 							state.dateFrom,
@@ -229,42 +254,56 @@ export function CollectionPaymentTab({
 			/>
 
 			<ConfirmDialog
-				open={!!state.entryToDelete}
-				onOpenChange={(open) => {
-					if (!open && !state.deleting) state.setEntryToDelete(null);
-				}}
+				open={!!state.entryToDelete && !deleteFromDetail}
+				onOpenChange={handleCancelDelete}
 				title={`¿Eliminar ${entityLabel}?`}
-				description={
-					state.entryToDelete
-						? state.hideParty
-							? `Se eliminará el ${entityLabel} por ${formatCurrency(state.entryToDelete.amount)}. Esta acción no se puede deshacer.`
-							: `Se eliminará el ${entityLabel} de ${
-									state.entryToDelete.party_name
-										? state.entryToDelete.party_secondary_name
-											? `${state.entryToDelete.party_name} (${state.entryToDelete.party_secondary_name})`
-											: state.entryToDelete.party_name
-										: `sin ${partyLabel.toLowerCase()} asignado`
-								} por ${formatCurrency(state.entryToDelete.amount)}. Esta acción no se puede deshacer.`
-						: ''
-				}
+				description={deleteDescription}
 				confirmText="Eliminar"
 				loadingText="Eliminando..."
 				isLoading={state.deleting}
 				onConfirm={state.confirmDelete}
 			/>
 
-			{showAttachmentsDialog && (
-				<EntityAttachmentsDialog
-					open={!!entryForDetails}
-					onOpenChange={(open) => {
-						if (!open) setEntryForDetailsId(null);
-					}}
-					kind="payment"
-					entityId={entryForDetails?.id ?? null}
-					title={`Detalle del ${entityLabel}`}
-					summary={detailsSummary}
-				/>
-			)}
+			<EntityAttachmentsDialog
+				open={!!entryForDetails}
+				onOpenChange={(open) => {
+					if (!open) setEntryForDetailsId(null);
+				}}
+				kind={attachmentsKind}
+				entityId={entryForDetails?.id ?? null}
+				title={`Detalle del ${entityLabel}`}
+				summary={detailsSummary}
+				onEdit={
+					entryForDetails
+						? () => {
+								setEntryForDetailsId(null);
+								state.handleEdit(entryForDetails);
+							}
+						: undefined
+				}
+				onDeleteClick={
+					entryForDetails
+						? () => {
+								setDeleteFromDetail(true);
+								state.setEntryToDelete(entryForDetails);
+							}
+						: undefined
+				}
+				deleteConfirm={
+					entryForDetails
+						? {
+								open: !!state.entryToDelete && deleteFromDetail,
+								title: `¿Eliminar ${entityLabel}?`,
+								description: deleteDescription,
+								confirmText: 'Eliminar',
+								loadingText: 'Eliminando...',
+								isLoading: state.deleting,
+								onConfirm: state.confirmDelete,
+								onOpenChange: handleCancelDelete,
+							}
+						: undefined
+				}
+			/>
 		</div>
 	);
 }

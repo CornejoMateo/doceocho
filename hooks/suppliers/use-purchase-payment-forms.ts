@@ -48,6 +48,7 @@ import {
 	type VoucherType,
 } from '@/lib/voucher-types/voucher-types';
 import { OTHER_ENTITY_OPTION, resolveOtherEntity } from '@/helpers/shared/resolve-other-entity';
+import { getVoucherDuplicateMessage } from '@/helpers/income-expense/voucher-duplicate-error';
 
 export type ViewState = 'detail' | 'purchase-form' | 'payment-form';
 
@@ -534,9 +535,10 @@ export function usePurchasePaymentForms({
 				await returnToDetail({ kind: 'purchase', purchaseId: data.id });
 			}
 		} catch (error) {
+			const duplicateMessage = getVoucherDuplicateMessage(error, 'expense');
 			toast({
 				title: 'Error',
-				description: translateError(error) || 'No se pudo guardar la compra.',
+				description: duplicateMessage ?? (translateError(error) || 'No se pudo guardar la compra.'),
 				variant: 'destructive',
 			});
 		} finally {

@@ -375,3 +375,7 @@ END $$;
 ALTER TABLE public.incomes VALIDATE CONSTRAINT incomes_iva_month_format_check;
 
 create index if not exists incomes_iva_month_idx on public.incomes (iva_month);
+
+create unique index if not exists incomes_voucher_type_number_unique_idx
+  on public.incomes (coalesce(voucher_type_id, -1), lower(trim(voucher_number)))
+  where voucher_number is not null and trim(voucher_number) <> '';

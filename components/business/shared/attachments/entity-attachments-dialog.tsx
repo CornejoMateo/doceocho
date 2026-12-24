@@ -1,5 +1,6 @@
 'use client';
 
+import { EditOnly } from '@/components/permissions/edit-scope';
 import { Button } from '@/components/ui/button';
 import {
 	Dialog,
@@ -8,18 +9,35 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@/components/ui/dialog';
-import { X } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Edit, Trash2, Wallet, X } from 'lucide-react';
 import { AttachmentsGallery } from '@/components/business/shared/attachments/attachments-gallery';
 
 export type EntityAttachmentsSummaryRow = { label: string; value: React.ReactNode };
 
+export type EntityAttachmentsDeleteConfirm = {
+	open: boolean;
+	title: string;
+	description: React.ReactNode;
+	extra?: React.ReactNode;
+	confirmText?: string;
+	loadingText?: string;
+	isLoading: boolean;
+	onConfirm: () => void;
+	onOpenChange: (open: boolean) => void;
+};
+
 interface EntityAttachmentsDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	kind: 'expense' | 'payment' | 'income';
+	kind?: 'expense' | 'payment' | 'income';
 	entityId: number | null;
 	title: string;
 	summary: EntityAttachmentsSummaryRow[];
+	onEdit?: () => void;
+	onAddPayment?: () => void;
+	onDeleteClick?: () => void;
+	deleteConfirm?: EntityAttachmentsDeleteConfirm;
 }
 
 export function EntityAttachmentsDialog({
@@ -29,7 +47,13 @@ export function EntityAttachmentsDialog({
 	entityId,
 	title,
 	summary,
+	onEdit,
+	onAddPayment,
+	onDeleteClick,
+	deleteConfirm,
 }: EntityAttachmentsDialogProps) {
+	const hasActions = !!(onEdit || onAddPayment || onDeleteClick);
+
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
@@ -49,7 +73,7 @@ export function EntityAttachmentsDialog({
 							<X className="h-4 w-4" />
 						</Button>
 					</div>
-					<DialogDescription className="sr-only">Detalle de solo lectura</DialogDescription>
+					<DialogDescription className="sr-only">Detalle</DialogDescription>
 				</DialogHeader>
 
 				<dl className="min-w-0 space-y-1.5 text-sm">
@@ -61,12 +85,61 @@ export function EntityAttachmentsDialog({
 					))}
 				</dl>
 
-				<div className="min-w-0 space-y-1.5">
-					<p className="text-xs font-medium text-muted-foreground">Archivos adjuntos</p>
-					{open && entityId != null && (
-						<AttachmentsGallery kind={kind} entityId={entityId} readOnly editKey="cash-flow" />
-					)}
-				</div>
+				{kind && (
+					<div className="min-w-0 space-y-1.5">
+						<p className="text-xs font-medium text-muted-foreground">Archivos adjuntos</p>
+						{open && entityId != null && (
+							<AttachmentsGallery kind={kind} entityId={entityId} readOnly editKey="cash-flow" />
+						)}
+					</div>
+				)}
+
+				{hasActions && (
+					<div className="flex flex-wrap gap-2 pt-1">
+						{onAddPayment && (
+							<EditOnly edit="cash-flow">
+								<Button variant="outline" className="flex-1 gap-2" onClick={onAddPayment}>
+									<Wallet className="h-4 w-4" />
+									Agregar pago
+								</Button>
+							</EditOnly>
+						)}
+						{onEdit && (
+							<EditOnly edit="cash-flow">
+								<Button variant="outline" className="flex-1 gap-2" onClick={onEdit}>
+									<Edit className="h-4 w-4" />
+									Editar
+								</Button>
+							</EditOnly>
+						)}
+						{onDeleteClick && (
+							<EditOnly edit="cash-flow">
+								<Button
+									variant="outline"
+									className="flex-1 gap-2 text-destructive"
+									onClick={onDeleteClick}
+								>
+									<Trash2 className="h-4 w-4" />
+									Eliminar
+								</Button>
+							</EditOnly>
+						)}
+					</div>
+				)}
+
+				{deleteConfirm && (
+					<ConfirmDialog
+						open={deleteConfirm.open}
+						onOpenChange={deleteConfirm.onOpenChange}
+						title={deleteConfirm.title}
+						description={deleteConfirm.description}
+						extra={deleteConfirm.extra}
+						confirmText={deleteConfirm.confirmText}
+						loadingText={deleteConfirm.loadingText}
+						isLoading={deleteConfirm.isLoading}
+						onConfirm={deleteConfirm.onConfirm}
+					/>
+				)}
 			</DialogContent>
 		</Dialog>
 	);

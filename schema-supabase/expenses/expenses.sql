@@ -465,3 +465,7 @@ END $$;
 ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_iva_month_format_check;
 
 create index if not exists expenses_iva_month_idx on public.expenses (iva_month);
+
+create unique index if not exists expenses_supplier_voucher_type_number_unique_idx
+  on public.expenses (supplier_id, coalesce(voucher_type_id, -1), lower(trim(voucher_number)))
+  where supplier_id is not null and voucher_number is not null and trim(voucher_number) <> '';

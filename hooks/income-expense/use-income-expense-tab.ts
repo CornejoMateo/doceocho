@@ -56,6 +56,7 @@ import {
 import { uploadFileExpense } from '@/lib/expenses/files-expenses';
 import { uploadFileIncome } from '@/lib/incomes/files-incomes';
 import { pluralFiles, attachments, notAttachments } from '@/helpers/attachments/attachments';
+import { getVoucherDuplicateMessage } from '@/helpers/income-expense/voucher-duplicate-error';
 
 const UPLOAD_FILE_BY_KIND = {
 	expense: uploadFileExpense,
@@ -639,9 +640,13 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			// `year` is the one from this submit's render; the dialog blocks changing it while saving.
 			await fetchEntries(year);
 		} catch (error) {
+			const duplicateMessage = getVoucherDuplicateMessage(
+				error,
+				config.categoryKind as 'income' | 'expense'
+			);
 			toast({
 				title: 'Error',
-				description: translateError(error) || config.labels.saveError,
+				description: duplicateMessage ?? (translateError(error) || config.labels.saveError),
 				variant: 'destructive',
 			});
 		} finally {

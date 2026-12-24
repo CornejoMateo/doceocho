@@ -78,6 +78,23 @@ export function IncomeExpenseTab({
 		if (entryForDetailsId != null && entryForDetails == null) setEntryForDetailsId(null);
 	}, [entryForDetailsId, entryForDetails]);
 
+	const [deleteFromDetail, setDeleteFromDetail] = useState(false);
+	useEffect(() => {
+		if (!state.entryToDelete) setDeleteFromDetail(false);
+	}, [state.entryToDelete]);
+
+	const handleAskDelete = (entry: IncomeExpenseEntry) => {
+		setDeleteFromDetail(false);
+		state.setEntryToDelete(entry);
+	};
+
+	const handleCancelDelete = (open: boolean) => {
+		if (!open && !state.deleting) {
+			state.setEntryToDelete(null);
+			setDeleteFromDetail(false);
+		}
+	};
+
 	const detailsSummary: EntityAttachmentsSummaryRow[] = entryForDetails
 		? [
 				{ label: 'Fecha', value: formatDateOnly(entryForDetails.date) },
@@ -160,6 +177,12 @@ export function IncomeExpenseTab({
 		);
 	})();
 
+	const deleteConfirmText = cascadeDeleteWarning
+		? hasLinkedPayments
+			? `Eliminar ${entityLabel} y pagos`
+			: `Eliminar ${entityLabel}`
+		: 'Eliminar';
+
 	return (
 		<div className="space-y-4 min-w-0">
 			<div className="flex flex-wrap items-center justify-end gap-3">
@@ -218,7 +241,7 @@ export function IncomeExpenseTab({
 						showDueDate={attachmentsKind === 'expense'}
 						emptyLabel={emptyLabel}
 						onEdit={state.handleEdit}
-						onAskDelete={state.setEntryToDelete}
+						onAskDelete={handleAskDelete}
 						onAddPayment={onAddPayment}
 						onRowClick={attachmentsKind ? (entry) => setEntryForDetailsId(entry.id) : undefined}
 						pageResetKey={[
@@ -312,20 +335,12 @@ export function IncomeExpenseTab({
 			/>
 
 			<ConfirmDialog
-				open={!!state.entryToDelete}
-				onOpenChange={(open) => {
-					if (!open && !state.deleting) state.setEntryToDelete(null);
-				}}
+				open={!!state.entryToDelete && !deleteFromDetail}
+				onOpenChange={handleCancelDelete}
 				title={`¿Eliminar ${entityLabel}?`}
 				description={deleteDescription}
 				extra={cascadeWarning}
-				confirmText={
-					cascadeDeleteWarning
-						? hasLinkedPayments
-							? `Eliminar ${entityLabel} y pagos`
-							: `Eliminar ${entityLabel}`
-						: 'Eliminar'
-				}
+				confirmText={deleteConfirmText}
 				loadingText="Eliminando..."
 				isLoading={state.deleting}
 				onConfirm={state.confirmDelete}
@@ -341,6 +356,45 @@ export function IncomeExpenseTab({
 					entityId={entryForDetails?.id ?? null}
 					title={`Detalle del ${entityLabel}`}
 					summary={detailsSummary}
+					onEdit={
+						entryForDetails
+							? () => {
+									setEntryForDetailsId(null);
+									state.handleEdit(entryForDetails);
+								}
+							: undefined
+					}
+					onAddPayment={
+						onAddPayment && entryForDetails
+							? () => {
+									setEntryForDetailsId(null);
+									onAddPayment(entryForDetails);
+								}
+							: undefined
+					}
+					onDeleteClick={
+						entryForDetails
+							? () => {
+									setDeleteFromDetail(true);
+									state.setEntryToDelete(entryForDetails);
+								}
+							: undefined
+					}
+					deleteConfirm={
+						entryForDetails
+							? {
+									open: !!state.entryToDelete && deleteFromDetail,
+									title: `¿Eliminar ${entityLabel}?`,
+									description: deleteDescription,
+									extra: cascadeWarning,
+									confirmText: deleteConfirmText,
+									loadingText: 'Eliminando...',
+									isLoading: state.deleting,
+									onConfirm: state.confirmDelete,
+									onOpenChange: handleCancelDelete,
+								}
+							: undefined
+					}
 				/>
 			)}
 		</div>

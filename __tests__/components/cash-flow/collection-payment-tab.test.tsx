@@ -260,7 +260,7 @@ describe('CollectionPaymentTab', () => {
 		expect(screen.getByTestId('description-max-length')).toHaveTextContent('2000');
 	});
 
-	describe('attachments detail dialog (Pagos only: attachmentsKind === "payment")', () => {
+	describe('attachments detail dialog (both tabs; gallery only when attachmentsKind === "payment")', () => {
 		const entry = {
 			id: 9,
 			date: '2026-04-01',
@@ -275,12 +275,17 @@ describe('CollectionPaymentTab', () => {
 			expense_label: 'Gasto 42',
 		};
 
-		it('never renders the dialog, even when a row is clicked, without attachmentsKind (Cobros)', () => {
-			const state = makeState({ visibleEntries: [entry] as any });
+		it('opens the dialog with kind=undefined (no attachments gallery) when attachmentsKind is not set (Cobros)', () => {
+			const state = makeState({ entries: [entry] as any, visibleEntries: [entry] as any });
 			render(<CollectionPaymentTab state={state} {...baseRenderProps} />);
 
-			expect(screen.queryByText('Ver detalle 9')).not.toBeInTheDocument();
 			expect(screen.queryByTestId('attachments-dialog')).not.toBeInTheDocument();
+
+			fireEvent.click(screen.getByText('Ver detalle 9'));
+
+			expect(screen.getByTestId('attachments-dialog')).toBeInTheDocument();
+			expect(screen.getByTestId('attachments-kind')).toHaveTextContent('');
+			expect(screen.getByTestId('attachments-entity-id')).toHaveTextContent('9');
 		});
 
 		it('opens the dialog with kind="payment" and the clicked entry id when attachmentsKind="payment"', () => {

@@ -28,8 +28,7 @@ type CollectionPaymentListProps = {
 	onEdit: (entry: CollectionPaymentEntry) => void;
 	onAskDelete: (entry: CollectionPaymentEntry) => void;
 	pageResetKey?: string;
-	// Pagos-only: opens the read-only attachments detail dialog. Cobros never sets this, so
-	// its rows keep their current markup/behavior unchanged.
+	// Opens the row detail dialog (summary + edit/delete, attachments gallery for Pagos only).
 	onRowClick?: (entry: CollectionPaymentEntry) => void;
 };
 
