@@ -24,6 +24,7 @@ import {
 	SelectValue,
 } from '@/components/ui/select';
 import { createClientAction } from '@/actions/clients/create-client';
+import { getClientTextFormat } from '@/lib/clients/display-name';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ChevronDown, Wallet } from 'lucide-react';
 
@@ -132,6 +133,14 @@ export function ClientsAddDialog({
 	};
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
+		if (!formData.business_name?.trim()) {
+			toast({
+				title: 'Datos incompletos',
+				description: 'Completá la razón social del cliente.',
+				variant: 'destructive',
+			});
+			return;
+		}
 		setIsLoading(true);
 		try {
 			const payload = {
@@ -158,7 +167,7 @@ export function ClientsAddDialog({
 				});
 				toast({
 					title: 'Cliente actualizado',
-					description: `${payload.name} ${payload.last_name} ha sido actualizado correctamente.`,
+					description: `${getClientTextFormat(payload)} ha sido actualizado correctamente.`,
 				});
 				onOpenChange(false);
 			} else {
@@ -169,7 +178,7 @@ export function ClientsAddDialog({
 				if (client) {
 					toast({
 						title: 'Cliente creado',
-						description: `${payload.name} ${payload.last_name} ha sido agregado correctamente.`,
+						description: `${getClientTextFormat(payload)} ha sido agregado correctamente.`,
 					});
 					onClientAdded?.();
 					onOpenChange(false);
@@ -206,7 +215,7 @@ export function ClientsAddDialog({
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div className="space-y-2">
 							<Label htmlFor="clientLastName" className="text-foreground">
-								Apellido
+								Apellido (opcional)
 							</Label>
 							<Input
 								id="clientLastName"
@@ -217,7 +226,7 @@ export function ClientsAddDialog({
 						</div>
 						<div className="space-y-2">
 							<Label htmlFor="clientName" className="text-foreground">
-								Nombre
+								Nombre (opcional)
 							</Label>
 							<Input
 								id="clientName"
@@ -230,13 +239,14 @@ export function ClientsAddDialog({
 					<div className="grid grid-cols-1 gap-4">
 						<div className="space-y-2">
 							<Label htmlFor="business_name" className="text-foreground">
-								Razón social
+								Razón social *
 							</Label>
 							<Input
 								id="business_name"
 								value={formData.business_name}
 								onChange={handleInputChange}
 								className="bg-background"
+								required
 							/>
 						</div>
 					</div>

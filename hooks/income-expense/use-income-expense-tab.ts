@@ -56,6 +56,7 @@ import {
 import { uploadFileExpense } from '@/lib/expenses/files-expenses';
 import { uploadFileIncome } from '@/lib/incomes/files-incomes';
 import { pluralFiles, attachments, notAttachments } from '@/helpers/attachments/attachments';
+import { getVoucherDuplicateMessage } from '@/helpers/income-expense/voucher-duplicate-error';
 
 const UPLOAD_FILE_BY_KIND = {
 	expense: uploadFileExpense,
@@ -82,6 +83,8 @@ export type IncomeExpenseEntry = {
 	work_name: string | null;
 	party_id: number | null;
 	party_name: string;
+	// Secondary line: Apellido Nombre (client) or Nombre (supplier), shown only when party_name is a business_name.
+	party_secondary_name?: string | null;
 	category_id: number | null;
 	category_name: string;
 	description: string | null;
@@ -314,7 +317,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			if (search) {
 				const term = search.trim().toLowerCase();
 				const haystack =
-					`${entry.voucher_number ?? ''} ${entry.description ?? ''} ${entry.party_name}`.toLowerCase();
+					`${entry.voucher_number ?? ''} ${entry.description ?? ''} ${entry.party_name} ${entry.party_secondary_name ?? ''}`.toLowerCase();
 				if (term && !haystack.includes(term)) return false;
 			}
 			return true;
@@ -637,9 +640,13 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			// `year` is the one from this submit's render; the dialog blocks changing it while saving.
 			await fetchEntries(year);
 		} catch (error) {
+			const duplicateMessage = getVoucherDuplicateMessage(
+				error,
+				config.categoryKind as 'income' | 'expense'
+			);
 			toast({
 				title: 'Error',
-				description: translateError(error) || config.labels.saveError,
+				description: duplicateMessage ?? (translateError(error) || config.labels.saveError),
 				variant: 'destructive',
 			});
 		} finally {

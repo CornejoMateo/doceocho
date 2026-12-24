@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorize } from '@/helpers/users/require-permission';
 import { API_PERMISSIONS } from '@/constants/permissions/views';
 import nodemailer from 'nodemailer';
+import { getClientTextFormat } from '@/lib/clients/display-name';
 
 interface EmailRequest {
 	clientId: number;
@@ -62,12 +63,12 @@ export async function POST(req: Request) {
 		// Client and work information for the message
 
 		const [clientResult, workResult] = await Promise.all([
-			supabase.from('clients').select('name, last_name').eq('id', clientId).single(),
+			supabase.from('clients').select('name, last_name, business_name').eq('id', clientId).single(),
 			supabase.from('works').select('locality, address').eq('id', workId).single(),
 		]);
 
 		const clientName = clientResult.data
-			? `${clientResult.data.name || ''} ${clientResult.data.last_name || ''}`.trim()
+			? getClientTextFormat(clientResult.data)
 			: 'Cliente desconocido';
 		const workLocation = workResult.data
 			? `${workResult.data.locality || ''}${workResult.data.address ? `, ${workResult.data.address}` : ''}`

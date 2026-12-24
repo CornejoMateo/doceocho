@@ -54,7 +54,8 @@ describe('WeeklyClients', () => {
 
 	it('renders client name and details', () => {
 		setup();
-		expect(screen.getByText('Juan Perez')).toBeInTheDocument();
+		// Canonical display order: Apellido Nombre (no business_name here).
+		expect(screen.getByText('Perez Juan')).toBeInTheDocument();
 		expect(screen.getByText('CABA')).toBeInTheDocument();
 		expect(screen.getByText('11-1234-5678')).toBeInTheDocument();
 	});
@@ -72,7 +73,7 @@ describe('WeeklyClients', () => {
 	it('navigates to client detail on card click', () => {
 		const { push } = setup();
 
-		fireEvent.click(screen.getByText('Juan Perez'));
+		fireEvent.click(screen.getByText('Perez Juan'));
 
 		expect(push).toHaveBeenCalledWith('/clients?clientId=1');
 	});

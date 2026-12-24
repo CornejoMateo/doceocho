@@ -65,14 +65,17 @@ export function CashFlowManagement() {
 				onValueChange={(value) => setActiveTab(value as CashFlowTabValue)}
 				className="space-y-6"
 			>
-				<div className="overflow-x-auto">
-					<TabsList className="w-max flex-nowrap">
-						{visibleTabs.map((tab) => (
-							<TabsTrigger key={tab.value} value={tab.value} className="shrink-0">
-								{tab.label}
-							</TabsTrigger>
-						))}
-					</TabsList>
+				{/* Sticky under the app header (h-16) while scrolling, so the active tab stays visible. Below dialogs/popovers (z-50). */}
+				<div className="sticky top-16 z-20 -mx-4 border-b border-border bg-background py-2 lg:-mx-6 lg:px-6 px-4">
+					<div className="overflow-x-auto">
+						<TabsList className="w-max flex-nowrap">
+							{visibleTabs.map((tab) => (
+								<TabsTrigger key={tab.value} value={tab.value} className="shrink-0">
+									{tab.label}
+								</TabsTrigger>
+							))}
+						</TabsList>
+					</div>
 				</div>
 
 				<TabsContent value="summary" className="space-y-6 min-w-0">

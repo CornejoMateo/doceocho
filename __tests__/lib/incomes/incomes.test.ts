@@ -56,7 +56,7 @@ describe('lib/incomes', () => {
 					id: 1,
 					voucher_type_name: 'Factura A',
 					work_name: 'Obra Norte',
-					client_name: 'Juan Perez',
+					client_name: 'Perez Juan',
 					category_name: 'Anticipos',
 				})
 			);

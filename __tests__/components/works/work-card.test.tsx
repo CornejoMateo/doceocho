@@ -49,6 +49,8 @@ const baseWork: WorkWithProgress = {
 	locality: 'Springfield',
 	client_name: 'Juan',
 	client_last_name: 'Pérez',
+	client_display_name: 'Pérez Juan',
+	client_secondary_name: null,
 	status: 'in_progress',
 	progress: 65,
 	created_at: '2024-06-15',

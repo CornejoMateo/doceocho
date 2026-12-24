@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getWorksByIds, Work } from '@/lib/works/works';
 import { formatCreatedAt } from '@/utils/format-date';
 import { OctagonAlert } from 'lucide-react';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 export function OverdueEvents() {
 	const { events, isLoading } = useLoadEvents();
@@ -106,7 +107,11 @@ export function OverdueEvents() {
 									</div>
 
 									{event.client_name && (
-										<p className="text-sm text-muted-foreground truncate">{event.client_name}</p>
+										<TwoLineName
+											primary={event.client_name}
+											secondary={event.client_secondary_name}
+											className="text-sm text-muted-foreground truncate"
+										/>
 									)}
 
 									{locationDisplay && (

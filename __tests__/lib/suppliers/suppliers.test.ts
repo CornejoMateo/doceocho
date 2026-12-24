@@ -25,7 +25,7 @@ function setup(result: { data?: any; error?: any }) {
 
 const input: SupplierInput = {
 	name: 'Vidrios SA',
-	business_name: null,
+	business_name: 'Vidrios SA',
 	tax_id: '30712345678',
 	whatsapp: null,
 	email: null,

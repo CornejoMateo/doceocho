@@ -1,12 +1,18 @@
 import type { CardClient, CardWork } from '@/components/business/kanban/types';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 /** Display name of the client a card is linked to, or null when it has none. */
 export function formatCardClientName(client: CardClient | null | undefined): string | null {
 	if (!client) return null;
+	return getClientDisplayName(client);
+}
 
-	const name = [client.last_name, client.name].filter(Boolean).join(' ').trim();
-
-	return name || 'Cliente sin nombre';
+/** Secondary line (Apellido Nombre) for the linked client, or null when there is no business_name. */
+export function formatCardClientSecondaryName(
+	client: CardClient | null | undefined
+): string | null {
+	if (!client) return null;
+	return getClientSecondaryName(client);
 }
 
 /**

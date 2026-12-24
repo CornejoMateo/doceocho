@@ -29,6 +29,10 @@ export async function listSuppliers(): Promise<{ data: Supplier[] | null; error:
 export async function createSupplier(
 	supplier: SupplierInput
 ): Promise<{ data: Supplier | null; error: any }> {
+	// Razón social is the only required identity field; name is optional.
+	if (!supplier.business_name?.trim()) {
+		return { data: null, error: { message: 'La razón social es obligatoria' } };
+	}
 	const supabase = getSupabaseClient();
 	const { data, error } = await supabase.from(TABLE).insert(supplier).select().single();
 	return { data, error };
@@ -38,6 +42,10 @@ export async function updateSupplier(
 	id: number,
 	updates: Partial<SupplierInput>
 ): Promise<{ data: Supplier | null; error: any }> {
+	// If business_name is part of this update, it can't be cleared out.
+	if ('business_name' in updates && !updates.business_name?.trim()) {
+		return { data: null, error: { message: 'La razón social es obligatoria' } };
+	}
 	const supabase = getSupabaseClient();
 	const { data, error } = await supabase.from(TABLE).update(updates).eq('id', id).select().single();
 	return { data, error };

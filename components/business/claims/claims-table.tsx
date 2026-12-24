@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, Clock, Edit, Trash2, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 interface Props {
 	claims: Claim[];
@@ -99,7 +100,16 @@ export function ClaimsTable({
 							<TableCell className="whitespace-nowrap text-center">
 								{formatDate(claim.date || '')}
 							</TableCell>
-							<TableCell className="text-center">{claim.client_name || '-'}</TableCell>
+							<TableCell className="text-center">
+								{claim.client_name ? (
+									<TwoLineName
+										primary={claim.client_name}
+										secondary={claim.client_secondary_name}
+									/>
+								) : (
+									'-'
+								)}
+							</TableCell>
 							<TableCell className="text-center">{claim.client_phone || '-'}</TableCell>
 							<TableCell>
 								<div className="text-sm text-center">

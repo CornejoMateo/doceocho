@@ -22,9 +22,15 @@ export function buildExpenseOptionLabel(expense: {
 	description: string | null;
 	total_amount: number;
 	supplier_name?: string | null;
+	supplier_secondary_name?: string | null;
 }): string {
-	const identifier =
-		expense.supplier_name || expense.voucher_number || expense.description || 'Gasto';
+	// "Razón social (Nombre)" when both are available, razón social alone otherwise.
+	const supplier = expense.supplier_name
+		? expense.supplier_secondary_name
+			? `${expense.supplier_name} (${expense.supplier_secondary_name})`
+			: expense.supplier_name
+		: null;
+	const identifier = supplier || expense.voucher_number || expense.description || 'Gasto';
 	return `${formatDateOnly(expense.date)} · ${identifier} · ${formatCurrency(expense.total_amount)}`;
 }
 

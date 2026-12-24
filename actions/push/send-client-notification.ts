@@ -4,11 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { configureWebPush, sendPushNotification } from '@/lib/push/vapid';
 import { getAdminPushSubscriptions } from '@/lib/push/subscriptions';
 
-export async function sendClientCreatedNotification(
-	supabase: SupabaseClient,
-	clientName: string,
-	clientLastName: string
-) {
+export async function sendClientCreatedNotification(supabase: SupabaseClient, displayName: string) {
 	try {
 		const configured = configureWebPush();
 		if (!configured) {
@@ -30,15 +26,13 @@ export async function sendClientCreatedNotification(
 		for (let i = 0; i < subscriptions.length; i++) {
 			const subscription = subscriptions[i];
 
-			const displayName = `${clientName} ${clientLastName}`.trim();
 			const result = await sendPushNotification(subscription, {
 				title: 'Nuevo cliente creado',
 				body: `Se ha registrado un nuevo cliente: ${displayName}`,
 				icon: '/icon-192.png',
 				data: {
 					type: 'client_created',
-					clientName,
-					clientLastName,
+					displayName,
 				},
 			});
 

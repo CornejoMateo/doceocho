@@ -1,6 +1,7 @@
 import { getSupabaseClient } from '../supabase-client';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
 import { normalizePerceptions, type Perception } from '@/helpers/income-expense/perceptions';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export type Income = {
 	id: number;
@@ -28,6 +29,7 @@ export type IncomeWithDetails = Income & {
 	voucher_type_name: string;
 	work_name: string | null;
 	client_name: string;
+	client_secondary_name: string | null;
 	category_name: string;
 	payment_method_name: string | null;
 	bank_account_name: string | null;
@@ -53,7 +55,7 @@ export type IncomeInput = {
 
 const TABLE = 'incomes';
 const SELECT =
-	'*, voucher_types(name), works(name), clients(name, last_name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
+	'*, voucher_types(name), works(name), clients(name, last_name, business_name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
 
 function mapRow(row: any): IncomeWithDetails {
 	const {
@@ -65,12 +67,12 @@ function mapRow(row: any): IncomeWithDetails {
 		bank_accounts,
 		...rest
 	} = row;
-	const clientName = clients ? `${clients.name || ''} ${clients.last_name || ''}`.trim() : '';
 	return {
 		...rest,
 		voucher_type_name: voucher_types?.name ?? '',
 		work_name: works?.name ?? null,
-		client_name: clientName,
+		client_name: clients ? getClientDisplayName(clients) : '',
+		client_secondary_name: clients ? getClientSecondaryName(clients) : null,
 		category_name: cash_flow_categories?.name ?? '',
 		payment_method_name: payment_methods?.name ?? null,
 		bank_account_name: bank_accounts ? `${bank_accounts.bank} - ${bank_accounts.name}` : null,

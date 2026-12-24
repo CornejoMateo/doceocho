@@ -15,6 +15,7 @@ import { usePaginatedRows } from '@/hooks/use-paginated-rows';
 import { PaginationControls } from '@/components/ui/pagination-controls';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 const PAGE_SIZE = 20;
 
@@ -187,7 +188,12 @@ export function IncomeExpenseList({
 													)}
 												</div>
 											</TableCell>
-											<TableCell className="text-center">{entry.party_name}</TableCell>
+											<TableCell className="text-center">
+												<TwoLineName
+													primary={entry.party_name}
+													secondary={entry.party_secondary_name}
+												/>
+											</TableCell>
 											<TableCell className="text-center">{entry.work_name || '-'}</TableCell>
 											<TableCell className="text-center">{entry.category_name}</TableCell>
 											{showDueDate && (
@@ -243,7 +249,13 @@ export function IncomeExpenseList({
 								<dl className="space-y-1 text-sm">
 									<div className="flex justify-between gap-2">
 										<dt className="text-muted-foreground">{partyLabel}</dt>
-										<dd className="text-right">{entry.party_name}</dd>
+										<dd className="text-right">
+											<TwoLineName
+												primary={entry.party_name}
+												secondary={entry.party_secondary_name}
+												className="flex flex-col items-end"
+											/>
+										</dd>
 									</div>
 									<div className="flex justify-between gap-2">
 										<dt className="text-muted-foreground">Comprobante</dt>

@@ -60,6 +60,7 @@ function toClientEntry(row: BalanceTransactionWithDetails): CollectionPaymentEnt
 		work_name: row.work_name,
 		party_id: row.client_id,
 		party_name: row.client_name,
+		party_secondary_name: row.client_secondary_name,
 		category_id: row.category_id ?? null,
 		category_name: row.category_name,
 		description: row.notes ?? null,
