@@ -15,15 +15,20 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Supplier, SupplierInput, createSupplier, updateSupplier } from '@/lib/suppliers/suppliers';
-import { isDuplicateTaxIdError } from '@/helpers/suppliers/suppliers';
+import { Supplier, saveSupplierWithLocations } from '@/lib/suppliers/suppliers';
+import {
+	SupplierLocationsField,
+	type SupplierLocationDraft,
+} from '@/components/business/suppliers/supplier-locations-field';
+import {
+	isDuplicateTaxIdError,
+	isMissingLocationsMigrationError,
+} from '@/helpers/suppliers/suppliers';
 import { formatCuit, onlyDigits } from '@/lib/suppliers/validation';
 import { translateError } from '@/lib/error-translator';
 import {
-	SUPPLIER_ADDRESS_MAX_LENGTH,
 	SUPPLIER_EMAIL_MAX_LENGTH,
 	SUPPLIER_LABELS,
-	SUPPLIER_LOCALITY_MAX_LENGTH,
 	SUPPLIER_MAX_PAYMENT_TERMS_DAYS,
 	SUPPLIER_NAME_MAX_LENGTH,
 	SUPPLIER_NOTES_MAX_LENGTH,
@@ -49,8 +54,7 @@ export function SupplierFormDialog({
 	const [whatsapp, setWhatsapp] = useState('');
 	const [email, setEmail] = useState('');
 	const [category, setCategory] = useState('');
-	const [locality, setLocality] = useState('');
-	const [address, setAddress] = useState('');
+	const [locations, setLocations] = useState<SupplierLocationDraft[]>([]);
 	const [paymentTerms, setPaymentTerms] = useState('');
 	const [notes, setNotes] = useState('');
 	const [isActive, setIsActive] = useState(true);
@@ -70,8 +74,14 @@ export function SupplierFormDialog({
 		setWhatsapp(supplier?.whatsapp ?? '');
 		setEmail(supplier?.email ?? '');
 		setCategory(supplier?.category ?? '');
-		setLocality(supplier?.locality ?? '');
-		setAddress(supplier?.address ?? '');
+		setLocations(
+			(supplier?.locations ?? []).map((l) => ({
+				name: l.name ?? '',
+				address: l.address ?? '',
+				locality: l.locality ?? '',
+				province: l.province ?? '',
+			}))
+		);
 		setPaymentTerms(
 			supplier?.payment_terms_days != null ? String(supplier.payment_terms_days) : ''
 		);
@@ -82,6 +92,18 @@ export function SupplierFormDialog({
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (isSubmitting) return;
+		// The RPC replaces (delete+reinsert) every location on each save. If this supplier's
+		// locations never actually loaded (listSuppliers degraded to the legacy columns), saving
+		// now would wipe out locations we never read. Block instead of silently deleting them.
+		if (supplier && supplier.locations == null) {
+			toast({
+				title: 'No se pudo guardar',
+				description:
+					'No se pudieron cargar las ubicaciones de este proveedor. Recargá la página antes de guardar para no perderlas.',
+				variant: 'destructive',
+			});
+			return;
+		}
 		if (!businessName.trim()) {
 			toast({
 				title: 'Datos incompletos',
@@ -100,25 +122,36 @@ export function SupplierFormDialog({
 		}
 
 		const orNull = (v: string) => (v.trim() ? v.trim() : null);
-		// is_active is deliberately not part of this payload: edits never change the state.
-		const payload: Omit<SupplierInput, 'is_active'> = {
+		// is_active is deliberately not touched on edit: the RPC ignores it when updating.
+		const payload = {
 			name: name.trim(),
 			business_name: orNull(businessName),
 			tax_id: taxId.trim() ? onlyDigits(taxId) : null,
 			whatsapp: orNull(whatsapp),
 			email: orNull(email),
 			category: orNull(category),
-			locality: orNull(locality),
-			address: orNull(address),
 			payment_terms_days: paymentTerms.trim() ? Number(paymentTerms) : null,
 			notes: orNull(notes),
 		};
 
+		// Drop fully blank rows; a kept row just needs at least one non-blank field.
+		const locationsPayload = locations
+			.map((l) => ({
+				name: orNull(l.name),
+				address: orNull(l.address),
+				locality: orNull(l.locality),
+				province: orNull(l.province),
+			}))
+			.filter((l) => l.name || l.address || l.locality || l.province);
+
 		setIsSubmitting(true);
 		try {
-			const { error } = supplier
-				? await updateSupplier(supplier.id, payload)
-				: await createSupplier({ ...payload, is_active: isActive });
+			const { error } = await saveSupplierWithLocations(
+				supplier?.id ?? null,
+				payload,
+				locationsPayload,
+				isActive
+			);
 			if (error) throw error;
 			toast({
 				title: supplier ? 'Proveedor actualizado' : 'Proveedor creado',
@@ -132,7 +165,9 @@ export function SupplierFormDialog({
 				title: 'Error',
 				description: isDuplicateTaxIdError(error)
 					? 'Ya existe un proveedor con ese CUIT.'
-					: translateError(error) || 'No se pudo guardar el proveedor.',
+					: isMissingLocationsMigrationError(error)
+						? 'No se pudo guardar: falta aplicar la migración de ubicaciones de proveedores.'
+						: translateError(error) || 'No se pudo guardar el proveedor.',
 				variant: 'destructive',
 			});
 		} finally {
@@ -220,29 +255,7 @@ export function SupplierFormDialog({
 						</div>
 					</div>
 
-					<fieldset className="space-y-4 rounded-md border border-border p-4">
-						<legend className="px-1 text-sm font-medium">Ubicación</legend>
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="space-y-2">
-								<Label htmlFor="supplier-locality">Localidad</Label>
-								<Input
-									id="supplier-locality"
-									value={locality}
-									onChange={(e) => setLocality(e.target.value)}
-									maxLength={SUPPLIER_LOCALITY_MAX_LENGTH}
-								/>
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor="supplier-address">Dirección</Label>
-								<Input
-									id="supplier-address"
-									value={address}
-									onChange={(e) => setAddress(e.target.value)}
-									maxLength={SUPPLIER_ADDRESS_MAX_LENGTH}
-								/>
-							</div>
-						</div>
-					</fieldset>
+					<SupplierLocationsField locations={locations} onChange={setLocations} />
 
 					<div className="space-y-2">
 						<Label htmlFor="supplier-terms">Condición de pago (días)</Label>
