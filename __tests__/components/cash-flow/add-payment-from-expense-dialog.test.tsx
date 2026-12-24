@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AddPaymentFromExpenseDialog } from '@/components/business/cash-flow/incomes-expenses/add-payment-from-expense-dialog';
 import type { IncomeExpenseEntry } from '@/hooks/income-expense/use-income-expense-tab';
 import { listPayments, createPayment } from '@/lib/payments/payments';
+import { getPagosLastReceiptNumbers } from '@/lib/collection-payment/receipt-numbers';
 import { uploadFilePayment } from '@/lib/payments/files-payments';
 import { listExpenses } from '@/lib/expenses/expenses';
 import { listCategories } from '@/lib/categories/categories';
@@ -20,6 +21,10 @@ jest.mock('@/lib/payments/payments', () => ({
 	createPayment: jest.fn(),
 	updatePayment: jest.fn(),
 	deletePayment: jest.fn(),
+}));
+jest.mock('@/lib/collection-payment/receipt-numbers', () => ({
+	getCobrosLastReceiptNumbers: jest.fn(),
+	getPagosLastReceiptNumbers: jest.fn(),
 }));
 jest.mock('@/lib/payments/files-payments', () => ({
 	uploadFilePayment: jest.fn(),
@@ -129,9 +134,10 @@ describe('AddPaymentFromExpenseDialog', () => {
 		(listBankAccounts as jest.Mock).mockResolvedValue({ data: [], error: null });
 		(createPayment as jest.Mock).mockResolvedValue({ data: { id: 55 }, error: null });
 		(uploadFilePayment as jest.Mock).mockResolvedValue({ data: { id: 1 }, error: null });
+		(getPagosLastReceiptNumbers as jest.Mock).mockResolvedValue({ data: [], error: null });
 	});
 
-	it('opens and prefills from the expense on mount', async () => {
+	it('opens prefilled from the expense on mount, with receipt_number left for the Pagos correlative (not the expense voucher number)', async () => {
 		render(<AddPaymentFromExpenseDialog expense={mockExpense()} onClose={jest.fn()} />);
 
 		await waitFor(() => expect(screen.getByTestId('dialog-open')).toHaveTextContent('open'));
@@ -141,10 +147,22 @@ describe('AddPaymentFromExpenseDialog', () => {
 		expect(screen.getByTestId('dialog-description')).toHaveTextContent('Compra de cemento');
 		expect(screen.getByTestId('dialog-payment-method-id')).toHaveTextContent('2');
 		expect(screen.getByTestId('dialog-bank-account-id')).toHaveTextContent('4');
-		expect(screen.getByTestId('dialog-receipt-number')).toHaveTextContent('0001-00000456');
+		expect(screen.getByTestId('dialog-receipt-number')).toHaveTextContent('');
 		expect(screen.getByTestId('dialog-hide-party')).toHaveTextContent('true');
 		expect(screen.getByTestId('dialog-attachments-kind')).toHaveTextContent('payment');
 		expect(screen.getByTestId('dialog-description-max-length')).toHaveTextContent('2000');
+	});
+
+	it('prefills receipt_number with the next Pagos correlative instead of the expense voucher number', async () => {
+		(getPagosLastReceiptNumbers as jest.Mock).mockResolvedValue({
+			data: ['0001-00000099'],
+			error: null,
+		});
+		render(<AddPaymentFromExpenseDialog expense={mockExpense()} onClose={jest.fn()} />);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('dialog-receipt-number')).toHaveTextContent('0001-00000100')
+		);
 	});
 
 	it('keeps a 1800-char description from the expense fully prefilled, uncut (usePayments allows up to 2000)', async () => {

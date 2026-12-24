@@ -15,6 +15,7 @@ import {
 import { listExpenses } from '@/lib/expenses/expenses';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
+import { getNextPagosReceiptNumber } from '@/helpers/collection-payment/next-receipt-number';
 
 export function buildExpenseOptionLabel(expense: {
 	date: string;
@@ -87,6 +88,7 @@ export function usePayments() {
 		paymentMethodOptional: true,
 		// payments.description allows 2000 (vs. the 300 default shared with Cobros' general route).
 		descriptionMaxLength: 2000,
+		getNextReceiptNumber: getNextPagosReceiptNumber,
 		listEntries: async (year) => {
 			const { data, error } = await listPayments({ year });
 			if (error) return { data: null, error };

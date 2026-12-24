@@ -84,7 +84,6 @@ export function BalanceDetailsModal({
 		isLoading,
 		isInitialLoading,
 		addingMode,
-		setAddingMode,
 		transactionToDelete,
 		setTransactionToDelete,
 		isDeleteDialogOpen,
@@ -115,6 +114,7 @@ export function BalanceDetailsModal({
 		setCategoryId,
 		categoryOptions,
 		handleAddTransaction,
+		handleStartAddTransaction,
 		handleDeleteTransaction,
 		handleUpdateBalanceNotes,
 		resetTransactionForm,
@@ -241,7 +241,7 @@ export function BalanceDetailsModal({
 							categoryOptions={categoryOptions}
 							onCancel={resetTransactionForm}
 							onSave={editingTransaction ? handleUpdateTransaction : () => handleAddTransaction()}
-							onStartAddTransaction={() => setAddingMode('transaction')}
+							onStartAddTransaction={handleStartAddTransaction}
 							saveDisabled={isSavingTransaction}
 							editingTransaction={editingTransaction ?? undefined}
 							selectedFiles={transactionFilesToUpload}
