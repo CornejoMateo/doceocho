@@ -15,7 +15,9 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Edit, Ban, RotateCcw, Trash2 } from 'lucide-react';
 import { AddressLink } from '@/components/ui/address-link';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Supplier } from '@/lib/suppliers/suppliers';
+import { getSupplierLocations } from '@/lib/suppliers/locations';
 import { getSupplierDisplayName, getSupplierSecondaryName } from '@/lib/suppliers/display-name';
 import { TwoLineName } from '@/components/ui/two-line-name';
 import { isValidEmail, formatCuit, getWhatsappUrl } from '@/lib/suppliers/validation';
@@ -69,17 +71,55 @@ function EmailCell({ value }: { value: string | null }) {
 }
 
 function LocationCell({ supplier }: { supplier: Supplier }) {
-	if (supplier.address) {
-		return (
-			<AddressLink
-				address={supplier.address}
-				locality={supplier.locality}
-				className="text-sm"
-				onClick={(e) => e.stopPropagation()}
-			/>
-		);
-	}
-	return supplier.locality ? <span>{supplier.locality}</span> : dash;
+	const locations = getSupplierLocations(supplier);
+	if (locations.length === 0) return dash;
+
+	const [first, ...rest] = locations;
+
+	return (
+		<div className="flex flex-wrap items-center justify-center gap-1">
+			{first.address || first.locality ? (
+				<AddressLink
+					address={first.address}
+					locality={first.locality}
+					className="text-sm"
+					onClick={(e) => e.stopPropagation()}
+				/>
+			) : (
+				dash
+			)}
+			{rest.length > 0 && (
+				<Popover>
+					<PopoverTrigger asChild>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="h-6 px-2 text-xs"
+							aria-label={`Ver ${rest.length} ubicaciones más`}
+							onClick={(e) => e.stopPropagation()}
+						>
+							+{rest.length}
+						</Button>
+					</PopoverTrigger>
+					<PopoverContent className="w-72" onClick={(e) => e.stopPropagation()}>
+						<p className="mb-2 text-sm font-medium">Otras ubicaciones</p>
+						<ul className="space-y-3">
+							{rest.map((loc, i) => (
+								<li key={i} className="text-sm">
+									{loc.name && <div className="font-medium">{loc.name}</div>}
+									<AddressLink address={loc.address} locality={loc.locality} />
+									{loc.province && (
+										<div className="text-xs text-muted-foreground">{loc.province}</div>
+									)}
+								</li>
+							))}
+						</ul>
+					</PopoverContent>
+				</Popover>
+			)}
+		</div>
+	);
 }
 
 function terms(days: number | null) {
