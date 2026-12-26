@@ -117,8 +117,6 @@ describe('ClientsAddDialog', () => {
 				fiscal_address: null,
 				work_address: null,
 				business_name: 'Juan Pérez SRL',
-				payer_name: null,
-				payer_phone_number: null,
 				architect_id: null,
 			});
 		});

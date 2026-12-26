@@ -17,8 +17,6 @@ export async function createClientAction(clientData: {
 	fiscal_address?: string | null;
 	work_address?: string | null;
 	business_name?: string | null;
-	payer_name?: string | null;
-	payer_phone_number?: string | null;
 	architect_id?: number | null;
 }) {
 	try {

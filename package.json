@@ -65,7 +65,6 @@
 		"dotenv": "^18.0.10",
 		"embla-carousel-react": "8.5.1",
 		"fns": "^1.0.0",
-		"geist": "latest",
 		"html2canvas": "^1.4.1",
 		"jose": "^6.2.4",
 		"jsonwebtoken": "^9.0.3",

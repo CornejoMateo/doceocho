@@ -272,8 +272,6 @@ export function ClientManagement() {
 										fiscal_address: selectedClient.fiscal_address || '',
 										work_address: selectedClient.work_address || '',
 										business_name: selectedClient.business_name || '',
-										payer_name: selectedClient.payer_name || '',
-										payer_phone_number: selectedClient.payer_phone_number || '',
 										architect_id: selectedClient.architect_id ?? null,
 									}
 								: undefined
