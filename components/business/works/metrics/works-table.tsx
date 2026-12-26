@@ -44,7 +44,7 @@ function sortValue(w: WorkWithProgress, key: SortKey): string | number | null {
 		case 'zone':
 			return text(w.zone);
 		case 'architect':
-			return text(w.architect);
+			return text(w.architect_display_name);
 		case 'status':
 			return w.status ? (STATUS_LABELS[w.status] ?? w.status) : null;
 		case 'progress':
@@ -184,7 +184,7 @@ export function WorksTable({ works }: { works: WorkWithProgress[] }) {
 										<Cellv value={w.zone} />
 									</TableCell>
 									<TableCell className="text-center">
-										<Cellv value={w.architect} />
+										<Cellv value={w.architect_display_name} />
 									</TableCell>
 									<TableCell className="text-center">
 										{w.status ? (

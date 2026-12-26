@@ -20,6 +20,13 @@ export type Client = {
 	business_name?: string | null;
 	payer_name?: string | null;
 	payer_phone_number?: string | null;
+	// "Es cliente de": optional link to the architect that referred/represents this client.
+	architect_id?: number | null;
+	architects?: {
+		name?: string | null;
+		last_name?: string | null;
+		business_name?: string | null;
+	} | null;
 };
 
 const TABLE = 'clients';
@@ -41,15 +48,31 @@ export async function listClients(): Promise<{ data: Client[] | null; error: any
 	const { data, error } = await supabase
 		.from(TABLE)
 		.select(
-			'name, last_name, id, phone_number, locality, email, contact_method, referred_to, identity_number, fiscal_address, work_address, business_name, payer_name, payer_phone_number'
+			'name, last_name, id, phone_number, locality, email, contact_method, referred_to, identity_number, fiscal_address, work_address, business_name, payer_name, payer_phone_number, architect_id'
 		)
+		.order('created_at', { ascending: false });
+	return { data, error };
+}
+
+export async function getClientsByArchitectId(
+	architectId: number
+): Promise<{ data: Client[] | null; error: any }> {
+	const supabase = getSupabaseClient();
+	const { data, error } = await supabase
+		.from(TABLE)
+		.select('id, name, last_name, business_name, locality, phone_number, email')
+		.eq('architect_id', architectId)
 		.order('created_at', { ascending: false });
 	return { data, error };
 }
 
 export async function getClientById(id: number): Promise<{ data: Client | null; error: any }> {
 	const supabase = getSupabaseClient();
-	const { data, error } = await supabase.from(TABLE).select('*').eq('id', id).single();
+	const { data, error } = await supabase
+		.from(TABLE)
+		.select('*, architects:architect_id(name, last_name, business_name)')
+		.eq('id', id)
+		.single();
 	return { data, error };
 }
 

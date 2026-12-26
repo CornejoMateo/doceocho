@@ -1,8 +1,10 @@
 import * as React from 'react';
 import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 import { getSupplierDisplayName, getSupplierSecondaryName } from '@/lib/suppliers/display-name';
+import { getArchitectDisplayName, getArchitectSecondaryName } from '@/lib/architects/display-name';
 import type { ClientNameFields } from '@/lib/clients/display-name';
 import type { SupplierNameFields } from '@/lib/suppliers/display-name';
+import type { ArchitectNameFields } from '@/lib/architects/display-name';
 
 interface TwoLineNameProps extends React.HTMLAttributes<HTMLDivElement> {
 	primary: string;
@@ -41,6 +43,20 @@ export function SupplierDisplay({
 		<TwoLineName
 			primary={getSupplierDisplayName(supplier)}
 			secondary={getSupplierSecondaryName(supplier)}
+			className={className}
+		/>
+	);
+}
+
+// Convenience wrapper for call sites that still hold the raw architect fields.
+export function ArchitectDisplay({
+	className,
+	...architect
+}: ArchitectNameFields & { className?: string }) {
+	return (
+		<TwoLineName
+			primary={getArchitectDisplayName(architect)}
+			secondary={getArchitectSecondaryName(architect)}
 			className={className}
 		/>
 	);
