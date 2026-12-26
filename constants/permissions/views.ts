@@ -39,6 +39,7 @@ export const VIEW_CATALOG: ViewModule[] = [
 			{ key: 'clients.images', label: 'Archivos', roles: STAFF },
 		],
 	},
+	{ key: 'architects', label: 'Arquitectos', roles: STAFF, tabs: [] },
 	{
 		key: 'works',
 		label: 'Obras',

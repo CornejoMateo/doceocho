@@ -33,6 +33,13 @@ function toEntry(row: IncomeWithDetails): IncomeExpenseEntry {
 		party_secondary_name: row.client_secondary_name,
 		category_id: row.category_id,
 		category_name: row.category_name,
+		budget_id: row.budget_id,
+		budget_number: row.budget_number,
+		budget_type: row.budget_type,
+		budget_amount_ars: row.budget_amount_ars,
+		budget_accepted: row.budget_accepted,
+		budget_sold: row.budget_sold,
+		budget_lost: row.budget_lost,
 		description: row.description,
 		net_amount: row.net_amount,
 		iva_percent: row.iva_percent,
@@ -56,6 +63,7 @@ function toIncomeInput(input: EntrySavePayload) {
 		work_id: input.work_id,
 		client_id: input.party_id,
 		category_id: input.category_id,
+		budget_id: input.budget_id,
 		description: input.description,
 		net_amount: input.net_amount,
 		iva_percent: input.iva_percent,
@@ -72,6 +80,7 @@ export function useIncomes() {
 	return useIncomeExpenseTab({
 		categoryKind: 'income',
 		attachmentsKind: 'income',
+		supportsBudget: true,
 		listEntries: async (year) => {
 			const { data, error } = await listIncomes({ year });
 			if (error) return { data: null, error };

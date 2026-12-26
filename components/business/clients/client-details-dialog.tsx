@@ -38,6 +38,7 @@ import { useCanEdit } from '@/hooks/permissions/use-can-edit';
 import { EditScope } from '@/components/permissions/edit-scope';
 import { TwoLineName } from '@/components/ui/two-line-name';
 import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
+import { getArchitectDisplayName } from '@/lib/architects/display-name';
 
 type ClientTab = 'info' | 'works' | 'budgets' | 'balances' | 'images';
 
@@ -357,6 +358,12 @@ export function ClientDetailsDialog({
 								<TabsContent value="info">
 									<div className="space-y-4">
 										{/* Razón social already shown in the header above; not repeated here. */}
+										{clientData.architect_id && clientData.architects && (
+											<div className="flex items-center gap-1 text-sm">
+												<span className="text-muted-foreground">Es cliente de:</span>
+												<span>{getArchitectDisplayName(clientData.architects)}</span>
+											</div>
+										)}
 										{(clientData.fiscal_address || clientData.work_address) && (
 											<div className="space-y-1">
 												{clientData.fiscal_address && (
@@ -495,6 +502,7 @@ export function ClientDetailsDialog({
 					</DialogHeader>
 					<WorkForm
 						clientId={client?.id || 0}
+						defaultArchitectId={clientData.architect_id ?? null}
 						onSubmit={handleWorkCreated}
 						onCancel={() => setIsWorkFormOpen(false)}
 					/>
