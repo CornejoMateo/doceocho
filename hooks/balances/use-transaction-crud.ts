@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
 	BalanceTransaction,
 	getTransactionsByBalanceId,
@@ -23,6 +23,8 @@ import { format } from 'date-fns';
 import { parseArsToNumber } from '@/utils/formats-money';
 import { calculateBalanceSummary } from '@/helpers/balances/balance-calculations';
 import { withInactiveSelected } from '@/utils/select-options';
+import { getNextCobrosReceiptNumber } from '@/helpers/collection-payment/next-receipt-number';
+import { getReceiptNumberDuplicateMessage } from '@/helpers/collection-payment/receipt-number-duplicate-error';
 
 export function useTransactionCrud(
 	balance: BalanceWithBudget | null,
@@ -48,6 +50,8 @@ export function useTransactionCrud(
 	const [showSettledReminder, setShowSettledReminder] = useState(false);
 
 	const [isTogglingSettled, setIsTogglingSettled] = useState(false);
+	// Guards the async receipt-number prefill so a late response never overwrites a reset/edit/cancel.
+	const addSessionRef = useRef(0);
 
 	const [transactionDate, setTransactionDate] = useState<Date>(new Date());
 	const [transactionAmount, setTransactionAmount] = useState('');
@@ -246,12 +250,14 @@ export function useTransactionCrud(
 			});
 
 			if (error) {
+				const duplicateMessage = getReceiptNumberDuplicateMessage(error, 'collection');
 				toast({
 					variant: 'destructive',
 					title: 'Error al crear transacción',
 					description:
-						translateError(error) ||
-						'Hubo un problema al crear la transacción. Intente nuevamente.',
+						duplicateMessage ??
+						(translateError(error) ||
+							'Hubo un problema al crear la transacción. Intente nuevamente.'),
 				});
 				return;
 			}
@@ -371,6 +377,7 @@ export function useTransactionCrud(
 	};
 
 	const resetTransactionForm = () => {
+		addSessionRef.current += 1;
 		setEditingTransaction(null);
 		setTransactionDate(new Date());
 		setTransactionAmount('');
@@ -383,7 +390,20 @@ export function useTransactionCrud(
 		setAddingMode(null);
 	};
 
+	// Create-only prefill: resets the form, opens it, and fills receipt_number with the next
+	// Cobros correlative number -- never on edit (handleEditTransaction always uses the row's own value).
+	const handleStartAddTransaction = () => {
+		resetTransactionForm();
+		setAddingMode('transaction');
+		const session = addSessionRef.current;
+		void getNextCobrosReceiptNumber().then((next) => {
+			if (session !== addSessionRef.current || !next) return;
+			setReceiptNumber((current) => (current === '' ? next : current));
+		});
+	};
+
 	const handleEditTransaction = (transaction: BalanceTransaction) => {
+		addSessionRef.current += 1;
 		setEditingTransaction(transaction);
 		setTransactionDate(transaction.date ? new Date(transaction.date + 'T00:00:00') : new Date());
 		setTransactionAmount(
@@ -435,12 +455,14 @@ export function useTransactionCrud(
 			});
 
 			if (error) {
+				const duplicateMessage = getReceiptNumberDuplicateMessage(error, 'collection');
 				toast({
 					variant: 'destructive',
 					title: 'Error al actualizar transacción',
 					description:
-						translateError(error) ||
-						'Hubo un problema al actualizar la transacción. Intente nuevamente.',
+						duplicateMessage ??
+						(translateError(error) ||
+							'Hubo un problema al actualizar la transacción. Intente nuevamente.'),
 				});
 				return;
 			}
@@ -528,6 +550,7 @@ export function useTransactionCrud(
 		categoryOptions,
 		loadTransactions,
 		handleAddTransaction,
+		handleStartAddTransaction,
 		handleDeleteTransaction,
 		handleUpdateBalanceNotes,
 		resetTransactionForm,

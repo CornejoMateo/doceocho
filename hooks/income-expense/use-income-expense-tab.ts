@@ -15,6 +15,7 @@ import {
 	reactivateVoucherType,
 } from '@/lib/voucher-types/voucher-types';
 import { Work, listWorks } from '@/lib/works/works';
+import { BudgetOption, listBudgetsByWorkId } from '@/lib/budgets/budgets';
 import { PaymentMethod, listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { BankAccount, listBankAccounts } from '@/lib/cash-flow/cash-flow';
 import {
@@ -87,6 +88,14 @@ export type IncomeExpenseEntry = {
 	party_secondary_name?: string | null;
 	category_id: number | null;
 	category_name: string;
+	// Ingresos-only (Decision: budget-id-income-only); undefined/null for Gastos entries.
+	budget_id?: number | null;
+	budget_number?: string | null;
+	budget_type?: string | null;
+	budget_amount_ars?: number | null;
+	budget_accepted?: boolean | null;
+	budget_sold?: boolean | null;
+	budget_lost?: boolean | null;
 	description: string | null;
 	net_amount: number;
 	iva_percent: number;
@@ -125,6 +134,7 @@ export type EntrySavePayload = {
 	work_id: number | null;
 	party_id: number | null;
 	category_id: number | null;
+	budget_id: number | null;
 	description: string | null;
 	net_amount: number;
 	iva_percent: number;
@@ -146,6 +156,8 @@ type UseIncomeExpenseTabConfig = {
 	listParties: () => Promise<{ data: PartyOption[] | null; error: any }>;
 	onEntryCreated?: (id: number) => void;
 	attachmentsKind?: 'expense' | 'income';
+	// Ingresos-only: enables fetching/clearing budgets by selected work. Gastos omits this.
+	supportsBudget?: boolean;
 	// Caps the description field; defaults to 300. Gastos sets 2000 (expenses.description).
 	descriptionMaxLength?: number;
 	labels: {
@@ -185,6 +197,10 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [voucherTypes, setVoucherTypes] = useState<VoucherType[]>([]);
 	const [works, setWorks] = useState<Work[]>([]);
 	const pinnedWorksRef = useRef<Map<number, Work>>(new Map());
+	const [budgets, setBudgets] = useState<BudgetOption[]>([]);
+	const [loadingBudgets, setLoadingBudgets] = useState(false);
+	const pinnedBudgetsRef = useRef<Map<number, BudgetOption>>(new Map());
+	const budgetsRequestIdRef = useRef(0);
 	const [parties, setParties] = useState<PartyOption[]>([]);
 	const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 	const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
@@ -245,6 +261,37 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			(w) => !fetchedIds.has(w.id)
 		);
 		setWorks([...fetched, ...stillPinned]);
+	};
+
+	// Candidate budgets for the "Presupuesto asociado" picker, scoped to the selected work.
+	// Keeps any pinned (currently-selected, possibly lost) budget visible even if it's not in
+	// the fresh fetch, and on error/stale response falls back to the pinned set instead of
+	// silently dropping the saved budget_id.
+	const fetchBudgetsForWork = async (workIdValue: string) => {
+		if (!config.supportsBudget) return;
+		const requestId = ++budgetsRequestIdRef.current;
+		if (!workIdValue) {
+			setBudgets(Array.from(pinnedBudgetsRef.current.values()));
+			setLoadingBudgets(false);
+			return;
+		}
+		setLoadingBudgets(true);
+		try {
+			const { data, error } = await listBudgetsByWorkId(Number(workIdValue));
+			if (requestId !== budgetsRequestIdRef.current) return;
+			if (error) {
+				setBudgets(Array.from(pinnedBudgetsRef.current.values()));
+				return;
+			}
+			const fetched = data ?? [];
+			const fetchedIds = new Set(fetched.map((b) => b.id));
+			const stillPinned = Array.from(pinnedBudgetsRef.current.values()).filter(
+				(b) => !fetchedIds.has(b.id)
+			);
+			setBudgets([...fetched, ...stillPinned]);
+		} finally {
+			if (requestId === budgetsRequestIdRef.current) setLoadingBudgets(false);
+		}
 	};
 
 	const fetchParties = async () => {
@@ -349,7 +396,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const [dueDateTouched, setDueDateTouched] = useState(false);
 	const [voucherNumber, setVoucherNumber] = useState('');
 	const [voucherTypeId, setVoucherTypeId] = useState('');
-	const [workId, setWorkId] = useState('');
+	const [workId, setWorkIdState] = useState('');
+	const [budgetId, setBudgetIdState] = useState('');
 	const [partyId, setPartyId] = useState('');
 	const [categoryId, setCategoryId] = useState('');
 	const [categoryOtherName, setCategoryOtherName] = useState('');
@@ -411,7 +459,11 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setVoucherNumber('');
 		setVoucherTypeId('');
 		setVoucherTypeOtherName('');
-		setWorkId('');
+		setWorkIdState('');
+		setBudgetIdState('');
+		// A pinned budget belongs to the entry/work it was pinned for; it must not survive into
+		// the next (blank) create session.
+		if (config.supportsBudget) pinnedBudgetsRef.current.clear();
 		setPartyId('');
 		setCategoryId('');
 		setCategoryOtherName('');
@@ -451,7 +503,29 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		setVoucherNumber(entry.voucher_number ?? '');
 		setVoucherTypeId(entry.voucher_type_id ? String(entry.voucher_type_id) : '');
 		setVoucherTypeOtherName('');
-		setWorkId(entry.work_id ? String(entry.work_id) : '');
+		setWorkIdState(entry.work_id ? String(entry.work_id) : '');
+		if (config.supportsBudget) {
+			// Drop any pin left over from a previously-edited entry/work before (maybe) pinning
+			// this entry's own budget -- otherwise it leaks into whatever work is edited next.
+			pinnedBudgetsRef.current.clear();
+			if (entry.budget_id) {
+				const pinned: BudgetOption = {
+					id: entry.budget_id,
+					number: entry.budget_number ?? null,
+					type: entry.budget_type ?? null,
+					amount_ars: entry.budget_amount_ars ?? null,
+					accepted: entry.budget_accepted ?? null,
+					sold: entry.budget_sold ?? null,
+					lost: entry.budget_lost ?? null,
+				};
+				pinnedBudgetsRef.current.set(pinned.id, pinned);
+				setBudgets([pinned]);
+				setBudgetIdState(String(entry.budget_id));
+			} else {
+				setBudgets([]);
+				setBudgetIdState('');
+			}
+		}
 		setPartyId(entry.party_id ? String(entry.party_id) : '');
 		setCategoryId(entry.category_id ? String(entry.category_id) : '');
 		setCategoryOtherName('');
@@ -481,7 +555,21 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 	const handleWorkCreated = (work: Work) => {
 		pinnedWorksRef.current.set(work.id, work);
 		setWorks((prev) => upsertById(prev, [work]));
-		setWorkId(String(work.id));
+		setWorkIdState(String(work.id));
+		// New work: any previously-selected budget belonged to the old work.
+		if (config.supportsBudget) {
+			setBudgetIdState('');
+			pinnedBudgetsRef.current.clear();
+		}
+	};
+
+	// Exposed setter for the Obra field: a user-driven work change/clear invalidates the budget pick.
+	const handleWorkIdChange = (value: string) => {
+		setWorkIdState(value);
+		if (config.supportsBudget) {
+			setBudgetIdState('');
+			pinnedBudgetsRef.current.clear();
+		}
 	};
 
 	const uploadStagedFiles = async (staged: StagedFile[], entityId: number): Promise<number> => {
@@ -507,6 +595,10 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		void fetchBankAccounts();
 		void fetchPerceptionTypes();
 	}, [isFormOpen]);
+
+	useEffect(() => {
+		void fetchBudgetsForWork(workId);
+	}, [workId]);
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -587,6 +679,7 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 				work_id: workId ? Number(workId) : null,
 				party_id: partyId ? Number(partyId) : null,
 				category_id: resolvedCategoryId,
+				budget_id: config.supportsBudget && budgetId ? Number(budgetId) : null,
 				description: description.trim().slice(0, descriptionMaxLength) || null,
 				net_amount: parsedNetAmount,
 				iva_percent: ivaPercent,
@@ -700,6 +793,8 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 		voucherTypes,
 		activeVoucherTypes,
 		works,
+		budgets,
+		loadingBudgets,
 		parties,
 		paymentMethods,
 		activePaymentMethods,
@@ -754,7 +849,9 @@ export function useIncomeExpenseTab(config: UseIncomeExpenseTabConfig) {
 			clearError('voucherType');
 		},
 		workId,
-		setWorkId,
+		setWorkId: handleWorkIdChange,
+		budgetId,
+		setBudgetId: (value: string) => setBudgetIdState(value === 'none' ? '' : value),
 		partyId,
 		setPartyId: (value: string) => {
 			setPartyId(value);

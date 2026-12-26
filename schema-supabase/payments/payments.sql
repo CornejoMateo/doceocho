@@ -146,3 +146,73 @@ ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS payments_description_lengt
 ALTER TABLE public.payments
   ADD CONSTRAINT payments_description_length_check
   CHECK (description IS NULL OR char_length(description) <= 2000);
+
+------ RUN PRODUCTION: receipt_number uniqueness (own series) -- see ------
+------ migrations-unify/10-collections-payments-receipt-number-unique.sql for the full comment. ------
+
+CREATE OR REPLACE FUNCTION public.check_pagos_receipt_number_unique()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_normalized text;
+  v_exists boolean;
+BEGIN
+  IF NEW.receipt_number IS NULL OR trim(NEW.receipt_number) = '' THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.receipt_number IS NOT DISTINCT FROM OLD.receipt_number THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('doceocho_pagos_receipt_number'));
+
+  v_normalized := lower(trim(NEW.receipt_number));
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.payments p
+    WHERE p.receipt_number IS NOT NULL AND trim(p.receipt_number) <> ''
+      AND lower(trim(p.receipt_number)) = v_normalized
+      AND p.id <> NEW.id
+  ) INTO v_exists;
+
+  IF v_exists THEN
+    RAISE EXCEPTION 'duplicate key value violates unique constraint "pagos_receipt_number_unique"'
+      USING ERRCODE = '23505', CONSTRAINT = 'pagos_receipt_number_unique';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_payments_receipt_number_unique ON public.payments;
+CREATE TRIGGER trg_payments_receipt_number_unique
+AFTER INSERT OR UPDATE OF receipt_number ON public.payments
+FOR EACH ROW
+EXECUTE FUNCTION public.check_pagos_receipt_number_unique();
+
+REVOKE ALL ON FUNCTION public.check_pagos_receipt_number_unique() FROM PUBLIC, anon, authenticated;
+
+------ RUN PRODUCTION: fast "last 50" receipt_number lookup (own series) -- see ------
+------ migrations-unify/10-collections-payments-receipt-number-unique.sql for the full comment. ------
+
+CREATE INDEX IF NOT EXISTS payments_created_at_id_idx ON public.payments (created_at DESC, id DESC);
+
+CREATE OR REPLACE FUNCTION public.get_pagos_last_receipt_numbers()
+RETURNS TABLE (receipt_number text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT receipt_number FROM public.payments
+  WHERE receipt_number IS NOT NULL AND trim(receipt_number) <> ''
+  ORDER BY created_at DESC, id DESC
+  LIMIT 50;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_pagos_last_receipt_numbers() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_pagos_last_receipt_numbers() TO authenticated;

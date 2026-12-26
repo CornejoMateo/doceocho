@@ -18,6 +18,18 @@ export type Budget = {
 	usd_quote?: number | null;
 };
 
+// Narrow shape for the "Presupuesto asociado" picker (Ingresos form): just enough to render
+// number/type/amount/status, not the full Budget row.
+export type BudgetOption = {
+	id: number;
+	number: string | null;
+	type: string | null;
+	amount_ars: number | null;
+	accepted: boolean | null;
+	sold: boolean | null;
+	lost: boolean | null;
+};
+
 export type BudgetWithWorkAndClient = BudgetWithWork & {
 	client?: {
 		id: number;
@@ -160,6 +172,41 @@ export async function getBudgetsByFolderBudgetIds(
 			} as BudgetWithWork;
 		})
 		.filter((b): b is BudgetWithWork => b !== null);
+
+	return { data: result, error: null };
+}
+
+// Budgets of the work selected in the Ingresos form, for the "Presupuesto asociado" picker.
+// Filters via the embedded folder_budgets.work_id (same pattern as getBudgetsByClientId).
+export async function listBudgetsByWorkId(
+	workId: number
+): Promise<{ data: BudgetOption[] | null; error: any }> {
+	const supabase = getSupabaseClient();
+	const { data, error } = await supabase
+		.from(TABLE)
+		.select(
+			`
+				id,
+				number,
+				type,
+				amount_ars,
+				accepted,
+				sold,
+				lost,
+				folder_budget:folder_budgets!inner (
+					work_id
+				)
+			`
+		)
+		.eq('folder_budgets.work_id', workId)
+		.order('created_at', { ascending: false });
+
+	if (error) return { data: null, error };
+
+	const result: BudgetOption[] = (data ?? []).map((b: any) => {
+		const { folder_budget, ...rest } = b;
+		return rest as BudgetOption;
+	});
 
 	return { data: result, error: null };
 }
