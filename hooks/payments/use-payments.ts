@@ -15,6 +15,7 @@ import {
 import { listExpenses } from '@/lib/expenses/expenses';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
+import { getNextPagosReceiptNumber } from '@/helpers/collection-payment/next-receipt-number';
 
 export function buildExpenseOptionLabel(expense: {
 	date: string;
@@ -22,9 +23,15 @@ export function buildExpenseOptionLabel(expense: {
 	description: string | null;
 	total_amount: number;
 	supplier_name?: string | null;
+	supplier_secondary_name?: string | null;
 }): string {
-	const identifier =
-		expense.supplier_name || expense.voucher_number || expense.description || 'Gasto';
+	// "Razón social (Nombre)" when both are available, razón social alone otherwise.
+	const supplier = expense.supplier_name
+		? expense.supplier_secondary_name
+			? `${expense.supplier_name} (${expense.supplier_secondary_name})`
+			: expense.supplier_name
+		: null;
+	const identifier = supplier || expense.voucher_number || expense.description || 'Gasto';
 	return `${formatDateOnly(expense.date)} · ${identifier} · ${formatCurrency(expense.total_amount)}`;
 }
 
@@ -81,6 +88,7 @@ export function usePayments() {
 		paymentMethodOptional: true,
 		// payments.description allows 2000 (vs. the 300 default shared with Cobros' general route).
 		descriptionMaxLength: 2000,
+		getNextReceiptNumber: getNextPagosReceiptNumber,
 		listEntries: async (year) => {
 			const { data, error } = await listPayments({ year });
 			if (error) return { data: null, error };

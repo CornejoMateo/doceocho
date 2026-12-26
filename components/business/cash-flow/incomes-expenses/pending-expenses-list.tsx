@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
 import { PendingExpenseGroup } from '@/hooks/expenses/use-pending-expenses';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 function voucherCell(voucherTypeName: string | null, voucherNumber: string | null): string {
 	if (!voucherNumber) return voucherTypeName || '-';
@@ -69,7 +70,7 @@ export function PendingExpensesList({
 			{groups.map((group) => (
 				<Card key={group.key} className="bg-card border-border overflow-hidden">
 					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-						<p className="font-medium">{group.supplierName}</p>
+						<TwoLineName primary={group.supplierName} secondary={group.supplierSecondaryName} />
 						<p className="text-sm font-semibold">Subtotal: {formatCurrency(group.subtotal)}</p>
 					</div>
 

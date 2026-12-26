@@ -42,7 +42,11 @@ import { useToast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
 import { useClientBudgetsInfo } from '@/hooks/clients/use-client-budgets-info';
 import { paginateAndFilter } from '@/utils/pagination';
-import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	getClientTextFormat,
+} from '@/lib/clients/display-name';
 
 export function ClientManagement() {
 	const searchParams = useSearchParams();
@@ -154,7 +158,7 @@ export function ClientManagement() {
 			}
 			loadingToast.update({
 				title: 'Cliente eliminado',
-				description: `${clientToDelete.name} ${clientToDelete.last_name} ha sido eliminado correctamente.`,
+				description: `${getClientTextFormat(clientToDelete)} ha sido eliminado correctamente.`,
 			} as any);
 			setClientToDelete(null);
 			await refresh();
@@ -206,8 +210,8 @@ export function ClientManagement() {
 							Eliminar cliente
 						</DialogTitle>
 						<DialogDescription>
-							¿Estás seguro de que deseas eliminar a {clientToDelete?.name}{' '}
-							{clientToDelete?.last_name}?
+							¿Estás seguro de que deseas eliminar a{' '}
+							{clientToDelete ? getClientTextFormat(clientToDelete) : ''}?
 						</DialogDescription>
 						<div className="text-sm text-muted-foreground">
 							<p>Esta acción eliminará permanentemente todo lo asociado a este cliente:</p>
@@ -268,8 +272,7 @@ export function ClientManagement() {
 										fiscal_address: selectedClient.fiscal_address || '',
 										work_address: selectedClient.work_address || '',
 										business_name: selectedClient.business_name || '',
-										payer_name: selectedClient.payer_name || '',
-										payer_phone_number: selectedClient.payer_phone_number || '',
+										architect_id: selectedClient.architect_id ?? null,
 									}
 								: undefined
 						}

@@ -10,6 +10,12 @@ create table public.attendance_entries (
     constraint attendance_entries_attendance_id_fkey foreign KEY (attendance_id) references attendance (id) on update CASCADE on delete CASCADE
 ) TABLESPACE pg_default;
 
+-- Drop legacy overtime_* entries (never shipped to prod) before restricting the type check.
+DELETE FROM public.attendance_entries WHERE type IN ('overtime_in', 'overtime_out') AND id IS NOT NULL;
+
+ALTER TABLE public.attendance_entries DROP CONSTRAINT IF EXISTS attendance_entries_type_check;
+ALTER TABLE public.attendance_entries ADD CONSTRAINT attendance_entries_type_check CHECK (type IN ('regular_in', 'regular_out'));
+
 --- INDEXES ---
 
   create index if not exists idx_attendance_entries_attendance_id
@@ -102,7 +108,7 @@ BEGIN
         AT TIME ZONE 'America/Argentina/Buenos_Aires';
 
     argentina_close_time :=
-        argentina_close_time + interval '23 hours';
+        argentina_close_time + interval '23 hours 59 minutes';
 
     INSERT INTO public.attendance_entries (
         attendance_id,
@@ -112,10 +118,7 @@ BEGIN
     )
     SELECT
         latest.attendance_id,
-        CASE
-            WHEN latest.type = 'regular_in' THEN 'regular_out'
-            WHEN latest.type = 'overtime_in' THEN 'overtime_out'
-        END,
+        'regular_out',
         argentina_close_time,
         'Salida automática por cierre de jornada'
     FROM (
@@ -130,22 +133,22 @@ BEGIN
         WHERE a.date = argentina_date
         ORDER BY ae.attendance_id, ae.entry_time DESC, ae.id DESC
     ) latest
-    WHERE latest.type IN ('regular_in', 'overtime_in')
+    WHERE latest.type = 'regular_in'
       AND NOT EXISTS (
           SELECT 1
           FROM public.attendance_entries existing
           WHERE existing.attendance_id = latest.attendance_id
-            AND existing.type = CASE
-                WHEN latest.type = 'regular_in' THEN 'regular_out'
-                WHEN latest.type = 'overtime_in' THEN 'overtime_out'
-            END
+            AND existing.type = 'regular_out'
             AND existing.entry_time >= argentina_close_time
       );
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.close_pending_attendance_entries() FROM PUBLIC, anon, authenticated;
+
+-- 23:59 Argentina (UTC-3) = 02:59 UTC the next day.
 SELECT cron.schedule(
     'close-pending-attendance-entries',
-    '0 2 * * *',
+    '59 2 * * *',
     $$SELECT public.close_pending_attendance_entries();$$
 );

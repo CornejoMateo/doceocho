@@ -24,7 +24,8 @@ export function AddPaymentFromExpenseDialog({
 			description: expense.description,
 			payment_method_id: expense.payment_method_id,
 			bank_account_id: expense.bank_account_id,
-			receipt_number: expense.voucher_number,
+			// receipt_number intentionally omitted: usePayments' getNextReceiptNumber fills in the
+			// Pagos correlative number instead of the expense's own voucher number.
 			expense_id: expense.id,
 			expense_label: buildExpenseOptionLabel({
 				date: expense.date,

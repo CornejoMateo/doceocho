@@ -1,6 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
-import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
+import { getSupplierDisplayName, getSupplierSecondaryName } from '@/lib/suppliers/display-name';
 import { normalizePerceptions, type Perception } from '@/helpers/income-expense/perceptions';
 
 export type Expense = {
@@ -30,6 +30,7 @@ export type ExpenseWithDetails = Expense & {
 	voucher_type_name: string;
 	work_name: string | null;
 	supplier_name: string;
+	supplier_secondary_name: string | null;
 	category_name: string;
 	payment_method_name: string | null;
 	bank_account_name: string | null;
@@ -73,6 +74,7 @@ function mapRow(row: any): ExpenseWithDetails {
 		voucher_type_name: voucher_types?.name ?? '',
 		work_name: works?.name ?? null,
 		supplier_name: suppliers ? getSupplierDisplayName(suppliers) : '',
+		supplier_secondary_name: suppliers ? getSupplierSecondaryName(suppliers) : null,
 		category_name: cash_flow_categories?.name ?? '',
 		payment_method_name: payment_methods?.name ?? null,
 		bank_account_name: bank_accounts ? `${bank_accounts.bank} - ${bank_accounts.name}` : null,
@@ -144,6 +146,8 @@ export type PendingExpense = {
 	work_name: string | null;
 	supplier_id: number | null;
 	supplier_name: string | null;
+	// Undefined when the RPC predates this column (SQL script not yet applied); treated as no secondary line.
+	supplier_secondary_name?: string | null;
 	category_id: number | null;
 	category_name: string | null;
 	total_amount: number;
@@ -181,6 +185,7 @@ export async function listPendingExpenses(): Promise<{
 				work_name: row.work_name,
 				supplier_id: row.supplier_id === null ? null : Number(row.supplier_id),
 				supplier_name: row.supplier_name,
+				supplier_secondary_name: row.supplier_secondary_name ?? null,
 				category_id: row.category_id === null ? null : Number(row.category_id),
 				category_name: row.category_name,
 				total_amount: Number(row.total_amount),

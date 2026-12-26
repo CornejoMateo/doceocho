@@ -16,6 +16,11 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, MessageCircle, MapPin, Clock, User, AlertCircle, Smartphone } from 'lucide-react';
 import { format } from 'date-fns';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	getClientEmailGreeting,
+} from '@/lib/clients/display-name';
 
 interface Client {
 	id: number;
@@ -23,6 +28,7 @@ interface Client {
 	last_name?: string | null;
 	email?: string | null;
 	phone_number?: string | null;
+	business_name?: string | null;
 }
 
 interface Work {
@@ -118,7 +124,7 @@ export function WhatsAppNotificationModal({
 	// Update message when scheduled date or time changes
 	useEffect(() => {
 		if (isOpen && client && work && (formData.scheduledDate || formData.scheduledTime)) {
-			const clientName = `${client?.name || ''} ${client?.last_name || ''}`.trim();
+			const clientName = client ? getClientEmailGreeting(client) : '';
 			const workLocation = `${work?.locality || ''}${work?.address ? `, ${work.address}` : ''}`;
 
 			let arrivalInfo = '';
@@ -154,7 +160,7 @@ El equipo de Doceocho`;
 	}, [formData.scheduledDate, formData.scheduledTime, isOpen, client, work]);
 
 	const generateDefaultMessage = () => {
-		const clientName = `${client?.name || ''} ${client?.last_name || ''}`.trim();
+		const clientName = client ? getClientEmailGreeting(client) : '';
 		const workLocation = `${work?.locality || ''}${work?.address ? `, ${work.address}` : ''}`;
 
 		let arrivalInfo = '';
@@ -223,7 +229,8 @@ El equipo de Doceocho`;
 								<User className="h-4 w-4 text-muted-foreground flex-shrink-0" />
 								<span className="font-medium">Cliente:</span>
 								<span>
-									{client.name} {client.last_name}
+									{getClientDisplayName(client)}
+									{getClientSecondaryName(client) ? ` (${getClientSecondaryName(client)})` : ''}
 								</span>
 							</div>
 

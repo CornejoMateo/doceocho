@@ -6,6 +6,7 @@ import { Event } from '@/lib/calendar/events';
 import { EventType, resolveEventType } from '@/lib/calendar/event-types';
 import { Work } from '@/lib/works/works';
 import { formatCreatedAt, formatSimpleTime } from '@/utils/format-date';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 type EventListItemProps = {
 	event: Event;
@@ -62,15 +63,15 @@ export function EventListItem({
 							)}
 						</div>
 						{event.client_name && (
-							<p
+							<TwoLineName
+								primary={event.client_name}
+								secondary={event.client_secondary_name}
 								className={`text-xs break-words ${
 									isOverdue
 										? 'text-red-800 dark:text-red-200'
 										: 'text-foreground dark:text-secondary-foreground'
 								}`}
-							>
-								{event.client_name}
-							</p>
+							/>
 						)}
 					</div>
 				</div>

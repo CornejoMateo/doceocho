@@ -15,6 +15,7 @@ import { usePaginatedRows } from '@/hooks/use-paginated-rows';
 import { PaginationControls } from '@/components/ui/pagination-controls';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 const PAGE_SIZE = 20;
 
@@ -27,8 +28,7 @@ type CollectionPaymentListProps = {
 	onEdit: (entry: CollectionPaymentEntry) => void;
 	onAskDelete: (entry: CollectionPaymentEntry) => void;
 	pageResetKey?: string;
-	// Pagos-only: opens the read-only attachments detail dialog. Cobros never sets this, so
-	// its rows keep their current markup/behavior unchanged.
+	// Opens the row detail dialog (summary + edit/delete, attachments gallery for Pagos only).
 	onRowClick?: (entry: CollectionPaymentEntry) => void;
 };
 
@@ -162,7 +162,12 @@ export function CollectionPaymentList({
 											</TableCell>
 											<TableCell className="text-center">{entry.receipt_number || '-'}</TableCell>
 											{!hideParty && (
-												<TableCell className="text-center">{entry.party_name || '-'}</TableCell>
+												<TableCell className="text-center">
+													<TwoLineName
+														primary={entry.party_name || '-'}
+														secondary={entry.party_secondary_name}
+													/>
+												</TableCell>
 											)}
 											<TableCell className="text-center">{entry.work_name || '-'}</TableCell>
 											<TableCell className="text-center">{entry.category_name || '-'}</TableCell>
@@ -219,7 +224,13 @@ export function CollectionPaymentList({
 									{!hideParty && (
 										<div className="flex justify-between gap-2">
 											<dt className="text-muted-foreground">{partyLabel}</dt>
-											<dd className="text-right">{entry.party_name || '-'}</dd>
+											<dd className="text-right">
+												<TwoLineName
+													primary={entry.party_name || '-'}
+													secondary={entry.party_secondary_name}
+													className="flex flex-col items-end"
+												/>
+											</dd>
 										</div>
 									)}
 									<div className="flex justify-between gap-2">

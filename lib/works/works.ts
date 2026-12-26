@@ -4,6 +4,8 @@ import { ChecklistItem, deleteChecklist } from '@/lib/checklists/checklists';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { getLocalDate } from '@/utils/format-date';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
+import { getArchitectDisplayName } from '@/lib/architects/display-name';
 
 export type Work = {
 	id: number;
@@ -14,9 +16,16 @@ export type Work = {
 	client_id?: number | null;
 	client_name?: string | null;
 	client_last_name?: string | null;
+	// Display name (business_name primary or Apellido Nombre) and secondary line, set alongside client_name/client_last_name.
+	client_display_name?: string | null;
+	client_secondary_name?: string | null;
 	status?: string | null;
 	completion_date?: string | null;
+	// Legacy free-text architect name, kept for works never linked to an architect record.
 	architect?: string | null;
+	architect_id?: number | null;
+	// Resolved display name: the linked architect's current business_name, or the legacy text.
+	architect_display_name?: string | null;
 	general_note?: string | null;
 	balance_id?: string | null;
 	furniture?: string | null;
@@ -25,8 +34,36 @@ export type Work = {
 	clients?: {
 		name: string;
 		last_name: string;
+		business_name?: string | null;
+	} | null;
+	architects?: {
+		name?: string | null;
+		last_name?: string | null;
+		business_name?: string | null;
 	} | null;
 };
+
+const WORKS_ARCHITECT_JOIN = 'architects:architect_id(name, last_name, business_name)';
+
+/** The linked architect's current name takes priority; legacy free text is the fallback for old works. */
+function resolveArchitectDisplayName(work: {
+	architect_id?: number | null;
+	architect?: string | null;
+	architects?: {
+		name?: string | null;
+		last_name?: string | null;
+		business_name?: string | null;
+	} | null;
+}): string | null {
+	if (work.architect_id && work.architects) {
+		return getArchitectDisplayName(work.architects);
+	}
+	return work.architect?.trim() || null;
+}
+
+function withArchitectDisplayName<T extends Work>(work: T): T {
+	return { ...work, architect_display_name: resolveArchitectDisplayName(work) };
+}
 
 export type WorkWithProgress = Work & {
 	tasks: ChecklistItem[];
@@ -57,7 +94,8 @@ export async function listWorks(): Promise<{ data: Work[] | null; error: any }> 
 			.select(
 				`
 					*,
-					clients:client_id (name, last_name)
+					clients:client_id (name, last_name, business_name),
+					${WORKS_ARCHITECT_JOIN}
 				`
 			)
 			.order('created_at', { ascending: false });
@@ -71,13 +109,16 @@ export async function listWorks(): Promise<{ data: Work[] | null; error: any }> 
 		}
 
 		// mapping date to include client names
-		const worksWithClientNames = data.map((work) => ({
-			...work,
-			client_name: work.clients?.name || null,
-			client_last_name: work.clients?.last_name || null,
-		}));
+		const worksWithClientNames = data.map((work) =>
+			withArchitectDisplayName({
+				...work,
+				client_name: work.clients?.name || null,
+				client_last_name: work.clients?.last_name || null,
+				client_display_name: work.clients ? getClientDisplayName(work.clients) : null,
+				client_secondary_name: work.clients ? getClientSecondaryName(work.clients) : null,
+			})
+		);
 
-		console.log('Obras con nombres de clientes:', worksWithClientNames);
 		return { data: worksWithClientNames, error: null };
 	} catch (error) {
 		console.error('Error inesperado en listWorks:', error);
@@ -95,7 +136,8 @@ export async function getWorkById(id: number): Promise<{ data: Work | null; erro
 		.select(
 			`
 				*,
-				clients:client_id (name, last_name)
+				clients:client_id (name, last_name, business_name),
+				${WORKS_ARCHITECT_JOIN}
 			`
 		)
 		.eq('id', id)
@@ -104,9 +146,11 @@ export async function getWorkById(id: number): Promise<{ data: Work | null; erro
 	if (data && data.clients) {
 		data.client_name = data.clients.name;
 		data.client_last_name = data.clients.last_name;
+		data.client_display_name = getClientDisplayName(data.clients);
+		data.client_secondary_name = getClientSecondaryName(data.clients);
 	}
 
-	return { data, error };
+	return { data: data ? withArchitectDisplayName(data) : data, error };
 }
 
 export async function getWorksByIds(ids: number[]): Promise<{ data: Work[] | null; error: any }> {
@@ -129,8 +173,12 @@ export async function createWork(
 		...work,
 		...(work.status ? buildWorkStatusChanges(work.status, work.completion_date) : {}),
 	};
-	const { data, error } = await supabase.from(TABLE).insert(payload).select().single();
-	return { data, error };
+	const { data, error } = await supabase
+		.from(TABLE)
+		.insert(payload)
+		.select(`*, ${WORKS_ARCHITECT_JOIN}`)
+		.single();
+	return { data: data ? withArchitectDisplayName(data) : data, error };
 }
 
 export async function updateWork(
@@ -138,8 +186,13 @@ export async function updateWork(
 	changes: Partial<Work>
 ): Promise<{ data: Work | null; error: any }> {
 	const supabase = getSupabaseClient();
-	const { data, error } = await supabase.from(TABLE).update(changes).eq('id', id).select().single();
-	return { data, error };
+	const { data, error } = await supabase
+		.from(TABLE)
+		.update(changes)
+		.eq('id', id)
+		.select(`*, ${WORKS_ARCHITECT_JOIN}`)
+		.single();
+	return { data: data ? withArchitectDisplayName(data) : data, error };
 }
 
 export function buildWorkStatusChanges(
@@ -247,7 +300,7 @@ export async function getWorksByClientId(
 		// Realizar la consulta directamente
 		const { data, error } = await supabase
 			.from('works')
-			.select('*')
+			.select(`*, ${WORKS_ARCHITECT_JOIN}`)
 			.eq('client_id', clientId)
 			.order('created_at', { ascending: false });
 
@@ -256,9 +309,37 @@ export async function getWorksByClientId(
 			return { data: null, error };
 		}
 
-		return { data, error: null };
+		return { data: data.map(withArchitectDisplayName), error: null };
 	} catch (error) {
 		console.error('Error inesperado en getWorksByClientId:', {
+			error,
+			message: error instanceof Error ? error.message : 'Error desconocido',
+		});
+		return {
+			data: null,
+			error: error instanceof Error ? error.message : 'Error desconocido',
+		};
+	}
+}
+
+/** Count of works linked to this architect, used before deleting the architect. */
+export async function getWorksCountByArchitectId(
+	architectId: number
+): Promise<{ data: number | null; error: any }> {
+	try {
+		const supabase = getSupabaseClient();
+		const { count, error } = await supabase
+			.from('works')
+			.select('*', { count: 'exact', head: true })
+			.eq('architect_id', architectId);
+
+		if (error) {
+			return { data: null, error };
+		}
+
+		return { data: count ?? 0, error: null };
+	} catch (error) {
+		console.error('Error inesperado en getWorksCountByArchitectId:', {
 			error,
 			message: error instanceof Error ? error.message : 'Error desconocido',
 		});
@@ -307,7 +388,8 @@ export async function updateWorkGeneralNote(
 			.select(
 				`
         *,
-        clients:client_id (name, last_name)
+        clients:client_id (name, last_name, business_name),
+        ${WORKS_ARCHITECT_JOIN}
       `
 			)
 			.single();
@@ -321,9 +403,11 @@ export async function updateWorkGeneralNote(
 		if (data && data.clients) {
 			data.client_name = data.clients.name;
 			data.client_last_name = data.clients.last_name;
+			data.client_display_name = getClientDisplayName(data.clients);
+			data.client_secondary_name = getClientSecondaryName(data.clients);
 		}
 
-		return { data, error: null };
+		return { data: data ? withArchitectDisplayName(data) : data, error: null };
 	} catch (error) {
 		console.error('Error inesperado en updateWorkGeneralNote:', {
 			error,
@@ -356,7 +440,8 @@ export async function getWorksThisWeek(): Promise<{ data: Work[] | null; error: 
 		.select(
 			`
 			*,
-			clients:client_id (name, last_name)
+			clients:client_id (name, last_name, business_name),
+			${WORKS_ARCHITECT_JOIN}
 		`
 		)
 		.gte('created_at', startOfWeekUTC.toISOString())
@@ -366,11 +451,15 @@ export async function getWorksThisWeek(): Promise<{ data: Work[] | null; error: 
 		return { data: null, error };
 	}
 
-	const worksWithClientNames = data.map((work) => ({
-		...work,
-		client_name: work.clients?.name || null,
-		client_last_name: work.clients?.last_name || null,
-	}));
+	const worksWithClientNames = data.map((work) =>
+		withArchitectDisplayName({
+			...work,
+			client_name: work.clients?.name || null,
+			client_last_name: work.clients?.last_name || null,
+			client_display_name: work.clients ? getClientDisplayName(work.clients) : null,
+			client_secondary_name: work.clients ? getClientSecondaryName(work.clients) : null,
+		})
+	);
 
 	return { data: worksWithClientNames, error: null };
 }

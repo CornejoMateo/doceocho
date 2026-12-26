@@ -44,6 +44,7 @@ describe('clients lib', () => {
 		const payload = {
 			name: 'Juan',
 			last_name: 'Pérez',
+			business_name: 'Pérez SRL',
 			email: 'juan@example.com',
 			phone_number: '123456',
 			locality: 'Rosario',

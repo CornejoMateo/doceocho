@@ -59,7 +59,7 @@ export const WORK_COLUMNS: ExportColumn<WorkWithProgress>[] = [
 		weight: 2.5,
 		label: 'Arq.',
 		align: 'center',
-		accessor: (w) => text(w.architect),
+		accessor: (w) => text(w.architect_display_name),
 	},
 	{
 		key: 'status',

@@ -1,6 +1,14 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkForm } from '@/components/business/works/work-form';
 
+// The real picker fetches architects from Supabase and renders a combobox; a plain input
+// is enough here since this suite only cares that WorkForm wires value/onValueChange through.
+jest.mock('@/components/business/architects/architect-picker', () => ({
+	ArchitectPicker: ({ id, value, onValueChange }: any) => (
+		<input id={id} value={value} onChange={(e) => onValueChange(e.target.value)} />
+	),
+}));
+
 describe('WorkForm', () => {
 	const onSubmit = jest.fn();
 	const onCancel = jest.fn();
@@ -46,7 +54,7 @@ describe('WorkForm', () => {
 			target: { value: 'Av. Siempre Viva 123' },
 		});
 		fireEvent.change(screen.getByLabelText('Mobiliario'), { target: { value: 'Mesa y sillas' } });
-		fireEvent.change(screen.getByLabelText('Arquitecto'), { target: { value: 'Arq. Pérez' } });
+		fireEvent.change(screen.getByLabelText('Arquitecto'), { target: { value: '5' } });
 
 		fireEvent.click(screen.getByText('Guardar Obra'));
 
@@ -55,7 +63,7 @@ describe('WorkForm', () => {
 				locality: 'CABA',
 				address: 'Av. Siempre Viva 123',
 				furniture: 'Mesa y sillas',
-				architect: 'Arq. Pérez',
+				architect_id: 5,
 				status: 'pending',
 				name: 'Obra Test',
 			})

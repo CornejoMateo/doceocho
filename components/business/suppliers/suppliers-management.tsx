@@ -22,7 +22,8 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/components/provider/auth-provider';
 import { useSuppliers } from '@/hooks/suppliers/use-suppliers';
 import { Supplier, deleteSupplier, updateSupplier } from '@/lib/suppliers/suppliers';
-import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
+import { getSupplierLocalities, getSupplierLocationsSearchText } from '@/lib/suppliers/locations';
+import { getSupplierDisplayName, getSupplierSecondaryName } from '@/lib/suppliers/display-name';
 import {
 	getSuppliersAccountsSummary,
 	type SupplierAccountSummary,
@@ -66,6 +67,7 @@ export function SuppliersManagement() {
 	const [selectedSupplier, setSelectedSupplier] = useState<{
 		id: number;
 		name: string;
+		secondaryName: string | null;
 		paymentTermsDays: number | null;
 	} | null>(null);
 
@@ -106,9 +108,7 @@ export function SuppliersManagement() {
 		() =>
 			Array.from(
 				new Set(
-					suppliers
-						.map((s) => s.locality?.trim())
-						.filter((l): l is string => !!l && l !== ALL_LOCALITIES)
+					suppliers.flatMap((s) => getSupplierLocalities(s)).filter((l) => l !== ALL_LOCALITIES)
 				)
 			).sort((a, b) => a.localeCompare(b)),
 		[suppliers]
@@ -126,7 +126,10 @@ export function SuppliersManagement() {
 		return suppliers.filter((s) => {
 			if (status === 'active' && !s.is_active) return false;
 			if (status === 'inactive' && s.is_active) return false;
-			if (effectiveLocality !== ALL_LOCALITIES && (s.locality ?? '').trim() !== effectiveLocality)
+			if (
+				effectiveLocality !== ALL_LOCALITIES &&
+				!getSupplierLocalities(s).includes(effectiveLocality)
+			)
 				return false;
 			if (!term) return true;
 			return (
@@ -134,8 +137,7 @@ export function SuppliersManagement() {
 				has(s.business_name) ||
 				has(s.category) ||
 				has(s.email) ||
-				has(s.locality) ||
-				has(s.address) ||
+				has(getSupplierLocationsSearchText(s)) ||
 				(digitsMatch &&
 					((s.tax_id ?? '').includes(termDigits) || (s.whatsapp ?? '').includes(termDigits)))
 			);
@@ -337,6 +339,7 @@ export function SuppliersManagement() {
 								setSelectedSupplier({
 									id: supplier.id,
 									name: getSupplierDisplayName(supplier),
+									secondaryName: getSupplierSecondaryName(supplier),
 									paymentTermsDays: supplier.payment_terms_days,
 								})
 							}
@@ -376,6 +379,7 @@ export function SuppliersManagement() {
 				<SupplierDetailsDialog
 					supplierId={selectedSupplier?.id ?? null}
 					supplierName={selectedSupplier?.name ?? ''}
+					supplierSecondaryName={selectedSupplier?.secondaryName ?? null}
 					supplierPaymentTermsDays={selectedSupplier?.paymentTermsDays ?? null}
 					open={!!selectedSupplier}
 					onOpenChange={handleSupplierDetailsOpenChange}

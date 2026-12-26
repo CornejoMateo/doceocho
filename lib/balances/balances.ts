@@ -39,6 +39,7 @@ export type BalanceWithBudgetAndClient = BalanceWithBudget & {
 		id: number;
 		name?: string | null;
 		last_name?: string | null;
+		business_name?: string | null;
 	} | null;
 };
 
@@ -89,7 +90,7 @@ export async function listBalancesForReport(): Promise<{
 		.from(TABLE)
 		.select(
 			`*,
-			client:clients(id, name, last_name),
+			client:clients(id, name, last_name, business_name),
 			budget:budgets(id, amount_ars, amount_usd, number, type, date_of_sale, usd_quote, folder_budget:folder_budgets(id, work_id, work:works(address, locality, name)))`
 		)
 		.order('created_at', { ascending: false });

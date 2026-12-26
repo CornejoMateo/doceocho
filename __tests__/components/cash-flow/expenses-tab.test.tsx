@@ -3,6 +3,7 @@ import { ExpensesTab } from '@/components/business/cash-flow/incomes-expenses/ex
 import { useExpenses } from '@/hooks/expenses/use-expenses';
 import type { IncomeExpenseEntry } from '@/hooks/income-expense/use-income-expense-tab';
 import { listPayments, createPayment } from '@/lib/payments/payments';
+import { getPagosLastReceiptNumbers } from '@/lib/collection-payment/receipt-numbers';
 import { uploadFilePayment } from '@/lib/payments/files-payments';
 import { listExpenses } from '@/lib/expenses/expenses';
 import { listCategories } from '@/lib/categories/categories';
@@ -21,6 +22,10 @@ jest.mock('@/lib/payments/payments', () => ({
 	createPayment: jest.fn(),
 	updatePayment: jest.fn(),
 	deletePayment: jest.fn(),
+}));
+jest.mock('@/lib/collection-payment/receipt-numbers', () => ({
+	getCobrosLastReceiptNumbers: jest.fn(),
+	getPagosLastReceiptNumbers: jest.fn(),
 }));
 jest.mock('@/lib/payments/files-payments', () => ({
 	uploadFilePayment: jest.fn(),
@@ -156,6 +161,7 @@ describe('ExpensesTab', () => {
 		(listBankAccounts as jest.Mock).mockResolvedValue({ data: [], error: null });
 		(createPayment as jest.Mock).mockResolvedValue({ data: { id: 55 }, error: null });
 		(uploadFilePayment as jest.Mock).mockResolvedValue({ data: { id: 1 }, error: null });
+		(getPagosLastReceiptNumbers as jest.Mock).mockResolvedValue({ data: [], error: null });
 	});
 
 	it('wires useExpenses state and expense-specific labels into IncomeExpenseTab', () => {
@@ -206,7 +212,9 @@ describe('ExpensesTab', () => {
 		expect(screen.getByTestId('dialog-description')).toHaveTextContent('Compra de cemento');
 		expect(screen.getByTestId('dialog-payment-method-id')).toHaveTextContent('2');
 		expect(screen.getByTestId('dialog-bank-account-id')).toHaveTextContent('4');
-		expect(screen.getByTestId('dialog-receipt-number')).toHaveTextContent('0001-00000456');
+		// receipt_number is no longer prefilled from the expense's voucher number; it's left for
+		// usePayments' getNextReceiptNumber (the Pagos correlative), which resolves to empty here.
+		expect(screen.getByTestId('dialog-receipt-number')).toHaveTextContent('');
 		expect(screen.getByTestId('dialog-hide-party')).toHaveTextContent('true');
 		expect(screen.getByTestId('dialog-attachments-kind')).toHaveTextContent('payment');
 	});

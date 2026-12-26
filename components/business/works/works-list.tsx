@@ -99,7 +99,7 @@ export function WorksList({
 				const matchesSearch =
 					work.name?.toLowerCase().includes(search) ||
 					work.address?.toLowerCase().includes(search) ||
-					work.architect?.toLowerCase().includes(search) ||
+					work.architect_display_name?.toLowerCase().includes(search) ||
 					work.status?.toLowerCase().includes(search) ||
 					work.zone?.toLowerCase().includes(search) ||
 					work.hood?.toLowerCase().includes(search) ||

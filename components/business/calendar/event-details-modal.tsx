@@ -203,6 +203,9 @@ export function EventDetailsModal({
 								<div>
 									<p className="text-sm text-muted-foreground">Cliente</p>
 									<p className="text-sm">{event.client_name}</p>
+									{event.client_secondary_name && (
+										<p className="text-sm text-muted-foreground">{event.client_secondary_name}</p>
+									)}
 								</div>
 							</div>
 						)}

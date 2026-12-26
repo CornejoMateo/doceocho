@@ -190,6 +190,15 @@ USING (
     public.can_view('cash-flow')
 );
 
+DROP POLICY IF EXISTS "supplier_locations select by view" ON public.supplier_locations;
+CREATE POLICY "supplier_locations select by view"
+ON public.supplier_locations
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('cash-flow')
+);
+
 DROP POLICY IF EXISTS "files_expenses select by view" ON public.files_expenses;
 CREATE POLICY "files_expenses select by view"
 ON public.files_expenses
@@ -270,4 +279,13 @@ FOR SELECT
 TO authenticated
 USING (
     public.can_view('calendar.appointments')
+);
+
+DROP POLICY IF EXISTS "attendance_schedules select by view" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules select by view"
+ON public.attendance_schedules
+FOR SELECT
+TO authenticated
+USING (
+    public.can_view('employees.fichajes')
 );

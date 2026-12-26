@@ -2,6 +2,7 @@ import { getSupabaseClient } from '../supabase-client';
 import { BankAccount } from '@/lib/cash-flow/cash-flow';
 import { getLocalDate } from '@/utils/format-date';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export type BalanceTransaction = {
 	id: number;
@@ -27,6 +28,7 @@ export type BalanceTransactionWithBankAccount = BalanceTransaction & {
 export type BalanceTransactionWithDetails = BalanceTransaction & {
 	client_id: number | null;
 	client_name: string | null;
+	client_secondary_name: string | null;
 	work_name: string | null;
 	category_name: string | null;
 	payment_method_name: string | null;
@@ -35,18 +37,18 @@ export type BalanceTransactionWithDetails = BalanceTransaction & {
 
 const TABLE = 'balance_transactions';
 const SELECT_WITH_DETAILS =
-	'*, balances(client_id, clients(name, last_name)), works(name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
+	'*, balances(client_id, clients(name, last_name, business_name)), works(name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
 
 function mapRowWithDetails(row: any): BalanceTransactionWithDetails {
 	const { balances, works, cash_flow_categories, payment_methods, bank_accounts, ...rest } = row;
 	const client = balances?.clients;
-	const clientName = client ? `${client.name || ''} ${client.last_name || ''}`.trim() : '';
 	return {
 		...rest,
 		date: row.date ?? getLocalDate(row.created_at),
 		amount: Number(row.amount) || 0,
 		client_id: balances?.client_id ?? null,
-		client_name: clientName || null,
+		client_name: client ? getClientDisplayName(client) : null,
+		client_secondary_name: client ? getClientSecondaryName(client) : null,
 		work_name: works?.name ?? null,
 		category_name: cash_flow_categories?.name ?? null,
 		payment_method_name: payment_methods?.name ?? null,

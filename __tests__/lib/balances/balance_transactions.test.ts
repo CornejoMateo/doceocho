@@ -402,7 +402,7 @@ describe('balance_transactions lib', () => {
 					date: '2026-05-10',
 					amount: 1000,
 					client_id: 3,
-					client_name: 'Juan Perez',
+					client_name: 'Perez Juan',
 					work_name: 'Obra Norte',
 					category_name: 'Cuota',
 					payment_method_name: 'Transferencia',

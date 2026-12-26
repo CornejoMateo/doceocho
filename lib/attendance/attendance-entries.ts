@@ -12,7 +12,6 @@ export interface AttendanceEntry {
 
 export interface AttendanceStatus {
 	regularOpen: boolean;
-	overtimeOpen: boolean;
 }
 
 export interface AttendanceEntryWithDate extends AttendanceEntry {
@@ -55,7 +54,7 @@ export async function deleteAttendanceEntry(
 
 export async function createAdminAttendanceEntry(
 	userId: string,
-	type: 'regular_in' | 'regular_out' | 'overtime_in' | 'overtime_out',
+	type: 'regular_in' | 'regular_out',
 	entryTime: string,
 	description: string | null
 ): Promise<{ data: AttendanceEntryWithDate | null; error: any }> {
@@ -183,12 +182,9 @@ export async function getAttendanceStatus(
 
 	const lastRegular = data.find((e) => e.type === 'regular_in' || e.type === 'regular_out');
 
-	const lastOvertime = data.find((e) => e.type === 'overtime_in' || e.type === 'overtime_out');
-
 	return {
 		data: {
 			regularOpen: lastRegular?.type === 'regular_in',
-			overtimeOpen: lastOvertime?.type === 'overtime_in',
 		},
 		error: null,
 	};

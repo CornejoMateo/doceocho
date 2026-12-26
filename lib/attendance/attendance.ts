@@ -1,5 +1,7 @@
 import { getSupabaseClient } from '../supabase-client';
 import { AttendanceEntryWithDate } from './attendance-entries';
+import { calculateHours } from './attendance-hours';
+import { DaySchedule } from '@/helpers/attendance/schedule-split';
 
 export interface Attendance {
 	id: number;
@@ -48,9 +50,14 @@ export async function getUserAttendanceHistory(
 }
 
 /**
- * Calculate hours worked from entries
+ * Calculate hours worked from entries. `schedules` defaults to none, which keeps every
+ * regular_in/regular_out pair as regular (legacy behavior) for callers that only need
+ * the total — the regular/overtime split doesn't change the sum.
  */
-export function calculateHoursWorked(entries: AttendanceEntryWithDate[]): number {
+export function calculateHoursWorked(
+	entries: AttendanceEntryWithDate[],
+	schedules: DaySchedule[] = []
+): number {
 	let totalHours = 0;
 	const pairedEntries: { [key: string]: AttendanceEntryWithDate[] } = {};
 
@@ -65,97 +72,36 @@ export function calculateHoursWorked(entries: AttendanceEntryWithDate[]): number
 
 	// Calculate hours for each pair
 	Object.values(pairedEntries).forEach((dayEntries) => {
-		const sortedEntries = dayEntries.sort(
-			(a, b) => new Date(a.entry_time).getTime() - new Date(b.entry_time).getTime()
-		);
-
-		// Maintain separate pending entries for regular and overtime
-		const pendingRegularIn: AttendanceEntryWithDate[] = [];
-		const pendingOvertimeIn: AttendanceEntryWithDate[] = [];
-
-		for (const entry of sortedEntries) {
-			if (entry.type === 'regular_in') {
-				pendingRegularIn.push(entry);
-			} else if (entry.type === 'regular_out' && pendingRegularIn.length > 0) {
-				const matchingIn = pendingRegularIn.shift();
-				if (matchingIn) {
-					const startTime = new Date(matchingIn.entry_time).getTime();
-					const endTime = new Date(entry.entry_time).getTime();
-					const hours = (endTime - startTime) / (1000 * 60 * 60);
-					totalHours += hours;
-				}
-			} else if (entry.type === 'overtime_in') {
-				pendingOvertimeIn.push(entry);
-			} else if (entry.type === 'overtime_out' && pendingOvertimeIn.length > 0) {
-				const matchingIn = pendingOvertimeIn.shift();
-				if (matchingIn) {
-					const startTime = new Date(matchingIn.entry_time).getTime();
-					const endTime = new Date(entry.entry_time).getTime();
-					const hours = (endTime - startTime) / (1000 * 60 * 60);
-					totalHours += hours;
-				}
-			}
-		}
+		const { normal, overtime50, overtime100 } = calculateHours(dayEntries, schedules);
+		totalHours += normal + overtime50 + overtime100;
 	});
 
 	return totalHours;
 }
 
 /**
- * Check if an entry has a matching pair (in/out)
+ * Check if an entry has a matching pair (in/out). Mirrors pairEntries' FIFO
+ * logic (lib/attendance/attendance-hours.ts) so the UI and settlements agree,
+ * including shifts that cross midnight — pairing ignores attendance_date.
  */
 export function hasMatchingPair(
 	entry: AttendanceEntryWithDate,
 	allEntries: AttendanceEntryWithDate[]
 ): boolean {
-	const userEntries = allEntries.filter(
-		(e) => e.user_id === entry.user_id && e.attendance_date === entry.attendance_date
-	);
+	const userEntries = allEntries.filter((e) => e.user_id === entry.user_id);
 
 	const sortedEntries = userEntries.sort(
 		(a, b) => new Date(a.entry_time).getTime() - new Date(b.entry_time).getTime()
 	);
 
 	const pendingRegularIn: AttendanceEntryWithDate[] = [];
-	const pendingOvertimeIn: AttendanceEntryWithDate[] = [];
 
 	for (const e of sortedEntries) {
-		if (e.id === entry.id) {
-			// Check if current entry has a matching pair
-			if (entry.type === 'regular_in') {
-				const hasMatchingOut = sortedEntries.some(
-					(laterEntry) =>
-						laterEntry.id !== entry.id &&
-						laterEntry.type === 'regular_out' &&
-						new Date(laterEntry.entry_time) > new Date(entry.entry_time)
-				);
-				return hasMatchingOut;
-			} else if (entry.type === 'regular_out') {
-				const hasMatchingIn = pendingRegularIn.length > 0;
-				return hasMatchingIn;
-			} else if (entry.type === 'overtime_in') {
-				const hasMatchingOut = sortedEntries.some(
-					(laterEntry) =>
-						laterEntry.id !== entry.id &&
-						laterEntry.type === 'overtime_out' &&
-						new Date(laterEntry.entry_time) > new Date(entry.entry_time)
-				);
-				return hasMatchingOut;
-			} else if (entry.type === 'overtime_out') {
-				const hasMatchingIn = pendingOvertimeIn.length > 0;
-				return hasMatchingIn;
-			}
-		}
-
-		// Track pending entries
 		if (e.type === 'regular_in') {
 			pendingRegularIn.push(e);
 		} else if (e.type === 'regular_out' && pendingRegularIn.length > 0) {
-			pendingRegularIn.shift();
-		} else if (e.type === 'overtime_in') {
-			pendingOvertimeIn.push(e);
-		} else if (e.type === 'overtime_out' && pendingOvertimeIn.length > 0) {
-			pendingOvertimeIn.shift();
+			const matchingIn = pendingRegularIn.shift()!;
+			if (matchingIn.id === entry.id || e.id === entry.id) return true;
 		}
 	}
 

@@ -4,17 +4,22 @@ import { buildIlikePattern } from '@/helpers/search/match';
 import { formatCreatedAt } from '@/utils/format-date';
 import { RESULTS_PER_PROVIDER } from '@/constants/search/search';
 import type { SearchProvider, SearchResult } from '@/lib/search/types';
+import { getClientDisplayName } from '@/lib/clients/display-name';
 
 type EventRow = {
 	id: number;
 	title: string | null;
 	description: string | null;
 	date: string;
+	// Manually typed name, used only when the event has no linked client.
 	client_name: string | null;
+	clients: { name: string | null; last_name: string | null; business_name: string | null } | null;
 };
 
 function toResult(event: EventRow): SearchResult {
-	const details = [formatCreatedAt(event.date), event.client_name].filter(Boolean).join(' · ');
+	// Linked events never keep client_name in sync (see lib/calendar/events.ts); join clients to display it.
+	const clientLabel = event.clients ? getClientDisplayName(event.clients) : event.client_name;
+	const details = [formatCreatedAt(event.date), clientLabel].filter(Boolean).join(' · ');
 
 	return {
 		id: `events:${event.id}`,
@@ -37,7 +42,9 @@ export const eventsProvider: SearchProvider = {
 
 		const { data, error } = await supabase
 			.from('events')
-			.select('id, title, description, date, client_name')
+			.select(
+				'id, title, description, date, client_name, clients:client_id(name, last_name, business_name)'
+			)
 			.or(`title.ilike.${pattern},description.ilike.${pattern},client_name.ilike.${pattern}`)
 			// Closest dates first: an event from last year is rarely the one being looked for.
 			.order('date', { ascending: false })
@@ -46,6 +53,6 @@ export const eventsProvider: SearchProvider = {
 
 		if (error) throw error;
 
-		return (data ?? []).map(toResult);
+		return (data ?? []).map((row: any) => toResult(row));
 	},
 };

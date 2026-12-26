@@ -503,6 +503,28 @@ FOR DELETE
 TO authenticated
 USING (public.can_edit_any(array['cash-flow']));
 
+DROP POLICY IF EXISTS "supplier_locations insert by edit" ON public.supplier_locations;
+CREATE POLICY "supplier_locations insert by edit"
+ON public.supplier_locations
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "supplier_locations update by edit" ON public.supplier_locations;
+CREATE POLICY "supplier_locations update by edit"
+ON public.supplier_locations
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']))
+WITH CHECK (public.can_edit_any(array['cash-flow']));
+
+DROP POLICY IF EXISTS "supplier_locations delete by edit" ON public.supplier_locations;
+CREATE POLICY "supplier_locations delete by edit"
+ON public.supplier_locations
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['cash-flow']));
+
 DROP POLICY IF EXISTS "files_expenses insert by edit" ON public.files_expenses;
 CREATE POLICY "files_expenses insert by edit"
 ON public.files_expenses
@@ -700,6 +722,28 @@ ON public.appointment_blocked_dates
 FOR DELETE
 TO authenticated
 USING (public.can_edit_any(array['calendar.appointments']));
+
+DROP POLICY IF EXISTS "attendance_schedules insert by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules insert by edit"
+ON public.attendance_schedules
+FOR INSERT
+TO authenticated
+WITH CHECK (public.can_edit_any(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules update by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules update by edit"
+ON public.attendance_schedules
+FOR UPDATE
+TO authenticated
+USING (public.can_edit_any(array['employees.fichajes']))
+WITH CHECK (public.can_edit_any(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules delete by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules delete by edit"
+ON public.attendance_schedules
+FOR DELETE
+TO authenticated
+USING (public.can_edit_any(array['employees.fichajes']));
 
 ------ RESTRICTIONS FOR CUSTOMIZED USERS ------
 -- Restrictive policies are AND-ed with everything else, so they can only take access away.
@@ -1267,6 +1311,39 @@ FOR DELETE
 TO authenticated
 USING (public.edit_allowed(array['cash-flow']));
 
+DROP POLICY IF EXISTS "supplier_locations restrict read by view" ON public.supplier_locations;
+CREATE POLICY "supplier_locations restrict read by view"
+ON public.supplier_locations
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "supplier_locations restrict insert by edit" ON public.supplier_locations;
+CREATE POLICY "supplier_locations restrict insert by edit"
+ON public.supplier_locations
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "supplier_locations restrict update by edit" ON public.supplier_locations;
+CREATE POLICY "supplier_locations restrict update by edit"
+ON public.supplier_locations
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']))
+WITH CHECK (public.edit_allowed(array['cash-flow']));
+
+DROP POLICY IF EXISTS "supplier_locations restrict delete by edit" ON public.supplier_locations;
+CREATE POLICY "supplier_locations restrict delete by edit"
+ON public.supplier_locations
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['cash-flow']));
+
 DROP POLICY IF EXISTS "files_expenses restrict read by view" ON public.files_expenses;
 CREATE POLICY "files_expenses restrict read by view"
 ON public.files_expenses
@@ -1530,3 +1607,36 @@ AS RESTRICTIVE
 FOR DELETE
 TO authenticated
 USING (public.edit_allowed(array['calendar.appointments']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict read by view" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict read by view"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR SELECT
+TO authenticated
+USING (public.view_allowed(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict insert by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict insert by edit"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR INSERT
+TO authenticated
+WITH CHECK (public.edit_allowed(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict update by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict update by edit"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR UPDATE
+TO authenticated
+USING (public.edit_allowed(array['employees.fichajes']))
+WITH CHECK (public.edit_allowed(array['employees.fichajes']));
+
+DROP POLICY IF EXISTS "attendance_schedules restrict delete by edit" ON public.attendance_schedules;
+CREATE POLICY "attendance_schedules restrict delete by edit"
+ON public.attendance_schedules
+AS RESTRICTIVE
+FOR DELETE
+TO authenticated
+USING (public.edit_allowed(array['employees.fichajes']));

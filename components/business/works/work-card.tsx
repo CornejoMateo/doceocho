@@ -30,6 +30,7 @@ import { useState } from 'react';
 import { translateError } from '@/lib/error-translator';
 import { formatCreatedAt, formatDateOnly } from '@/utils/format-date';
 import { WorkStatusChangeModal } from '@/components/business/works/work-status-change-modal';
+import { TwoLineName } from '@/components/ui/two-line-name';
 
 interface WorkCardProps {
 	work: WorkWithProgress;
@@ -150,10 +151,11 @@ export function WorkCard({
 						</div>
 
 						<div className="flex-1 min-w-0">
-							<p className="text-sm text-foreground mt-1">
-								{[work.client_last_name, work.client_name].filter(Boolean).join(' ') ||
-									'Cliente no especificado'}
-							</p>
+							<TwoLineName
+								primary={work.client_display_name || 'Cliente no especificado'}
+								secondary={work.client_secondary_name}
+								className="text-sm text-foreground mt-1"
+							/>
 						</div>
 						<div className="grid gap-2 md:grid-cols-4 text-sm">
 							<div className="flex items-center text-muted-foreground col-span-2 gap-2">

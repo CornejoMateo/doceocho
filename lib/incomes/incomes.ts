@@ -1,6 +1,7 @@
 import { getSupabaseClient } from '../supabase-client';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
 import { normalizePerceptions, type Perception } from '@/helpers/income-expense/perceptions';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export type Income = {
 	id: number;
@@ -11,6 +12,7 @@ export type Income = {
 	work_id: number | null;
 	client_id: number | null;
 	category_id: number | null;
+	budget_id: number | null;
 	kind: 'income';
 	description: string | null;
 	net_amount: number;
@@ -28,9 +30,16 @@ export type IncomeWithDetails = Income & {
 	voucher_type_name: string;
 	work_name: string | null;
 	client_name: string;
+	client_secondary_name: string | null;
 	category_name: string;
 	payment_method_name: string | null;
 	bank_account_name: string | null;
+	budget_number: string | null;
+	budget_type: string | null;
+	budget_amount_ars: number | null;
+	budget_accepted: boolean | null;
+	budget_sold: boolean | null;
+	budget_lost: boolean | null;
 };
 
 export type IncomeInput = {
@@ -40,6 +49,7 @@ export type IncomeInput = {
 	work_id: number | null;
 	client_id: number | null;
 	category_id: number | null;
+	budget_id: number | null;
 	description: string | null;
 	net_amount: number;
 	iva_percent: number;
@@ -53,7 +63,7 @@ export type IncomeInput = {
 
 const TABLE = 'incomes';
 const SELECT =
-	'*, voucher_types(name), works(name), clients(name, last_name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
+	'*, voucher_types(name), works(name), clients(name, last_name, business_name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank), budgets(number, type, amount_ars, accepted, sold, lost)';
 
 function mapRow(row: any): IncomeWithDetails {
 	const {
@@ -63,17 +73,24 @@ function mapRow(row: any): IncomeWithDetails {
 		cash_flow_categories,
 		payment_methods,
 		bank_accounts,
+		budgets,
 		...rest
 	} = row;
-	const clientName = clients ? `${clients.name || ''} ${clients.last_name || ''}`.trim() : '';
 	return {
 		...rest,
 		voucher_type_name: voucher_types?.name ?? '',
 		work_name: works?.name ?? null,
-		client_name: clientName,
+		client_name: clients ? getClientDisplayName(clients) : '',
+		client_secondary_name: clients ? getClientSecondaryName(clients) : null,
 		category_name: cash_flow_categories?.name ?? '',
 		payment_method_name: payment_methods?.name ?? null,
 		bank_account_name: bank_accounts ? `${bank_accounts.bank} - ${bank_accounts.name}` : null,
+		budget_number: budgets?.number ?? null,
+		budget_type: budgets?.type ?? null,
+		budget_amount_ars: budgets?.amount_ars ?? null,
+		budget_accepted: budgets?.accepted ?? null,
+		budget_sold: budgets?.sold ?? null,
+		budget_lost: budgets?.lost ?? null,
 	};
 }
 

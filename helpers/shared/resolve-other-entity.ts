@@ -3,8 +3,9 @@ export const OTHER_ENTITY_OPTION = '__other__';
 export type OtherEntityLike = { id: number; name: string; is_active?: boolean };
 
 export function isDuplicateNameError(error: any, constraintHint?: string): boolean {
-	if (error?.code === '23505') return true;
-	if (!constraintHint) return false;
+	if (error?.code !== '23505') return false;
+	if (!constraintHint) return true;
+	// A hint means the caller wants only ITS constraint/index to match, not any 23505 on the table.
 	const msg = String(error?.message ?? '');
 	const details = String(error?.details ?? '');
 	const constraint = String(error?.constraint ?? '');

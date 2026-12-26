@@ -22,18 +22,13 @@ export function DashboardHome() {
 
 			{/* What is blocked on a decision comes first: it is what stops work. */}
 			<NeedsAttention pending={pending} isLoading={isLoading} />
+			<ReceivablesSummary receivables={receivables} isLoading={isLoading} />
 
-			<div className="grid gap-4 lg:grid-cols-3">
-				<ReceivablesSummary receivables={receivables} isLoading={isLoading} />
-				<div className="lg:col-span-2">
-					<TodayAttendance />
-				</div>
-			</div>
-
-			<div className="grid gap-4 lg:grid-cols-3">
+			<div className="grid gap-4 lg:grid-cols-4">
 				<OverdueEvents />
 				<WeeklyClients />
 				<WeeklyWorks />
+				<TodayAttendance />
 			</div>
 		</div>
 	);

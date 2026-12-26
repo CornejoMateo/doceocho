@@ -13,7 +13,7 @@ jest.mock('@/lib/supabase-client', () => ({
 
 jest.mock('@/lib/attendance/attendance-settings', () => ({
 	getAttendanceSettings: jest.fn().mockResolvedValue({
-		data: { price_hour: 1000, price_hour_overtime: 1500 },
+		data: { price_hour: 1000, price_hour_50: 1500, price_hour_100: 2000 },
 		error: null,
 	}),
 }));
@@ -103,21 +103,12 @@ describe('attendance lib', () => {
 			expect(calculateHoursWorked(entries)).toBe(8);
 		});
 
-		it('calculates hours from an overtime in/out pair', () => {
-			const entries = [
-				makeEntry({ id: 1, type: 'overtime_in', entry_time: '2026-08-15T18:00:00Z' }),
-				makeEntry({ id: 2, type: 'overtime_out', entry_time: '2026-08-15T20:00:00Z' }),
-			];
-
-			expect(calculateHoursWorked(entries)).toBe(2);
-		});
-
-		it('sums regular and overtime hours', () => {
+		it('sums hours from multiple regular pairs on the same day', () => {
 			const entries = [
 				makeEntry({ id: 1, type: 'regular_in', entry_time: '2026-08-15T10:00:00Z' }),
 				makeEntry({ id: 2, type: 'regular_out', entry_time: '2026-08-15T18:00:00Z' }),
-				makeEntry({ id: 3, type: 'overtime_in', entry_time: '2026-08-15T18:30:00Z' }),
-				makeEntry({ id: 4, type: 'overtime_out', entry_time: '2026-08-15T20:30:00Z' }),
+				makeEntry({ id: 3, type: 'regular_in', entry_time: '2026-08-15T18:30:00Z' }),
+				makeEntry({ id: 4, type: 'regular_out', entry_time: '2026-08-15T20:30:00Z' }),
 			];
 
 			expect(calculateHoursWorked(entries)).toBe(10);
@@ -206,21 +197,95 @@ describe('attendance lib', () => {
 			expect(hasMatchingPair(entries[0], entries)).toBe(false);
 		});
 
-		it('returns true for an overtime_in with a matching overtime_out', () => {
+		it('pairs an overnight shift across different attendance_date values', () => {
 			const entries = [
-				makeEntry({ id: 1, type: 'overtime_in', entry_time: '2026-08-15T18:00:00Z' }),
-				makeEntry({ id: 2, type: 'overtime_out', entry_time: '2026-08-15T20:00:00Z' }),
+				makeEntry({
+					id: 1,
+					type: 'regular_in',
+					entry_time: '2026-12-24T05:00:00Z',
+					attendance_date: '2026-12-24',
+				}),
+				makeEntry({
+					id: 2,
+					type: 'regular_out',
+					entry_time: '2026-12-25T00:00:00Z',
+					attendance_date: '2026-12-25',
+				}),
 			];
 
 			expect(hasMatchingPair(entries[0], entries)).toBe(true);
+			expect(hasMatchingPair(entries[1], entries)).toBe(true);
 		});
 
-		it('returns false for an overtime_in without a matching out', () => {
+		it('returns false for a regular_in with no later regular_out, even across days', () => {
 			const entries = [
-				makeEntry({ id: 1, type: 'overtime_in', entry_time: '2026-08-15T18:00:00Z' }),
+				makeEntry({
+					id: 1,
+					type: 'regular_in',
+					entry_time: '2026-12-24T05:00:00Z',
+					attendance_date: '2026-12-24',
+				}),
+				makeEntry({
+					id: 2,
+					type: 'regular_in',
+					entry_time: '2026-12-25T06:00:00Z',
+					attendance_date: '2026-12-25',
+				}),
+			];
+
+			expect(hasMatchingPair(entries[1], entries)).toBe(false);
+		});
+
+		it('returns false for a regular_out with no pending regular_in, even across days', () => {
+			const entries = [
+				makeEntry({
+					id: 1,
+					type: 'regular_out',
+					entry_time: '2026-12-24T05:00:00Z',
+					attendance_date: '2026-12-24',
+				}),
+				makeEntry({
+					id: 2,
+					type: 'regular_out',
+					entry_time: '2026-12-25T06:00:00Z',
+					attendance_date: '2026-12-25',
+				}),
 			];
 
 			expect(hasMatchingPair(entries[0], entries)).toBe(false);
+			expect(hasMatchingPair(entries[1], entries)).toBe(false);
+		});
+
+		it('ignores entries from other users', () => {
+			const entries = [
+				makeEntry({
+					id: 1,
+					user_id: 'user-1',
+					type: 'regular_in',
+					entry_time: '2026-08-15T10:00:00Z',
+				}),
+				makeEntry({
+					id: 2,
+					user_id: 'user-2',
+					type: 'regular_out',
+					entry_time: '2026-08-15T18:00:00Z',
+				}),
+			];
+
+			expect(hasMatchingPair(entries[0], entries)).toBe(false);
+			expect(hasMatchingPair(entries[1], entries)).toBe(false);
+		});
+
+		it('agrees with pairEntries FIFO pairing on a mixed in/in/out/out sequence', () => {
+			// in1, in2, out1, out2 -> FIFO pairs (in1,out1) and (in2,out2)
+			const entries = [
+				makeEntry({ id: 1, type: 'regular_in', entry_time: '2026-08-15T08:00:00Z' }),
+				makeEntry({ id: 2, type: 'regular_in', entry_time: '2026-08-15T09:00:00Z' }),
+				makeEntry({ id: 3, type: 'regular_out', entry_time: '2026-08-15T12:00:00Z' }),
+				makeEntry({ id: 4, type: 'regular_out', entry_time: '2026-08-15T18:00:00Z' }),
+			];
+
+			entries.forEach((e) => expect(hasMatchingPair(e, entries)).toBe(true));
 		});
 	});
 

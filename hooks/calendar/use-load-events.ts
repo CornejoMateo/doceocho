@@ -32,6 +32,7 @@ export function useLoadEvents() {
 					description: event.description || '',
 					client_id: event.client_id,
 					client_name: event.client_name,
+					client_secondary_name: event.client_secondary_name,
 					status: event.status,
 					is_overdue: event.is_overdue || false,
 					remember: event.remember || false,

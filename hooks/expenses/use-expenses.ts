@@ -26,6 +26,7 @@ function toEntry(row: ExpenseWithDetails): IncomeExpenseEntry {
 		work_name: row.work_name,
 		party_id: row.supplier_id,
 		party_name: row.supplier_name,
+		party_secondary_name: row.supplier_secondary_name,
 		category_id: row.category_id,
 		category_name: row.category_name,
 		description: row.description,

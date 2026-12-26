@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { WorkForm } from '@/components/business/works/work-form';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
 import { Work } from '@/lib/works/works';
-import { Client, listClients } from '@/lib/clients/clients';
+import { Client, listClients, getClientById } from '@/lib/clients/clients';
 import {
 	getClientDisplayName,
 	getClientSecondaryName,
@@ -42,6 +42,7 @@ export function CreateWorkModal({ open, onOpenChange, clientId, onCreated }: Cre
 	const [pickedClientId, setPickedClientId] = useState('');
 	const [clientError, setClientError] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [fixedClientArchitectId, setFixedClientArchitectId] = useState<number | null>(null);
 	const submittingRef = useRef(false);
 	const clientsRequestIdRef = useRef(0);
 
@@ -74,6 +75,21 @@ export function CreateWorkModal({ open, onOpenChange, clientId, onCreated }: Cre
 		fetchClients();
 	}, [open, needsClientPicker]);
 
+	// When the client is already fixed (not picked in this modal), fetch it just for its architect.
+	useEffect(() => {
+		if (!open || needsClientPicker || clientId == null) {
+			setFixedClientArchitectId(null);
+			return;
+		}
+		let cancelled = false;
+		getClientById(clientId).then(({ data }) => {
+			if (!cancelled) setFixedClientArchitectId(data?.architect_id ?? null);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [open, needsClientPicker, clientId]);
+
 	useEffect(() => {
 		if (!open) {
 			setPickedClientId('');
@@ -88,6 +104,11 @@ export function CreateWorkModal({ open, onOpenChange, clientId, onCreated }: Cre
 		sublabel: getClientSecondaryName(client) ?? undefined,
 		keywords: getClientSearchKeywords(client),
 	}));
+
+	const pickedClientArchitectId = needsClientPicker
+		? (clients.find((c) => String(c.id) === pickedClientId)?.architect_id ?? null)
+		: null;
+	const defaultArchitectId = needsClientPicker ? pickedClientArchitectId : fixedClientArchitectId;
 
 	const handleSave = async (workData: Omit<Work, 'id' | 'created_at' | 'client_id'>) => {
 		if (submittingRef.current) return;
@@ -172,6 +193,7 @@ export function CreateWorkModal({ open, onOpenChange, clientId, onCreated }: Cre
 				)}
 				<WorkForm
 					clientId={clientId ?? 0}
+					defaultArchitectId={defaultArchitectId}
 					onSubmit={handleSave}
 					onCancel={() => {
 						if (!saving) onOpenChange(false);

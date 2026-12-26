@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getChecklistsByWorkId, Checklist } from '@/lib/checklists/checklists';
 import { getWorkById } from '@/lib/works/works';
 import { getClientById } from '@/lib/clients/clients';
+import { getClientTextFormat } from '@/lib/clients/display-name';
 
 export function useWorkChecklistData(workId: number) {
 	const [clientData, setClientData] = useState<{
@@ -35,10 +36,9 @@ export function useWorkChecklistData(workId: number) {
 				if (work.client_id) {
 					const { data: client } = await getClientById(work.client_id);
 					if (client) {
-						const clientName = [client.name, client.last_name].filter(Boolean).join(' ');
 						setClientData({
 							id: work.client_id,
-							name: clientName || '',
+							name: getClientTextFormat(client),
 							phone_number: client.phone_number || '',
 						});
 					}

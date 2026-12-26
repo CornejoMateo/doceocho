@@ -13,6 +13,7 @@ import {
 	deletePayment,
 	listPaymentsByExpenseIds,
 } from '@/lib/payments/payments';
+import { getPagosLastReceiptNumbers } from '@/lib/collection-payment/receipt-numbers';
 import { listBankAccounts } from '@/lib/cash-flow/cash-flow';
 import { listPaymentMethods } from '@/lib/payment-methods/payment-methods';
 import { listCategories } from '@/lib/categories/categories';
@@ -96,6 +97,10 @@ jest.mock('@/lib/payments/payments', () => ({
 	updatePayment: jest.fn(),
 	deletePayment: jest.fn(),
 	listPaymentsByExpenseIds: jest.fn(),
+}));
+jest.mock('@/lib/collection-payment/receipt-numbers', () => ({
+	getCobrosLastReceiptNumbers: jest.fn(),
+	getPagosLastReceiptNumbers: jest.fn(),
 }));
 
 jest.mock('@/lib/expenses/files-expenses', () => ({
@@ -286,6 +291,7 @@ beforeEach(() => {
 		status === 'pending' ? page([purchaseA], 1) : page([], 0)
 	);
 	(listPaymentsByExpenseIds as jest.Mock).mockResolvedValue({ data: [], error: null });
+	(getPagosLastReceiptNumbers as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(listBankAccounts as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(listPaymentMethods as jest.Mock).mockResolvedValue({ data: [activePaymentMethod], error: null });
 	(listCategories as jest.Mock).mockResolvedValue({ data: [], error: null });

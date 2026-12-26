@@ -1,5 +1,6 @@
 import {
 	getAttendanceSettings,
+	getAttendanceGeofence,
 	updateAttendanceSettings,
 	type AttendanceSettings,
 } from '@/lib/attendance/attendance-settings';
@@ -37,10 +38,9 @@ describe('attendance-settings lib', () => {
 				id: 1,
 				square_meters: 100,
 				tolerance_quantity_minutes: 10,
-				default_check_in_time: '09:00',
-				default_check_out_time: '18:00',
 				price_hour: 1000,
-				price_hour_overtime: 1500,
+				price_hour_50: 1500,
+				price_hour_100: 2000,
 				target_latitude: -34.6,
 				target_longitude: -58.4,
 			};
@@ -78,6 +78,21 @@ describe('attendance-settings lib', () => {
 		});
 	});
 
+	describe('getAttendanceGeofence', () => {
+		it('fetches from the attendance_geofence view', async () => {
+			const { supabase, chain } = createSupabaseMock();
+			const geofence = { square_meters: 100, target_latitude: -34.6, target_longitude: -58.4 };
+			chain.maybeSingle = jest.fn().mockResolvedValue({ data: geofence, error: null });
+			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
+
+			const result = await getAttendanceGeofence();
+
+			expect(supabase.from).toHaveBeenCalledWith('attendance_geofence');
+			expect(chain.select).toHaveBeenCalledWith('*');
+			expect(result.data).toEqual(geofence);
+		});
+	});
+
 	describe('updateAttendanceSettings', () => {
 		it('upserts settings with id=1 and returns updated data', async () => {
 			const { supabase, chain } = createSupabaseMock();
@@ -87,9 +102,8 @@ describe('attendance-settings lib', () => {
 				...input,
 				square_meters: null,
 				tolerance_quantity_minutes: null,
-				default_check_in_time: null,
-				default_check_out_time: null,
-				price_hour_overtime: null,
+				price_hour_50: null,
+				price_hour_100: null,
 				target_latitude: null,
 				target_longitude: null,
 			};
