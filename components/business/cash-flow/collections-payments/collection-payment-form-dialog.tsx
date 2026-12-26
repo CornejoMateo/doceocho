@@ -279,7 +279,7 @@ export function CollectionPaymentFormDialog({
 								{partyOptional && ' (opcional)'}
 							</Label>
 							<div className="flex gap-2">
-								<div className="flex-1">
+								<div className="flex-1 min-w-0">
 									<EntityCombobox
 										id="cp-party"
 										value={partyId}
@@ -337,7 +337,7 @@ export function CollectionPaymentFormDialog({
 					<div className="space-y-2">
 						<Label htmlFor="cp-work">Obra (opcional)</Label>
 						<div className="flex gap-2">
-							<div className="flex-1">
+							<div className="flex-1 min-w-0">
 								<EntityCombobox
 									id="cp-work"
 									value={workId}

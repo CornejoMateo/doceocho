@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
+import { formatBudgetOptionLabel } from '@/helpers/budgets/budget-option-label';
 import { listPaymentsByExpenseIds } from '@/lib/payments/payments';
 import {
 	EntityAttachmentsDialog,
@@ -106,6 +107,24 @@ export function IncomeExpenseTab({
 				},
 				{ label: partyLabel, value: entryForDetails.party_name },
 				{ label: 'Obra', value: entryForDetails.work_name || '-' },
+				...(attachmentsKind === 'income'
+					? [
+							{
+								label: 'Presupuesto asociado',
+								value: entryForDetails.budget_id
+									? formatBudgetOptionLabel({
+											id: entryForDetails.budget_id,
+											number: entryForDetails.budget_number ?? null,
+											type: entryForDetails.budget_type ?? null,
+											amount_ars: entryForDetails.budget_amount_ars ?? null,
+											accepted: entryForDetails.budget_accepted ?? null,
+											sold: entryForDetails.budget_sold ?? null,
+											lost: entryForDetails.budget_lost ?? null,
+										})
+									: '-',
+							},
+						]
+					: []),
 				{ label: 'Categoría', value: entryForDetails.category_name },
 				{ label: 'Detalle', value: entryForDetails.description || '-' },
 				{ label: 'Neto', value: formatCurrency(entryForDetails.net_amount) },
@@ -297,6 +316,9 @@ export function IncomeExpenseTab({
 				setVoucherTypeOtherName={state.setVoucherTypeOtherName}
 				workId={state.workId}
 				setWorkId={state.setWorkId}
+				budgets={state.budgets}
+				budgetId={state.budgetId}
+				setBudgetId={state.setBudgetId}
 				partyId={state.partyId}
 				setPartyId={state.setPartyId}
 				categoryId={state.categoryId}
