@@ -19,6 +19,7 @@ export async function createClientAction(clientData: {
 	business_name?: string | null;
 	payer_name?: string | null;
 	payer_phone_number?: string | null;
+	architect_id?: number | null;
 }) {
 	try {
 		const businessName = clientData.business_name?.trim();

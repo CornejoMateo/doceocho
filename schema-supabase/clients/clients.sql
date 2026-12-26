@@ -94,3 +94,8 @@ alter table public.clients
   add column payer_phone_number text null;
 
 create index if not exists clients_business_name_trgm_idx on public.clients using gin (business_name gin_trgm_ops);
+
+alter table public.clients
+  add column architect_id bigint null references public.architects(id) on update cascade on delete set null;
+
+create index if not exists clients_architect_id_idx on public.clients (architect_id);

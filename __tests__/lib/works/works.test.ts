@@ -238,7 +238,7 @@ describe('works lib', () => {
 			mockOrder.mockResolvedValue({ data: works, error: null });
 
 			const { data } = await getWorksByClientId(3);
-			expect(data).toEqual(works);
+			expect(data).toEqual(works.map((w) => ({ ...w, architect_display_name: null })));
 		});
 
 		it('handles query error', async () => {

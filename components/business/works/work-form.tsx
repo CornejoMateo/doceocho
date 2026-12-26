@@ -12,29 +12,45 @@ import {
 	SelectValue,
 } from '@/components/ui/select';
 import { Work } from '@/lib/works/works';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { statusOptions } from '@/constants/type-config';
+import { ArchitectPicker } from '@/components/business/architects/architect-picker';
 
 interface WorkFormProps {
 	clientId: number;
+	// Prefills the architect from the client's own "Es cliente de" link; still editable by the user.
+	defaultArchitectId?: number | null;
 	onSubmit: (work: Omit<Work, 'id' | 'created_at' | 'client_id'>) => Promise<void>;
 	onCancel: () => void;
 	// Optional so existing callers that don't track a saving state are unaffected.
 	saving?: boolean;
 }
 
-export function WorkForm({ onSubmit, onCancel, saving = false }: WorkFormProps) {
+export function WorkForm({
+	defaultArchitectId = null,
+	onSubmit,
+	onCancel,
+	saving = false,
+}: WorkFormProps) {
 	const [formData, setFormData] = useState<Omit<Work, 'id' | 'created_at' | 'client_id'>>({
 		locality: '',
 		address: '',
 		status: 'pending',
-		architect: '',
 		furniture: '',
 		zone: '',
 		hood: '',
 		name: '',
 		general_note: '',
+		architect_id: defaultArchitectId,
 	});
+	// Once the user touches the architect selector, stop overwriting it with the client's default.
+	const [architectTouched, setArchitectTouched] = useState(false);
+
+	useEffect(() => {
+		if (!architectTouched) {
+			setFormData((prev) => ({ ...prev, architect_id: defaultArchitectId }));
+		}
+	}, [defaultArchitectId, architectTouched]);
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -115,13 +131,14 @@ export function WorkForm({ onSubmit, onCancel, saving = false }: WorkFormProps) 
 				</div>
 
 				<div className="space-y-2">
-					<Label htmlFor="architect">Arquitecto</Label>
-					<Input
-						id="architect"
-						name="architect"
-						value={formData.architect || ''}
-						onChange={handleChange}
-						placeholder="Nombre del arquitecto"
+					<Label htmlFor="architect_id">Arquitecto</Label>
+					<ArchitectPicker
+						id="architect_id"
+						value={formData.architect_id ? String(formData.architect_id) : ''}
+						onValueChange={(value) => {
+							setArchitectTouched(true);
+							setFormData((prev) => ({ ...prev, architect_id: value ? Number(value) : null }));
+						}}
 					/>
 				</div>
 			</div>

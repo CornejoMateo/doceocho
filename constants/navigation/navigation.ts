@@ -10,6 +10,7 @@ import {
 	LayoutList,
 	MessageSquare,
 	Package,
+	Ruler,
 	Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -32,6 +33,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
 	{ key: 'panel', name: 'Panel', href: '/', icon: LayoutDashboard, disabled: false },
 	{ key: 'supplies', name: 'Insumos', href: '/supplies', icon: Package, disabled: false },
 	{ key: 'clients', name: 'Clientes', href: '/clients', icon: Users, disabled: false },
+	{ key: 'architects', name: 'Arquitectos', href: '/architects', icon: Ruler, disabled: false },
 	{ key: 'works', name: 'Obras', href: '/works', icon: ClipboardCheck, disabled: false },
 	{ key: 'kanban', name: 'Kanban', href: '/kanban', icon: LayoutList, disabled: false },
 	{ key: 'calendar', name: 'Calendario', href: '/calendar', icon: Calendar, disabled: false },

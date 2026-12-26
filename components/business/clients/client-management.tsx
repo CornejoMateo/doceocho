@@ -274,6 +274,7 @@ export function ClientManagement() {
 										business_name: selectedClient.business_name || '',
 										payer_name: selectedClient.payer_name || '',
 										payer_phone_number: selectedClient.payer_phone_number || '',
+										architect_id: selectedClient.architect_id ?? null,
 									}
 								: undefined
 						}

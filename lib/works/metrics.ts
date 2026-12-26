@@ -198,7 +198,7 @@ export function applyWorkFilters(
 		if (!matchesMulti(filters.localities, normKey(w.locality))) return false;
 		if (!matchesMulti(filters.hoods, normKey(w.hood))) return false;
 		if (!matchesMulti(filters.zones, normKey(w.zone))) return false;
-		if (!matchesMulti(filters.architects, normKey(w.architect))) return false;
+		if (!matchesMulti(filters.architects, normKey(w.architect_display_name))) return false;
 		if (!matchesMulti(filters.clients, clientKey(w))) return false;
 		if (!matchesMulti(filters.statuses, normKey(w.status))) return false;
 		if (filters.hasBudget === 'with' && !w.hasBudget) return false;
@@ -247,7 +247,10 @@ function dimensionValue(
 		case 'zone':
 			return { key: normKey(w.zone), label: cleanLabel(w.zone) };
 		case 'architect':
-			return { key: normKey(w.architect), label: cleanLabel(w.architect) };
+			return {
+				key: normKey(w.architect_display_name),
+				label: cleanLabel(w.architect_display_name),
+			};
 		case 'client':
 			return { key: clientKey(w), label: cleanLabel(clientFullName(w)) };
 		case 'status':
