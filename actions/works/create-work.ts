@@ -12,6 +12,7 @@ export async function createWorkAction(workData: {
 	status?: string | null;
 	completion_date?: string | null;
 	architect?: string | null;
+	architect_id?: number | null;
 	general_note?: string | null;
 	balance_id?: string | null;
 	furniture?: string | null;

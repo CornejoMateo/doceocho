@@ -62,6 +62,7 @@ export interface CardClient {
 	id: number;
 	name: string | null;
 	last_name: string | null;
+	business_name?: string | null;
 }
 
 export interface CardWork {

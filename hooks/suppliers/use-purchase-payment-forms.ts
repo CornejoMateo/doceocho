@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
 import {
@@ -48,6 +48,9 @@ import {
 	type VoucherType,
 } from '@/lib/voucher-types/voucher-types';
 import { OTHER_ENTITY_OPTION, resolveOtherEntity } from '@/helpers/shared/resolve-other-entity';
+import { getVoucherDuplicateMessage } from '@/helpers/income-expense/voucher-duplicate-error';
+import { getReceiptNumberDuplicateMessage } from '@/helpers/collection-payment/receipt-number-duplicate-error';
+import { getNextPagosReceiptNumber } from '@/helpers/collection-payment/next-receipt-number';
 
 export type ViewState = 'detail' | 'purchase-form' | 'payment-form';
 
@@ -204,6 +207,8 @@ export function usePurchasePaymentForms({
 	const [paymentDescription, setPaymentDescription] = useState('');
 	const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 	const [stagedPaymentFiles, setStagedPaymentFiles] = useState<StagedFile[]>([]);
+	// Guards the async receipt-number prefill so a late response never overwrites an edit/cancel/reset.
+	const paymentSessionRef = useRef(0);
 
 	// Preview only; the DB trigger (expenses_compute_iva_and_total) recomputes authoritatively.
 	const parsedPurchaseNetAmount = roundToTwoDecimals(parseArsToNumber(purchaseNetAmount));
@@ -217,6 +222,7 @@ export function usePurchasePaymentForms({
 	);
 
 	const resetFormState = () => {
+		paymentSessionRef.current += 1;
 		setEditingPurchase(null);
 		setPurchaseDueDateTouched(false);
 		setPurchaseDate(getLocalDate());
@@ -315,6 +321,8 @@ export function usePurchasePaymentForms({
 	};
 
 	const handleNewPayment = (purchase: SupplierExpenseListItem) => {
+		paymentSessionRef.current += 1;
+		const session = paymentSessionRef.current;
 		setActivePurchaseForPayment(purchase);
 		setEditingPayment(null);
 		setPaymentAmount('');
@@ -331,9 +339,14 @@ export function usePurchasePaymentForms({
 		setPaymentDescription('');
 		setStagedPaymentFiles([]);
 		setView('payment-form');
+		void getNextPagosReceiptNumber().then((next) => {
+			if (session !== paymentSessionRef.current || !next) return;
+			setPaymentReceiptNumber((current) => (current === '' ? next : current));
+		});
 	};
 
 	const handleEditPayment = (purchase: SupplierExpenseListItem, payment: PaymentWithDetails) => {
+		paymentSessionRef.current += 1;
 		setActivePurchaseForPayment(purchase);
 		setEditingPayment(payment);
 		setPaymentAmount(formatCurrencyWithoutSymbol(payment.amount));
@@ -534,9 +547,10 @@ export function usePurchasePaymentForms({
 				await returnToDetail({ kind: 'purchase', purchaseId: data.id });
 			}
 		} catch (error) {
+			const duplicateMessage = getVoucherDuplicateMessage(error, 'expense');
 			toast({
 				title: 'Error',
-				description: translateError(error) || 'No se pudo guardar la compra.',
+				description: duplicateMessage ?? (translateError(error) || 'No se pudo guardar la compra.'),
 				variant: 'destructive',
 			});
 		} finally {
@@ -634,9 +648,10 @@ export function usePurchasePaymentForms({
 				await returnToDetail({ kind: 'payment', purchaseId: activePurchaseForPayment.id });
 			}
 		} catch (error) {
+			const duplicateMessage = getReceiptNumberDuplicateMessage(error, 'payment');
 			toast({
 				title: 'Error',
-				description: translateError(error) || 'No se pudo guardar el pago.',
+				description: duplicateMessage ?? (translateError(error) || 'No se pudo guardar el pago.'),
 				variant: 'destructive',
 			});
 		} finally {

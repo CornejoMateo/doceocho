@@ -18,6 +18,11 @@ import { Loader2, Mail, MapPin, Clock, User, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from './use-toast';
 import { translateError } from '@/lib/error-translator';
+import {
+	getClientDisplayName,
+	getClientSecondaryName,
+	getClientEmailGreeting,
+} from '@/lib/clients/display-name';
 
 interface Client {
 	id: number;
@@ -25,6 +30,7 @@ interface Client {
 	last_name?: string | null;
 	email?: string | null;
 	phone_number?: string | null;
+	business_name?: string | null;
 }
 
 interface Work {
@@ -140,7 +146,6 @@ export function EmailNotificationModal({
 	// Update message when scheduled date or time changes
 	useEffect(() => {
 		if (isOpen && client && work && (formData.scheduledDate || formData.scheduledTime)) {
-			const clientName = `${client?.name || ''} ${client?.last_name || ''}`.trim();
 			const workDetails = buildWorkDetails();
 
 			let arrivalInfo = '';
@@ -173,7 +178,7 @@ export function EmailNotificationModal({
 	};
 
 	const generateDefaultMessage = () => {
-		const clientName = `${client?.name || ''} ${client?.last_name || ''}`.trim();
+		const clientName = client ? getClientEmailGreeting(client) : '';
 		const workDetails = buildWorkDetails();
 		const arrivalInfo = buildArrivalInfo();
 
@@ -254,7 +259,8 @@ El equipo de Doceocho`;
 								<User className="h-4 w-4 text-muted-foreground flex-shrink-0" />
 								<span className="font-medium">Cliente:</span>
 								<span>
-									{client.name} {client.last_name}
+									{getClientDisplayName(client)}
+									{getClientSecondaryName(client) ? ` (${getClientSecondaryName(client)})` : ''}
 								</span>
 							</div>
 

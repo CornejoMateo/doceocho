@@ -27,6 +27,7 @@ import {
 	getClientSearchKeywords,
 } from '@/lib/clients/display-name';
 import { formatDateOnly } from '@/utils/format-date';
+import { getNextCobrosReceiptNumber } from '@/helpers/collection-payment/next-receipt-number';
 
 function toGeneralEntry(row: CollectionWithDetails): CollectionPaymentEntry {
 	return {
@@ -60,6 +61,7 @@ function toClientEntry(row: BalanceTransactionWithDetails): CollectionPaymentEnt
 		work_name: row.work_name,
 		party_id: row.client_id,
 		party_name: row.client_name,
+		party_secondary_name: row.client_secondary_name,
 		category_id: row.category_id ?? null,
 		category_name: row.category_name,
 		description: row.notes ?? null,
@@ -106,6 +108,7 @@ export function useCollections() {
 		categoryKind: 'collection',
 		partyOptional: true,
 		linkedLabel: 'Cuenta',
+		getNextReceiptNumber: getNextCobrosReceiptNumber,
 		listEntries: async (year) => {
 			const [generalRes, clientRes] = await Promise.all([
 				listCollections({ year }),

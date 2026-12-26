@@ -64,6 +64,15 @@ jest.mock('@/components/ui/select', () => ({
 	SelectValue: ({ placeholder }: { placeholder?: string }) => <span>{placeholder}</span>,
 }));
 
+// The real picker (and the full architect form it can open) is unrelated to this suite's
+// client-field assertions; the mocked Dialog above renders content regardless of `open`,
+// so the real picker would otherwise double up labels like "Nombre (opcional)".
+jest.mock('@/components/business/architects/architect-picker', () => ({
+	ArchitectPicker: ({ id, value, onValueChange }: any) => (
+		<input id={id} value={value} onChange={(e: any) => onValueChange(e.target.value)} />
+	),
+}));
+
 describe('ClientsAddDialog', () => {
 	const toast = jest.fn();
 
@@ -83,8 +92,11 @@ describe('ClientsAddDialog', () => {
 
 		render(<ClientsAddDialog open onOpenChange={onOpenChange} onClientAdded={onClientAdded} />);
 
-		fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Juan' } });
-		fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Pérez' } });
+		fireEvent.change(screen.getByLabelText('Nombre (opcional)'), { target: { value: 'Juan' } });
+		fireEvent.change(screen.getByLabelText('Apellido (opcional)'), { target: { value: 'Pérez' } });
+		fireEvent.change(screen.getByLabelText('Razón social *'), {
+			target: { value: 'Juan Pérez SRL' },
+		});
 		fireEvent.change(screen.getByLabelText('DNI/CUIT'), { target: { value: '12345678' } });
 		fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'juan@example.com' } });
 		fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '123456' } });
@@ -104,9 +116,10 @@ describe('ClientsAddDialog', () => {
 				referred_to: null,
 				fiscal_address: null,
 				work_address: null,
-				business_name: null,
+				business_name: 'Juan Pérez SRL',
 				payer_name: null,
 				payer_phone_number: null,
+				architect_id: null,
 			});
 		});
 
@@ -131,6 +144,7 @@ describe('ClientsAddDialog', () => {
 					id: 55,
 					name: 'Ana',
 					last_name: 'Lopez',
+					business_name: 'Ana Lopez SRL',
 					email: 'ana@example.com',
 					phone_number: '999',
 					locality: 'Córdoba',
@@ -141,7 +155,9 @@ describe('ClientsAddDialog', () => {
 			/>
 		);
 
-		fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana María' } });
+		fireEvent.change(screen.getByLabelText('Nombre (opcional)'), {
+			target: { value: 'Ana María' },
+		});
 		fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
 
 		await waitFor(() => {
@@ -180,6 +196,7 @@ describe('ClientsAddDialog', () => {
 					id: 55,
 					name: 'Ana',
 					last_name: 'Lopez',
+					business_name: 'Ana Lopez SRL',
 					email: 'ana@example.com',
 					phone_number: '999',
 					locality: 'Córdoba',

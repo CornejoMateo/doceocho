@@ -22,6 +22,7 @@ import { es } from 'date-fns/locale';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { EditableField } from '@/components/business/works/editable-field';
+import { EditableArchitectField } from '@/components/business/works/editable-architect-field';
 import { EditableTextarea } from '@/components/business/works/editable-textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { statusConfig } from '@/constants/type-config';
@@ -176,10 +177,12 @@ export function WorkCardList({
 				<div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:gap-4">
 					<div className="flex items-center gap-2 w-full">
 						<Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground flex-shrink-0" />
-						<EditableField
-							value={work.architect || ''}
-							onSave={async (newValue) => {
-								await handleUpdateWork(work.id, { architect: newValue });
+						<EditableArchitectField
+							architectId={work.architect_id ?? null}
+							displayName={work.architect_display_name ?? null}
+							onSave={async (newArchitectId) => {
+								// Always nulls the legacy text too, so it can't resurface after a later unlink.
+								await handleUpdateWork(work.id, { architect_id: newArchitectId, architect: null });
 							}}
 							showEditButton={canEdit}
 						/>

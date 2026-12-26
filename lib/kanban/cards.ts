@@ -12,7 +12,7 @@ const TABLE = 'kanban_cards';
 /** Card columns plus the linked client and work, so the board can label them. */
 const CARD_WITH_LINKS_SELECT = `
 	*,
-	client:clients(id, name, last_name),
+	client:clients(id, name, last_name, business_name),
 	work:works(id, name, locality, address)
 `;
 

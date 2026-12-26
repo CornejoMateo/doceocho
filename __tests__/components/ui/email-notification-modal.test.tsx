@@ -122,7 +122,8 @@ describe('EmailNotificationModal', () => {
 				onSendEmail={onSendEmail}
 			/>
 		);
-		expect(screen.getByText('Juan Pérez')).toBeInTheDocument();
+		// Cliente row now uses the canonical display order (Apellido Nombre; no business_name here).
+		expect(screen.getByText('Pérez Juan')).toBeInTheDocument();
 		expect(screen.getByText('juan@test.com')).toBeInTheDocument();
 		expect(screen.getByText('Obra:')).toBeInTheDocument();
 		expect(screen.getByText(/Córdoba, Av. General Paz 123/)).toBeInTheDocument();

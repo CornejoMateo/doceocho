@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
+import { formatBudgetOptionLabel } from '@/helpers/budgets/budget-option-label';
 import { listPaymentsByExpenseIds } from '@/lib/payments/payments';
 import {
 	EntityAttachmentsDialog,
@@ -78,6 +79,23 @@ export function IncomeExpenseTab({
 		if (entryForDetailsId != null && entryForDetails == null) setEntryForDetailsId(null);
 	}, [entryForDetailsId, entryForDetails]);
 
+	const [deleteFromDetail, setDeleteFromDetail] = useState(false);
+	useEffect(() => {
+		if (!state.entryToDelete) setDeleteFromDetail(false);
+	}, [state.entryToDelete]);
+
+	const handleAskDelete = (entry: IncomeExpenseEntry) => {
+		setDeleteFromDetail(false);
+		state.setEntryToDelete(entry);
+	};
+
+	const handleCancelDelete = (open: boolean) => {
+		if (!open && !state.deleting) {
+			state.setEntryToDelete(null);
+			setDeleteFromDetail(false);
+		}
+	};
+
 	const detailsSummary: EntityAttachmentsSummaryRow[] = entryForDetails
 		? [
 				{ label: 'Fecha', value: formatDateOnly(entryForDetails.date) },
@@ -89,6 +107,24 @@ export function IncomeExpenseTab({
 				},
 				{ label: partyLabel, value: entryForDetails.party_name },
 				{ label: 'Obra', value: entryForDetails.work_name || '-' },
+				...(attachmentsKind === 'income'
+					? [
+							{
+								label: 'Presupuesto asociado',
+								value: entryForDetails.budget_id
+									? formatBudgetOptionLabel({
+											id: entryForDetails.budget_id,
+											number: entryForDetails.budget_number ?? null,
+											type: entryForDetails.budget_type ?? null,
+											amount_ars: entryForDetails.budget_amount_ars ?? null,
+											accepted: entryForDetails.budget_accepted ?? null,
+											sold: entryForDetails.budget_sold ?? null,
+											lost: entryForDetails.budget_lost ?? null,
+										})
+									: '-',
+							},
+						]
+					: []),
 				{ label: 'Categoría', value: entryForDetails.category_name },
 				{ label: 'Detalle', value: entryForDetails.description || '-' },
 				{ label: 'Neto', value: formatCurrency(entryForDetails.net_amount) },
@@ -133,7 +169,10 @@ export function IncomeExpenseTab({
 
 	const deleteDescription = (() => {
 		if (!state.entryToDelete) return '';
-		const base = `Se eliminará el ${entityLabel} de ${state.entryToDelete.party_name} por ${formatCurrency(state.entryToDelete.total_amount)}.`;
+		const partyLabel = state.entryToDelete.party_secondary_name
+			? `${state.entryToDelete.party_name} (${state.entryToDelete.party_secondary_name})`
+			: state.entryToDelete.party_name;
+		const base = `Se eliminará el ${entityLabel} de ${partyLabel} por ${formatCurrency(state.entryToDelete.total_amount)}.`;
 		if (!cascadeDeleteWarning) return `${base} Esta acción no se puede deshacer.`;
 		return base;
 	})();
@@ -156,6 +195,12 @@ export function IncomeExpenseTab({
 			</Alert>
 		);
 	})();
+
+	const deleteConfirmText = cascadeDeleteWarning
+		? hasLinkedPayments
+			? `Eliminar ${entityLabel} y pagos`
+			: `Eliminar ${entityLabel}`
+		: 'Eliminar';
 
 	return (
 		<div className="space-y-4 min-w-0">
@@ -215,7 +260,7 @@ export function IncomeExpenseTab({
 						showDueDate={attachmentsKind === 'expense'}
 						emptyLabel={emptyLabel}
 						onEdit={state.handleEdit}
-						onAskDelete={state.setEntryToDelete}
+						onAskDelete={handleAskDelete}
 						onAddPayment={onAddPayment}
 						onRowClick={attachmentsKind ? (entry) => setEntryForDetailsId(entry.id) : undefined}
 						pageResetKey={[
@@ -271,6 +316,9 @@ export function IncomeExpenseTab({
 				setVoucherTypeOtherName={state.setVoucherTypeOtherName}
 				workId={state.workId}
 				setWorkId={state.setWorkId}
+				budgets={state.budgets}
+				budgetId={state.budgetId}
+				setBudgetId={state.setBudgetId}
 				partyId={state.partyId}
 				setPartyId={state.setPartyId}
 				categoryId={state.categoryId}
@@ -309,20 +357,12 @@ export function IncomeExpenseTab({
 			/>
 
 			<ConfirmDialog
-				open={!!state.entryToDelete}
-				onOpenChange={(open) => {
-					if (!open && !state.deleting) state.setEntryToDelete(null);
-				}}
+				open={!!state.entryToDelete && !deleteFromDetail}
+				onOpenChange={handleCancelDelete}
 				title={`¿Eliminar ${entityLabel}?`}
 				description={deleteDescription}
 				extra={cascadeWarning}
-				confirmText={
-					cascadeDeleteWarning
-						? hasLinkedPayments
-							? `Eliminar ${entityLabel} y pagos`
-							: `Eliminar ${entityLabel}`
-						: 'Eliminar'
-				}
+				confirmText={deleteConfirmText}
 				loadingText="Eliminando..."
 				isLoading={state.deleting}
 				onConfirm={state.confirmDelete}
@@ -338,6 +378,45 @@ export function IncomeExpenseTab({
 					entityId={entryForDetails?.id ?? null}
 					title={`Detalle del ${entityLabel}`}
 					summary={detailsSummary}
+					onEdit={
+						entryForDetails
+							? () => {
+									setEntryForDetailsId(null);
+									state.handleEdit(entryForDetails);
+								}
+							: undefined
+					}
+					onAddPayment={
+						onAddPayment && entryForDetails
+							? () => {
+									setEntryForDetailsId(null);
+									onAddPayment(entryForDetails);
+								}
+							: undefined
+					}
+					onDeleteClick={
+						entryForDetails
+							? () => {
+									setDeleteFromDetail(true);
+									state.setEntryToDelete(entryForDetails);
+								}
+							: undefined
+					}
+					deleteConfirm={
+						entryForDetails
+							? {
+									open: !!state.entryToDelete && deleteFromDetail,
+									title: `¿Eliminar ${entityLabel}?`,
+									description: deleteDescription,
+									extra: cascadeWarning,
+									confirmText: deleteConfirmText,
+									loadingText: 'Eliminando...',
+									isLoading: state.deleting,
+									onConfirm: state.confirmDelete,
+									onOpenChange: handleCancelDelete,
+								}
+							: undefined
+					}
 				/>
 			)}
 		</div>

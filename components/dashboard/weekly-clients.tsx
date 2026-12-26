@@ -5,6 +5,8 @@ import { Client } from '@/lib/clients/clients';
 import { UserPlus } from 'lucide-react';
 import { formatCreatedAt } from '@/utils/format-date';
 import { useRouter } from 'next/navigation';
+import { TwoLineName } from '@/components/ui/two-line-name';
+import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
 
 export function WeeklyClients() {
 	const router = useRouter();
@@ -45,10 +47,12 @@ export function WeeklyClients() {
 							</div>
 
 							<div className="flex-1 space-y-1 min-w-0">
-								<div className="flex items-center justify-between gap-2">
-									<p className="text-sm font-medium truncate">
-										{client.name} {client.last_name}
-									</p>
+								<div className="flex items-center justify-between gap-2 min-w-0">
+									<TwoLineName
+										primary={getClientDisplayName(client)}
+										secondary={getClientSecondaryName(client)}
+										className="text-sm font-medium truncate"
+									/>
 								</div>
 
 								{client.locality && (

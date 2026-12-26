@@ -8,6 +8,7 @@ import { applyBalanceFilters } from '@/helpers/balances/filter-balances';
 import { BALANCE_TYPES, DEFAULT_FALLBACK } from '@/constants/balances/balances-report';
 import { BalanceWithBudgetAndClient, listBalancesForReport } from '@/lib/balances/balances';
 import { getTotalsByBalanceIds } from '@/lib/balances/balance_transactions';
+import { getClientTextFormat } from '@/lib/clients/display-name';
 import type { BalanceReportRow } from '@/components/business/cash-flow/balances-tab/types';
 
 const NOT_BUILT = Symbol('not-built');
@@ -72,8 +73,7 @@ export function useBalancesReport() {
 				const budgetArs = b.balance_amount_ars ?? 0;
 				const remainingArs = normalizeMoney(budgetArs - totalPaid);
 
-				const clientName =
-					`${b.client?.last_name ?? ''} ${b.client?.name ?? ''}`.trim() || DEFAULT_FALLBACK;
+				const clientName = b.client ? getClientTextFormat(b.client) : DEFAULT_FALLBACK;
 				const workLocality = b.budget?.folder_budget?.work?.locality ?? '';
 				const workAddress = b.budget?.folder_budget?.work?.address ?? '';
 				const work =

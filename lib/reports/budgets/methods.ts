@@ -123,7 +123,7 @@ export async function listBudgetsForReport(): Promise<{
 			`
 			*,
 			folder_budget:folder_budgets(
-				client:clients(id, name, last_name),
+				client:clients(id, name, last_name, business_name),
 				work:works(address, locality, name)
 			)
 		`

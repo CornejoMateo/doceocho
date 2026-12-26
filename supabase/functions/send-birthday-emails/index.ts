@@ -25,7 +25,7 @@ serve(async (req) => {
     .from("events")
     .select(`
       *,
-      clients:client_id (name, last_name),
+      clients:client_id (name, last_name, business_name),
       works:work_id (name, address, locality, zone, hood)
     `)
     .eq("date", argDate)
@@ -64,9 +64,14 @@ serve(async (req) => {
 
   // Send email for each event
   for (const event of events) {
-     const relatedClientName = event.clients
+     // Text-only surface: "Razón social (Apellido Nombre)", or just the name when there is no business_name.
+    const fullName = event.clients
       ? [event.clients.last_name, event.clients.name].filter(Boolean).join(' ')
       : ''
+    const businessName = event.clients?.business_name?.trim()
+    const relatedClientName = businessName
+      ? (fullName ? `${businessName} (${fullName})` : businessName)
+      : fullName
     const clientName = relatedClientName || event.client_name || ''
 
     const workName = event.works?.name || ''

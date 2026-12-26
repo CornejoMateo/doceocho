@@ -350,6 +350,8 @@ END $$;
 ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_due_date_check;
 
 ------ RPC: all expenses with a pending balance, across every year ("Pendientes de pago") ------
+-- RETURNS TABLE signature changed (added supplier_secondary_name): Postgres requires DROP before CREATE.
+DROP FUNCTION IF EXISTS public.list_pending_expenses(int, int);
 
 CREATE OR REPLACE FUNCTION public.list_pending_expenses(
   p_limit int DEFAULT 1000,
@@ -366,6 +368,7 @@ RETURNS TABLE (
   work_name text,
   supplier_id bigint,
   supplier_name text,
+  supplier_secondary_name text,
   category_id bigint,
   category_name text,
   total_amount numeric,
@@ -417,6 +420,8 @@ BEGIN
     w.name AS work_name,
     p.supplier_id,
     (CASE WHEN s.id IS NULL THEN NULL ELSE COALESCE(NULLIF(TRIM(s.business_name), ''), s.name) END) AS supplier_name,
+    -- Secondary line: supplier's own name, only when business_name is the primary line above.
+    (CASE WHEN s.id IS NULL OR NULLIF(TRIM(s.business_name), '') IS NULL THEN NULL ELSE s.name END) AS supplier_secondary_name,
     p.category_id,
     c.name AS category_name,
     p.total_amount,
@@ -460,3 +465,7 @@ END $$;
 ALTER TABLE public.expenses VALIDATE CONSTRAINT expenses_iva_month_format_check;
 
 create index if not exists expenses_iva_month_idx on public.expenses (iva_month);
+
+create unique index if not exists expenses_supplier_voucher_type_number_unique_idx
+  on public.expenses (supplier_id, coalesce(voucher_type_id, -1), lower(trim(voucher_number)))
+  where supplier_id is not null and voucher_number is not null and trim(voucher_number) <> '';

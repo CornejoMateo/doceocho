@@ -100,3 +100,10 @@ USING (
 create index if not exists works_name_trgm_idx on public.works using gin (name gin_trgm_ops);
 create index if not exists works_locality_trgm_idx on public.works using gin (locality gin_trgm_ops);
 create index if not exists works_address_trgm_idx on public.works using gin (address gin_trgm_ops);
+
+------ RUN PRODUCTION ------
+
+alter table public.works
+  add column architect_id bigint null references public.architects(id) on update cascade on delete set null;
+
+create index if not exists works_architect_id_idx on public.works (architect_id);

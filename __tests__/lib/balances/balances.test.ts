@@ -61,7 +61,7 @@ describe('balances lib', () => {
 
 			expect(supabase.from).toHaveBeenCalledWith('balances');
 			expect(chain.select).toHaveBeenCalledWith(
-				expect.stringContaining('client:clients(id, name, last_name)')
+				expect.stringContaining('client:clients(id, name, last_name, business_name)')
 			);
 			expect(chain.select).toHaveBeenCalledWith(
 				expect.stringContaining('work:works(address, locality, name)')
