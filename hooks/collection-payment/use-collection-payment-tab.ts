@@ -29,6 +29,7 @@ import { FUTURE_YEARS_AHEAD, PAST_YEARS_BACK } from '@/constants/cashflow/fixed-
 import type { StagedFile } from '@/components/business/shared/attachments/file-attachments';
 import { uploadFilePayment } from '@/lib/payments/files-payments';
 import { pluralFiles, attachments, notAttachments } from '@/helpers/attachments/attachments';
+import { getReceiptNumberDuplicateMessage } from '@/helpers/collection-payment/receipt-number-duplicate-error';
 
 export type CollectionPaymentEntry = {
 	id: number;
@@ -114,6 +115,9 @@ type UseCollectionPaymentTabConfig = {
 		exclude?: LinkedEntityExclude
 	) => Promise<{ data: PartyOption[] | null; error: any }>;
 	linkedLabel?: string;
+	// Called on create (not edit) whenever the prefill doesn't explicitly set receipt_number;
+	// result fills the field only if the user hasn't already typed something in the meantime.
+	getNextReceiptNumber?: () => Promise<string | null>;
 	// Effective max is 2000 on the linked-entity route; otherwise this (default 300).
 	descriptionMaxLength?: number;
 	labels: {
@@ -428,6 +432,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 
 	const handleAdd = (prefill?: EntryPrefill) => {
 		formSessionRef.current += 1;
+		const session = formSessionRef.current;
 		setEditingEntry(null);
 		resetForm();
 		if (prefill) {
@@ -451,6 +456,14 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 			}
 		}
 		setIsFormOpen(true);
+		// Only auto-fill when the caller didn't explicitly decide the receipt_number (including
+		// explicit null/''), and never clobber something the user already typed by the time it resolves.
+		if (prefill?.receipt_number === undefined && config.getNextReceiptNumber) {
+			void config.getNextReceiptNumber().then((next) => {
+				if (session !== formSessionRef.current || !next) return;
+				setReceiptNumber((current) => (current === '' ? next : current));
+			});
+		}
 	};
 
 	const handleEdit = (entry: CollectionPaymentEntry) => {
@@ -638,9 +651,13 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 			}
 			await fetchEntries(year);
 		} catch (error) {
+			const duplicateMessage = getReceiptNumberDuplicateMessage(
+				error,
+				config.categoryKind as 'collection' | 'payment'
+			);
 			toast({
 				title: 'Error',
-				description: translateError(error) || config.labels.saveError,
+				description: duplicateMessage ?? (translateError(error) || config.labels.saveError),
 				variant: 'destructive',
 			});
 		} finally {

@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '@/lib/supabase-client';
 import { normalize } from '@/utils/normalize';
+import { getArchitectDisplayName } from '@/lib/architects/display-name';
 
 export interface ArchitectStats {
 	name: string;
@@ -30,7 +31,9 @@ export async function getArchitectsReport(): Promise<{ data: ArchitectReport | n
 				accepted,
 				folder_budget:folder_budgets(
 					work:works(
-						architect
+						architect,
+						architect_id,
+						architects:architect_id(name, last_name, business_name)
 					)
 				)
 			`);
@@ -65,7 +68,12 @@ export async function getArchitectsReport(): Promise<{ data: ArchitectReport | n
 		>();
 
 		budgets.forEach((budget: any) => {
-			const rawArchitect = budget.folder_budget?.work?.architect;
+			const work = budget.folder_budget?.work;
+			// The linked architect's current name takes priority; legacy free text is the fallback.
+			const rawArchitect =
+				work?.architect_id && work?.architects
+					? getArchitectDisplayName(work.architects)
+					: work?.architect;
 			if (typeof rawArchitect !== 'string') return;
 
 			const architectName = rawArchitect.trim();

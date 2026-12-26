@@ -64,6 +64,15 @@ jest.mock('@/components/ui/select', () => ({
 	SelectValue: ({ placeholder }: { placeholder?: string }) => <span>{placeholder}</span>,
 }));
 
+// The real picker (and the full architect form it can open) is unrelated to this suite's
+// client-field assertions; the mocked Dialog above renders content regardless of `open`,
+// so the real picker would otherwise double up labels like "Nombre (opcional)".
+jest.mock('@/components/business/architects/architect-picker', () => ({
+	ArchitectPicker: ({ id, value, onValueChange }: any) => (
+		<input id={id} value={value} onChange={(e: any) => onValueChange(e.target.value)} />
+	),
+}));
+
 describe('ClientsAddDialog', () => {
 	const toast = jest.fn();
 
@@ -110,6 +119,7 @@ describe('ClientsAddDialog', () => {
 				business_name: 'Juan Pérez SRL',
 				payer_name: null,
 				payer_phone_number: null,
+				architect_id: null,
 			});
 		});
 

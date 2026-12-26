@@ -14,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { CashFlowCategory } from '@/lib/categories/categories';
 import { VoucherType } from '@/lib/voucher-types/voucher-types';
 import { Work } from '@/lib/works/works';
+import { BudgetOption } from '@/lib/budgets/budgets';
+import { formatBudgetOptionLabel } from '@/helpers/budgets/budget-option-label';
 import { PaymentMethod } from '@/lib/payment-methods/payment-methods';
 import { BankAccount } from '@/lib/cash-flow/cash-flow';
 import {
@@ -72,6 +74,10 @@ export type IncomeExpenseFormFieldsProps = {
 	setVoucherTypeOtherName: (value: string) => void;
 	workId: string;
 	setWorkId: (value: string) => void;
+	// Ingresos-only ("Presupuesto asociado"); omitted by Gastos/Compras callers.
+	budgets?: BudgetOption[];
+	budgetId?: string;
+	setBudgetId?: (value: string) => void;
 	partyId: string;
 	setPartyId: (value: string) => void;
 	categoryId: string;
@@ -143,6 +149,9 @@ export function IncomeExpenseFormFields({
 	setVoucherTypeOtherName,
 	workId,
 	setWorkId,
+	budgets = [],
+	budgetId = '',
+	setBudgetId = () => {},
 	partyId,
 	setPartyId,
 	categoryId,
@@ -198,6 +207,8 @@ export function IncomeExpenseFormFields({
 		filterWorksByParty && selectedPartyId && workOptions.length === 0
 			? 'Sin obras para este cliente'
 			: 'Sin obra';
+	// Lost budgets are hidden from new picks but the already-saved one stays visible on edit.
+	const budgetOptions = budgets.filter((budget) => !budget.lost || String(budget.id) === budgetId);
 
 	const handlePartyChange = (newPartyId: string) => {
 		setPartyId(newPartyId);
@@ -385,7 +396,7 @@ export function IncomeExpenseFormFields({
 			<div className="space-y-2">
 				<Label htmlFor="ie-party">{partyOptional ? `${partyLabel} (opcional)` : partyLabel}</Label>
 				<div className="flex gap-2">
-					<div className="flex-1">
+					<div className="flex-1 min-w-0">
 						<EntityCombobox
 							id="ie-party"
 							value={partyId}
@@ -408,7 +419,7 @@ export function IncomeExpenseFormFields({
 			<div className="space-y-2">
 				<Label htmlFor="ie-work">Obra (opcional)</Label>
 				<div className="flex gap-2">
-					<div className="flex-1">
+					<div className="flex-1 min-w-0">
 						<EntityCombobox
 							id="ie-work"
 							value={workId}
@@ -431,6 +442,34 @@ export function IncomeExpenseFormFields({
 					)}
 				</div>
 			</div>
+
+			{attachmentsKind === 'income' && (
+				<div className="space-y-2">
+					<Label htmlFor="ie-budget">Presupuesto asociado (opcional)</Label>
+					<Select
+						value={budgetId || 'none'}
+						onValueChange={(v) => setBudgetId(v === 'none' ? '' : v)}
+						disabled={!workId}
+					>
+						<SelectTrigger id="ie-budget" className="w-full">
+							<SelectValue
+								placeholder={!workId ? 'Elegí una obra primero' : 'Selecciona un presupuesto'}
+							/>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="none">Sin presupuesto asociado</SelectItem>
+							{budgetOptions.map((budget) => (
+								<SelectItem key={budget.id} value={String(budget.id)}>
+									{formatBudgetOptionLabel(budget)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					{workId && budgetOptions.length === 0 && (
+						<p className="text-muted-foreground text-xs">Esta obra no tiene presupuestos.</p>
+					)}
+				</div>
+			)}
 
 			<div className="space-y-2">
 				<Label htmlFor="ie-category">Categoría (opcional)</Label>

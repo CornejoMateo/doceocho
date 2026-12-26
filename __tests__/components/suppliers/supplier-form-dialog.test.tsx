@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { SupplierFormDialog } from '@/components/business/suppliers/supplier-form-dialog';
-import { createSupplier, updateSupplier } from '@/lib/suppliers/suppliers';
+import { saveSupplierWithLocations } from '@/lib/suppliers/suppliers';
 import { translateError } from '@/lib/error-translator';
 
 const mockToast = jest.fn();
@@ -9,8 +9,7 @@ jest.mock('@/components/ui/use-toast', () => ({
 	useToast: () => ({ toast: mockToast }),
 }));
 jest.mock('@/lib/suppliers/suppliers', () => ({
-	createSupplier: jest.fn(),
-	updateSupplier: jest.fn(),
+	saveSupplierWithLocations: jest.fn(),
 }));
 jest.mock('@/lib/error-translator', () => ({ translateError: jest.fn() }));
 
@@ -28,6 +27,17 @@ const supplier = {
 	payment_terms_days: 30,
 	notes: 'nota',
 	is_active: false,
+	locations: [
+		{
+			id: 1,
+			created_at: '2024-01-01',
+			supplier_id: 7,
+			name: null,
+			address: 'Pellegrini 1234',
+			locality: 'Rosario',
+			province: null,
+		},
+	],
 };
 
 function setup(props: Partial<React.ComponentProps<typeof SupplierFormDialog>> = {}) {
@@ -52,8 +62,7 @@ const submit = () => fireEvent.submit(document.querySelector('form')!);
 describe('SupplierFormDialog', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
-		(createSupplier as jest.Mock).mockResolvedValue({ data: {}, error: null });
-		(updateSupplier as jest.Mock).mockResolvedValue({ data: {}, error: null });
+		(saveSupplierWithLocations as jest.Mock).mockResolvedValue({ data: { id: 1 }, error: null });
 		(translateError as jest.Mock).mockReturnValue('');
 	});
 
@@ -73,7 +82,7 @@ describe('SupplierFormDialog', () => {
 			expect(mockToast).toHaveBeenCalledWith(
 				expect.objectContaining({ title: 'Datos incompletos', variant: 'destructive' })
 			);
-			expect(createSupplier).not.toHaveBeenCalled();
+			expect(saveSupplierWithLocations).not.toHaveBeenCalled();
 		});
 
 		it('rejects a CUIT that does not have 11 digits', () => {
@@ -84,40 +93,44 @@ describe('SupplierFormDialog', () => {
 			expect(mockToast).toHaveBeenCalledWith(
 				expect.objectContaining({ description: 'El CUIT debe tener 11 dígitos.' })
 			);
-			expect(createSupplier).not.toHaveBeenCalled();
+			expect(saveSupplierWithLocations).not.toHaveBeenCalled();
 		});
 
-		it('creates with trimmed values, null optionals, digits-only CUIT and is_active true', async () => {
+		it('creates with trimmed values, null optionals, digits-only CUIT, no locations and is_active true', async () => {
 			const { onSaved } = setup();
 			type(/Razón social/, '  Nuevo Prov  ');
 			type('CUIT', '30-71234567-8');
 			type(/Condición de pago/, '45');
 			submit();
 			await waitFor(() => expect(onSaved).toHaveBeenCalled());
-			expect(createSupplier).toHaveBeenCalledWith({
-				name: '',
-				business_name: 'Nuevo Prov',
-				tax_id: '30712345678',
-				whatsapp: null,
-				email: null,
-				category: null,
-				locality: null,
-				address: null,
-				payment_terms_days: 45,
-				notes: null,
-				is_active: true,
-			});
-			expect(updateSupplier).not.toHaveBeenCalled();
+			expect(saveSupplierWithLocations).toHaveBeenCalledWith(
+				null,
+				{
+					name: '',
+					business_name: 'Nuevo Prov',
+					tax_id: '30712345678',
+					whatsapp: null,
+					email: null,
+					category: null,
+					payment_terms_days: 45,
+					notes: null,
+				},
+				[],
+				true
+			);
 		});
 
-		it('sends payment_terms_days null when empty and is_active false when the switch is off', async () => {
+		it('sends payment_terms_days null and is_active false when the switch is off', async () => {
 			const { onSaved } = setup();
 			type(/Razón social/, 'A');
 			fireEvent.click(screen.getByRole('switch'));
 			submit();
 			await waitFor(() => expect(onSaved).toHaveBeenCalled());
-			expect(createSupplier).toHaveBeenCalledWith(
-				expect.objectContaining({ payment_terms_days: null, is_active: false })
+			expect(saveSupplierWithLocations).toHaveBeenCalledWith(
+				null,
+				expect.objectContaining({ payment_terms_days: null }),
+				[],
+				false
 			);
 		});
 
@@ -127,8 +140,30 @@ describe('SupplierFormDialog', () => {
 			type('WhatsApp', '  5491112345678 ');
 			submit();
 			await waitFor(() => expect(onSaved).toHaveBeenCalled());
-			expect(createSupplier).toHaveBeenCalledWith(
-				expect.objectContaining({ whatsapp: '5491112345678' })
+			expect(saveSupplierWithLocations).toHaveBeenCalledWith(
+				null,
+				expect.objectContaining({ whatsapp: '5491112345678' }),
+				[],
+				true
+			);
+		});
+
+		it('adds two location rows, drops the fully blank one and sends the filled fields trimmed', async () => {
+			const { onSaved } = setup();
+			type(/Razón social/, 'A');
+			fireEvent.click(screen.getByRole('button', { name: /Agregar ubicación/ }));
+			fireEvent.click(screen.getByRole('button', { name: /Agregar ubicación/ }));
+			const addressInputs = screen.getAllByLabelText(/^Dirección$/);
+			const localityInputs = screen.getAllByLabelText(/^Localidad$/);
+			fireEvent.change(addressInputs[0], { target: { value: '  Av. Siempreviva 742  ' } });
+			fireEvent.change(localityInputs[0], { target: { value: '  Springfield  ' } });
+			submit();
+			await waitFor(() => expect(onSaved).toHaveBeenCalled());
+			expect(saveSupplierWithLocations).toHaveBeenCalledWith(
+				null,
+				expect.anything(),
+				[{ name: null, address: 'Av. Siempreviva 742', locality: 'Springfield', province: null }],
+				true
 			);
 		});
 	});
@@ -147,23 +182,28 @@ describe('SupplierFormDialog', () => {
 			expect(screen.queryByRole('switch')).toBeNull();
 		});
 
+		it('prefills the existing location', () => {
+			setup({ supplier });
+			expect(screen.getByLabelText(/Dirección/)).toHaveValue('Pellegrini 1234');
+			expect(screen.getByLabelText(/Localidad/)).toHaveValue('Rosario');
+		});
+
 		it('updates without is_active in the payload', async () => {
 			const { onSaved } = setup({ supplier });
 			type(/Nombre comercial/, 'Otro nombre');
 			submit();
 			await waitFor(() => expect(onSaved).toHaveBeenCalled());
-			expect(updateSupplier).toHaveBeenCalledTimes(1);
-			const [id, payload] = (updateSupplier as jest.Mock).mock.calls[0];
+			expect(saveSupplierWithLocations).toHaveBeenCalledTimes(1);
+			const [id, payload] = (saveSupplierWithLocations as jest.Mock).mock.calls[0];
 			expect(id).toBe(7);
 			expect(payload).not.toHaveProperty('is_active');
 			expect(payload).toMatchObject({ name: 'Otro nombre', tax_id: '30712345678' });
-			expect(createSupplier).not.toHaveBeenCalled();
 		});
 	});
 
 	describe('errors', () => {
 		it('shows the duplicate CUIT toast and does not call onSaved', async () => {
-			(createSupplier as jest.Mock).mockResolvedValue({
+			(saveSupplierWithLocations as jest.Mock).mockResolvedValue({
 				data: null,
 				error: { message: 'duplicate key ... "suppliers_tax_id_unique_idx"' },
 			});
@@ -181,8 +221,30 @@ describe('SupplierFormDialog', () => {
 			expect(onSaved).not.toHaveBeenCalled();
 		});
 
+		it('shows a clear message when the locations migration has not been applied', async () => {
+			(saveSupplierWithLocations as jest.Mock).mockResolvedValue({
+				data: null,
+				error: { code: 'PGRST202', message: 'Could not find the function' },
+			});
+			const { onSaved } = setup();
+			type(/Razón social/, 'A');
+			submit();
+			await waitFor(() =>
+				expect(mockToast).toHaveBeenCalledWith(
+					expect.objectContaining({
+						description:
+							'No se pudo guardar: falta aplicar la migración de ubicaciones de proveedores.',
+					})
+				)
+			);
+			expect(onSaved).not.toHaveBeenCalled();
+		});
+
 		it('uses translateError for other errors, with a fallback', async () => {
-			(createSupplier as jest.Mock).mockResolvedValue({ data: null, error: { message: 'x' } });
+			(saveSupplierWithLocations as jest.Mock).mockResolvedValue({
+				data: null,
+				error: { message: 'x' },
+			});
 			(translateError as jest.Mock).mockReturnValueOnce('Error traducido');
 			const { onSaved } = setup();
 			type(/Razón social/, 'A');
@@ -195,7 +257,10 @@ describe('SupplierFormDialog', () => {
 			expect(onSaved).not.toHaveBeenCalled();
 
 			mockToast.mockClear();
-			(createSupplier as jest.Mock).mockResolvedValue({ data: null, error: { message: 'y' } });
+			(saveSupplierWithLocations as jest.Mock).mockResolvedValue({
+				data: null,
+				error: { message: 'y' },
+			});
 			submit();
 			await waitFor(() =>
 				expect(mockToast).toHaveBeenCalledWith(
@@ -205,7 +270,7 @@ describe('SupplierFormDialog', () => {
 		});
 
 		it('handles thrown errors', async () => {
-			(createSupplier as jest.Mock).mockRejectedValue(new Error('network'));
+			(saveSupplierWithLocations as jest.Mock).mockRejectedValue(new Error('network'));
 			const { onSaved } = setup();
 			type(/Razón social/, 'A');
 			submit();
@@ -218,7 +283,9 @@ describe('SupplierFormDialog', () => {
 
 	it('disables the buttons and ignores close while submitting', async () => {
 		let resolve: (v: any) => void = () => {};
-		(createSupplier as jest.Mock).mockImplementation(() => new Promise((r) => (resolve = r)));
+		(saveSupplierWithLocations as jest.Mock).mockImplementation(
+			() => new Promise((r) => (resolve = r))
+		);
 		const { onOpenChange } = setup();
 		type(/Razón social/, 'A');
 		submit();
