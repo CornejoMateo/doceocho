@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { isMissingSupplierLocationsRelationError } from '@/helpers/suppliers/suppliers';
+import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 
 export type SupplierLocation = {
 	id: number;
@@ -56,12 +57,18 @@ export type SupplierCoreInput = {
 
 const TABLE = 'suppliers';
 
+// Case/accent-insensitive sort by the name actually shown in the UI (business_name, falling back to name).
+function byDisplayName(a: Supplier, b: Supplier): number {
+	return getSupplierDisplayName(a).localeCompare(getSupplierDisplayName(b), undefined, {
+		sensitivity: 'base',
+	});
+}
+
 export async function listSuppliers(): Promise<{ data: Supplier[] | null; error: any }> {
 	const supabase = getSupabaseClient();
 	const { data, error } = await supabase
 		.from(TABLE)
 		.select('*, supplier_locations(*)')
-		.order('name', { ascending: true })
 		.order('id', { referencedTable: 'supplier_locations', ascending: true });
 
 	if (error) {
@@ -73,19 +80,21 @@ export async function listSuppliers(): Promise<{ data: Supplier[] | null; error:
 		if (!isMissingSupplierLocationsRelationError(error)) {
 			return { data: null, error };
 		}
-		const fallback = await supabase.from(TABLE).select('*').order('name', { ascending: true });
+		const fallback = await supabase.from(TABLE).select('*');
 		if (fallback.error) return { data: null, error: fallback.error };
 		return {
-			data: (fallback.data ?? []).map((s: any) => ({ ...s, locations: null })),
+			data: (fallback.data ?? []).map((s: any) => ({ ...s, locations: null })).sort(byDisplayName),
 			error: null,
 		};
 	}
 
 	return {
-		data: (data ?? []).map((row: any) => {
-			const { supplier_locations, ...supplier } = row;
-			return { ...supplier, locations: supplier_locations ?? [] };
-		}),
+		data: (data ?? [])
+			.map((row: any) => {
+				const { supplier_locations, ...supplier } = row;
+				return { ...supplier, locations: supplier_locations ?? [] };
+			})
+			.sort(byDisplayName),
 		error: null,
 	};
 }

@@ -16,9 +16,15 @@ interface TwoLineNameProps extends React.HTMLAttributes<HTMLDivElement> {
 export function TwoLineName({ primary, secondary, className, ...rest }: TwoLineNameProps) {
 	return (
 		<div className={className} {...rest}>
+			{/* overflow-hidden + text-overflow:inherit let each line show "..." when the wrapper truncates
+			    (white-space is inherited from it too), without forcing nowrap when the wrapper doesn't. */}
 			{/* No color here: inherits from the wrapper so callers (e.g. overdue red) still apply. */}
-			<div className="font-semibold">{primary}</div>
-			{secondary && <div className="text-sm text-muted-foreground">{secondary}</div>}
+			<div className="font-semibold overflow-hidden [text-overflow:inherit]">{primary}</div>
+			{secondary && (
+				<div className="text-sm text-muted-foreground overflow-hidden [text-overflow:inherit]">
+					{secondary}
+				</div>
+			)}
 		</div>
 	);
 }

@@ -46,7 +46,6 @@ describe('lib/suppliers', () => {
 		const res = await listSuppliers();
 		expect(from).toHaveBeenCalledWith('suppliers');
 		expect(chain.select).toHaveBeenCalledWith('*, supplier_locations(*)');
-		expect(chain.order).toHaveBeenCalledWith('name', { ascending: true });
 		expect(chain.order).toHaveBeenCalledWith('id', {
 			referencedTable: 'supplier_locations',
 			ascending: true,
