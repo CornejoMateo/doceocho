@@ -21,6 +21,8 @@ export const SUPPLIER_LABELS = {
 	inactive: 'Inactivo',
 };
 
+export const SUPPLIER_GROSS_INCOME_MAX_LENGTH = 200;
+
 export const purchaseStatusLabel: Record<PurchaseStatus, string> = {
 	pendiente: 'Pendiente',
 	parcial: 'Parcial',

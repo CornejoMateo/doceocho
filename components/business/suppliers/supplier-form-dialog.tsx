@@ -11,6 +11,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -28,11 +35,13 @@ import { formatCuit, onlyDigits } from '@/lib/suppliers/validation';
 import { translateError } from '@/lib/error-translator';
 import {
 	SUPPLIER_EMAIL_MAX_LENGTH,
+	SUPPLIER_GROSS_INCOME_MAX_LENGTH,
 	SUPPLIER_LABELS,
 	SUPPLIER_MAX_PAYMENT_TERMS_DAYS,
 	SUPPLIER_NAME_MAX_LENGTH,
 	SUPPLIER_NOTES_MAX_LENGTH,
 } from '@/constants/suppliers/suppliers';
+import { NO_VAT_CONDITION, VAT_CONDITIONS } from '@/constants/shared/vat-conditions';
 
 interface SupplierFormDialogProps {
 	open: boolean;
@@ -51,6 +60,8 @@ export function SupplierFormDialog({
 	const [name, setName] = useState('');
 	const [businessName, setBusinessName] = useState('');
 	const [taxId, setTaxId] = useState('');
+	const [vatCondition, setVatCondition] = useState(NO_VAT_CONDITION);
+	const [grossIncomeNumber, setGrossIncomeNumber] = useState('');
 	const [whatsapp, setWhatsapp] = useState('');
 	const [email, setEmail] = useState('');
 	const [category, setCategory] = useState('');
@@ -71,6 +82,8 @@ export function SupplierFormDialog({
 		setName(supplier?.name ?? '');
 		setBusinessName(supplier?.business_name ?? '');
 		setTaxId(formatCuit(supplier?.tax_id));
+		setVatCondition(supplier?.vat_condition ?? NO_VAT_CONDITION);
+		setGrossIncomeNumber(supplier?.gross_income_number ?? '');
 		setWhatsapp(supplier?.whatsapp ?? '');
 		setEmail(supplier?.email ?? '');
 		setCategory(supplier?.category ?? '');
@@ -127,6 +140,8 @@ export function SupplierFormDialog({
 			name: name.trim(),
 			business_name: orNull(businessName),
 			tax_id: taxId.trim() ? onlyDigits(taxId) : null,
+			vat_condition: vatCondition === NO_VAT_CONDITION ? null : vatCondition,
+			gross_income_number: orNull(grossIncomeNumber),
 			whatsapp: orNull(whatsapp),
 			email: orNull(email),
 			category: orNull(category),
@@ -251,6 +266,35 @@ export function SupplierFormDialog({
 								value={email}
 								onChange={(e) => setEmail(e.target.value)}
 								maxLength={SUPPLIER_EMAIL_MAX_LENGTH}
+							/>
+						</div>
+						<div className="space-y-2">
+							<Label htmlFor="supplier-vat-condition">Condición frente al IVA</Label>
+							<Select value={vatCondition} onValueChange={setVatCondition}>
+								<SelectTrigger id="supplier-vat-condition" className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value={NO_VAT_CONDITION}>Sin especificar</SelectItem>
+									{/* Keeps a supplier's existing out-of-list value selectable instead of losing it. */}
+									{vatCondition !== NO_VAT_CONDITION && !VAT_CONDITIONS.includes(vatCondition) && (
+										<SelectItem value={vatCondition}>{vatCondition}</SelectItem>
+									)}
+									{VAT_CONDITIONS.map((option) => (
+										<SelectItem key={option} value={option}>
+											{option}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="space-y-2">
+							<Label htmlFor="supplier-gross-income">Ingresos Brutos</Label>
+							<Input
+								id="supplier-gross-income"
+								value={grossIncomeNumber}
+								onChange={(e) => setGrossIncomeNumber(e.target.value)}
+								maxLength={SUPPLIER_GROSS_INCOME_MAX_LENGTH}
 							/>
 						</div>
 					</div>

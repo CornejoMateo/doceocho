@@ -47,6 +47,13 @@ if (typeof window !== 'undefined') {
 			disconnect() {}
 		} as unknown as typeof ResizeObserver;
 	}
+
+	// jsPDF (used for PDF generation) needs TextEncoder/TextDecoder, which jsdom doesn't expose.
+	if (!globalThis.TextEncoder) {
+		const { TextEncoder, TextDecoder } = require('util');
+		globalThis.TextEncoder = TextEncoder;
+		globalThis.TextDecoder = TextDecoder;
+	}
 }
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:54321';

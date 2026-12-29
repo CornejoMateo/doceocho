@@ -10,6 +10,8 @@ const base = {
 	created_at: '2024-01-01',
 	business_name: null,
 	tax_id: null,
+	vat_condition: null,
+	gross_income_number: null,
 	whatsapp: null,
 	email: null,
 	category: null,

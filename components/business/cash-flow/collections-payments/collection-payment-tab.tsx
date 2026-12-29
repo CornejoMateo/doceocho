@@ -36,6 +36,9 @@ type CollectionPaymentTabProps = {
 	categoriesConfig: React.ReactNode;
 	attachmentsKind?: 'payment';
 	exportFilenameBase?: string;
+	onDownloadDocument?: (entry: CollectionPaymentEntry) => void;
+	downloadLabel?: string;
+	canDownloadDocument?: (entry: CollectionPaymentEntry) => boolean;
 };
 
 // Generic orchestrator shared by Collections and Payments
@@ -49,6 +52,9 @@ export function CollectionPaymentTab({
 	categoriesConfig,
 	attachmentsKind,
 	exportFilenameBase = 'export',
+	onDownloadDocument,
+	downloadLabel,
+	canDownloadDocument,
 }: CollectionPaymentTabProps) {
 	const [entryForDetailsId, setEntryForDetailsId] = useState<number | null>(null);
 	const entryForDetails =
@@ -168,6 +174,9 @@ export function CollectionPaymentTab({
 						onEdit={state.handleEdit}
 						onAskDelete={handleAskDelete}
 						onRowClick={(entry) => setEntryForDetailsId(entry.id)}
+						onDownloadDocument={onDownloadDocument}
+						downloadLabel={downloadLabel}
+						canDownloadDocument={canDownloadDocument}
 						pageResetKey={[
 							state.year,
 							state.dateFrom,
@@ -247,6 +256,8 @@ export function CollectionPaymentTab({
 				setExpenseId={state.setExpenseId}
 				expenseOptions={state.expenseOptions}
 				expenseOptionsLoading={state.expenseOptionsLoading}
+				expenseRemaining={state.expenseRemaining}
+				expenseRemainingLoading={state.expenseRemainingLoading}
 				attachmentsKind={attachmentsKind}
 				stagedFiles={state.stagedFiles}
 				onStagedFilesChange={state.setStagedFiles}
@@ -289,6 +300,14 @@ export function CollectionPaymentTab({
 							}
 						: undefined
 				}
+				onDownloadDocument={
+					entryForDetails &&
+					onDownloadDocument &&
+					(!canDownloadDocument || canDownloadDocument(entryForDetails))
+						? () => onDownloadDocument(entryForDetails)
+						: undefined
+				}
+				downloadLabel={downloadLabel}
 				deleteConfirm={
 					entryForDetails
 						? {

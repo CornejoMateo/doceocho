@@ -278,7 +278,7 @@ export function PaymentForm({
 				/>
 
 				<div className="flex gap-2">
-					<Button type="submit" disabled={isSubmitting} className="flex-1">
+					<Button type="submit" disabled={isSubmitting || paymentExceedsBalance} className="flex-1">
 						{isSubmitting ? 'Guardando...' : editingPayment ? 'Actualizar' : 'Crear'}
 					</Button>
 					<Button type="button" variant="outline" onClick={onCancel}>

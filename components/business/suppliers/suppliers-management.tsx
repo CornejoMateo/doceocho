@@ -66,6 +66,7 @@ export function SuppliersManagement() {
 	const [busy, setBusy] = useState(false);
 	const [selectedSupplier, setSelectedSupplier] = useState<{
 		id: number;
+		supplier: Supplier;
 		name: string;
 		secondaryName: string | null;
 		paymentTermsDays: number | null;
@@ -338,6 +339,7 @@ export function SuppliersManagement() {
 							onSupplierClick={(supplier) =>
 								setSelectedSupplier({
 									id: supplier.id,
+									supplier,
 									name: getSupplierDisplayName(supplier),
 									secondaryName: getSupplierSecondaryName(supplier),
 									paymentTermsDays: supplier.payment_terms_days,
@@ -378,6 +380,7 @@ export function SuppliersManagement() {
 				/>
 				<SupplierDetailsDialog
 					supplierId={selectedSupplier?.id ?? null}
+					supplier={selectedSupplier?.supplier ?? null}
 					supplierName={selectedSupplier?.name ?? ''}
 					supplierSecondaryName={selectedSupplier?.secondaryName ?? null}
 					supplierPaymentTermsDays={selectedSupplier?.paymentTermsDays ?? null}

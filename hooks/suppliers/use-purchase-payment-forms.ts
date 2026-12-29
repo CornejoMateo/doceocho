@@ -579,6 +579,13 @@ export function usePurchasePaymentForms({
 			});
 			return;
 		}
+		if (paymentExceedsBalance) {
+			toast({
+				title: 'El monto supera el saldo pendiente',
+				variant: 'destructive',
+			});
+			return;
+		}
 		setIsSubmittingPayment(true);
 		try {
 			let resolvedPaymentCategoryId =
@@ -663,11 +670,12 @@ export function usePurchasePaymentForms({
 		? activePurchaseForPayment.balanceArs + (editingPayment ? editingPayment.amount : 0)
 		: 0;
 	const parsedPaymentAmount = parseArsToNumber(paymentAmount);
+	// No "> 0" gate on remainingPurchaseBalance: an already fully-paid purchase (remaining 0) must
+	// still block any amount > 0. When editing, remaining already adds the payment's own amount back.
 	const paymentExceedsBalance =
 		paymentAmount.length > 0 &&
 		Number.isFinite(parsedPaymentAmount) &&
-		parsedPaymentAmount > remainingPurchaseBalance &&
-		remainingPurchaseBalance > 0;
+		parsedPaymentAmount > remainingPurchaseBalance;
 
 	return {
 		view,

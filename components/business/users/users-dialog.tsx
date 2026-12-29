@@ -29,6 +29,8 @@ import {
 } from '@/lib/users/users';
 import { isSuperadmin, UserRole } from '@/constants/users/user-role';
 import { useAuth } from '@/components/provider/auth-provider';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { CompanySettingsForm } from '@/components/business/company-settings/company-settings-form';
 import { UsersTable } from './users-table';
 import { UsersDialogForm, type UserFormData } from './users-dialog-form';
 
@@ -256,28 +258,43 @@ export function UsersDialog({ open, onOpenChange }: UsersDialogProps) {
 			<DialogContent className="bg-card !max-w-3xl max-h-[90vh] w-full md:w-auto overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle className="text-foreground">
-						{showForm ? (editingUser ? 'Editar usuario' : 'Nuevo usuario') : 'Configurar usuarios'}
+						{showForm
+							? editingUser
+								? 'Editar usuario'
+								: 'Nuevo usuario'
+							: 'Configuración y Usuarios'}
 					</DialogTitle>
 					<DialogDescription className="text-muted-foreground">
 						{showForm
 							? editingUser
 								? 'Actualizá los datos del usuario'
 								: 'Completá los datos del nuevo usuario'
-							: 'Administrá los usuarios del sistema'}
+							: 'Administrá los usuarios y los datos de la empresa'}
 					</DialogDescription>
 				</DialogHeader>
 
 				{!showForm ? (
-					<UsersTable
-						users={users}
-						loading={loading}
-						currentUser={currentUser}
-						isCurrentUser={isCurrentUser}
-						onEdit={handleEdit}
-						onDelete={(user) => setUserToDelete(user)}
-						onAdd={() => setShowForm(true)}
-						onUpdateRole={handleUpdateRole}
-					/>
+					<Tabs defaultValue="usuarios" className="w-full">
+						<TabsList className="grid w-full grid-cols-2">
+							<TabsTrigger value="usuarios">Usuarios</TabsTrigger>
+							<TabsTrigger value="empresa">Empresa</TabsTrigger>
+						</TabsList>
+						<TabsContent value="usuarios">
+							<UsersTable
+								users={users}
+								loading={loading}
+								currentUser={currentUser}
+								isCurrentUser={isCurrentUser}
+								onEdit={handleEdit}
+								onDelete={(user) => setUserToDelete(user)}
+								onAdd={() => setShowForm(true)}
+								onUpdateRole={handleUpdateRole}
+							/>
+						</TabsContent>
+						<TabsContent value="empresa">
+							<CompanySettingsForm />
+						</TabsContent>
+					</Tabs>
 				) : (
 					<UsersDialogForm
 						editingUser={editingUser}

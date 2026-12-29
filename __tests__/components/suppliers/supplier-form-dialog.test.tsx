@@ -19,6 +19,8 @@ const supplier = {
 	name: 'Vidrios SA',
 	business_name: 'Vidrios Sociedad Anonima',
 	tax_id: '30712345678',
+	vat_condition: null,
+	gross_income_number: null,
 	whatsapp: '5491112345678',
 	email: 'v@vidrios.com',
 	category: 'Vidrios',
@@ -109,6 +111,8 @@ describe('SupplierFormDialog', () => {
 					name: '',
 					business_name: 'Nuevo Prov',
 					tax_id: '30712345678',
+					vat_condition: null,
+					gross_income_number: null,
 					whatsapp: null,
 					email: null,
 					category: null,
@@ -197,7 +201,12 @@ describe('SupplierFormDialog', () => {
 			const [id, payload] = (saveSupplierWithLocations as jest.Mock).mock.calls[0];
 			expect(id).toBe(7);
 			expect(payload).not.toHaveProperty('is_active');
-			expect(payload).toMatchObject({ name: 'Otro nombre', tax_id: '30712345678' });
+			expect(payload).toMatchObject({
+				name: 'Otro nombre',
+				tax_id: '30712345678',
+				vat_condition: null,
+				gross_income_number: null,
+			});
 		});
 	});
 

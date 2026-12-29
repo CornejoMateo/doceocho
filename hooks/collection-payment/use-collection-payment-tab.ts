@@ -87,7 +87,10 @@ export type EntryPrefill = {
 export type LinkedEntityExclude = { purchaseId: number; amount: number };
 
 export type CollectionPaymentFormErrors = Partial<
-	Record<'date' | 'partyId' | 'purchaseId' | 'paymentMethodId' | 'amount' | 'category', boolean>
+	Record<
+		'date' | 'partyId' | 'purchaseId' | 'paymentMethodId' | 'amount' | 'category' | 'expenseAmount',
+		boolean
+	>
 >;
 
 type UseCollectionPaymentTabConfig = {
@@ -106,6 +109,11 @@ type UseCollectionPaymentTabConfig = {
 	paymentMethodOptional?: boolean;
 	hideParty?: boolean;
 	listExpenseOptions?: (year: number) => Promise<{ data: PartyOption[] | null; error: any }>;
+	// Pagos-only (gated by listExpenseOptions being set): expense.total_amount minus its payments so far.
+	getExpenseRemaining?: (
+		expenseId: number,
+		excludePaymentId?: number
+	) => Promise<{ data: number | null; error: any }>;
 	loadPurchases?: (
 		partyId: number,
 		exclude?: LinkedEntityExclude
@@ -167,6 +175,10 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 	// lifetime so a fetch that resolves later never drops the currently selected expense.
 	const pinnedExpenseOptionsRef = useRef<Map<number, PartyOption>>(new Map());
 	const expenseOptionsRequestIdRef = useRef(0);
+	// Remaining balance of the selected expense (Restante shortcut + exceeds-balance validation).
+	const [expenseRemaining, setExpenseRemaining] = useState<number | null>(null);
+	const [expenseRemainingLoading, setExpenseRemainingLoading] = useState(false);
+	const expenseRemainingRequestIdRef = useRef(0);
 
 	const activeCategories = useMemo(() => categories.filter((c) => c.is_active), [categories]);
 	const activePaymentMethods = useMemo(
@@ -403,6 +415,35 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [partyId]);
 
+	// Recomputes the selected expense's remaining balance (Restante shortcut + exceeds validation).
+	// Excludes editingEntry's own amount only when it's a payment already linked to that same expense.
+	useEffect(() => {
+		if (!config.getExpenseRemaining || !expenseId) {
+			expenseRemainingRequestIdRef.current += 1;
+			setExpenseRemaining(null);
+			setExpenseRemainingLoading(false);
+			return;
+		}
+		const requestId = ++expenseRemainingRequestIdRef.current;
+		const excludePaymentId =
+			editingEntry?.expense_id === Number(expenseId) ? editingEntry.id : undefined;
+		setExpenseRemainingLoading(true);
+		void config
+			.getExpenseRemaining(Number(expenseId), excludePaymentId)
+			.then(({ data, error }) => {
+				if (requestId !== expenseRemainingRequestIdRef.current) return;
+				setExpenseRemaining(error ? null : (data ?? null));
+			})
+			.catch(() => {
+				if (requestId !== expenseRemainingRequestIdRef.current) return;
+				setExpenseRemaining(null);
+			})
+			.finally(() => {
+				if (requestId === expenseRemainingRequestIdRef.current) setExpenseRemainingLoading(false);
+			});
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [expenseId, editingEntry]);
+
 	// Amount is capped to 2 decimals (mirrors Neto in incomes/expenses).
 	const parsedAmount = roundToTwoDecimals(parseArsToNumber(amount));
 
@@ -547,6 +588,13 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		if (!date) nextErrors.date = true;
 		if (!paymentMethodOptional && !paymentMethodId) nextErrors.paymentMethodId = true;
 		if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) nextErrors.amount = true;
+		else if (
+			supportsExpenseLink &&
+			expenseId &&
+			expenseRemaining !== null &&
+			parsedAmount > expenseRemaining
+		)
+			nextErrors.expenseAmount = true;
 		if (!config.hideParty && !partyOptional && !partyId) nextErrors.partyId = true;
 		if (partyOptional && partyId && !purchaseId) nextErrors.purchaseId = true;
 		if (categoryId === OTHER_ENTITY_OPTION && !categoryOtherName.trim()) nextErrors.category = true;
@@ -773,6 +821,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		setAmount: (value: string) => {
 			setAmount(value);
 			clearError('amount');
+			clearError('expenseAmount');
 		},
 		paymentMethodId,
 		setPaymentMethodId: (value: string) => {
@@ -784,9 +833,14 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		setBankAccountId,
 		supportsExpenseLink,
 		expenseId,
-		setExpenseId,
+		setExpenseId: (value: string) => {
+			setExpenseId(value);
+			clearError('expenseAmount');
+		},
 		expenseOptions,
 		expenseOptionsLoading,
+		expenseRemaining,
+		expenseRemainingLoading,
 		errors,
 		saving,
 		stagedFiles,

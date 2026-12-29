@@ -29,7 +29,7 @@ import {
 	CollectionPaymentEntry,
 	CollectionPaymentFormErrors,
 } from '@/hooks/collection-payment/use-collection-payment-tab';
-import { formatNumber } from '@/utils/formats-money';
+import { formatCurrency, formatCurrencyWithoutSymbol, formatNumber } from '@/utils/formats-money';
 import { EntityCombobox } from '@/components/business/cash-flow/shared/entity-combobox';
 import { CreateWorkModal } from '@/components/business/cash-flow/shared/create-work-modal';
 import { withInactiveSelected } from '@/utils/select-options';
@@ -95,6 +95,8 @@ type CollectionPaymentFormDialogProps = {
 	setExpenseId?: (value: string) => void;
 	expenseOptions?: PartyOption[];
 	expenseOptionsLoading?: boolean;
+	expenseRemaining?: number | null;
+	expenseRemainingLoading?: boolean;
 	// Pagos-only; Cobros never sets this (unified-expenses-payments-single-table.md).
 	attachmentsKind?: 'payment';
 	// Only meaningful when attachmentsKind is set; staged-attachments-on-create.md.
@@ -162,6 +164,8 @@ export function CollectionPaymentFormDialog({
 	setExpenseId,
 	expenseOptions = [],
 	expenseOptionsLoading = false,
+	expenseRemaining = null,
+	expenseRemainingLoading = false,
 	attachmentsKind,
 	stagedFiles = [],
 	onStagedFilesChange,
@@ -425,23 +429,46 @@ export function CollectionPaymentFormDialog({
 					<div className="grid gap-4 sm:grid-cols-2">
 						<div className="space-y-2">
 							<Label htmlFor="cp-amount">Monto</Label>
-							<Input
-								id="cp-amount"
-								type="text"
-								placeholder="0,00"
-								value={amount}
-								onChange={(e) => {
-									const formatted = formatNumber(e.target.value);
-									// Cap to 2 decimals while typing (DB amount is money, no 3rd decimal)
-									const [intPart, decPart] = formatted.split(',');
-									setAmount(
-										decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
-									);
-								}}
-								aria-invalid={!!errors.amount}
-								required
-							/>
+							<div className="flex gap-2">
+								<Input
+									id="cp-amount"
+									type="text"
+									placeholder="0,00"
+									value={amount}
+									onChange={(e) => {
+										const formatted = formatNumber(e.target.value);
+										// Cap to 2 decimals while typing (DB amount is money, no 3rd decimal)
+										const [intPart, decPart] = formatted.split(',');
+										setAmount(
+											decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
+										);
+									}}
+									aria-invalid={!!errors.amount || !!errors.expenseAmount}
+									className="flex-1"
+									required
+								/>
+								{showExpenseLink &&
+									expenseId &&
+									!expenseRemainingLoading &&
+									!!expenseRemaining &&
+									expenseRemaining > 0 && (
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											className="min-h-11 shrink-0 sm:min-h-9"
+											onClick={() => setAmount(formatCurrencyWithoutSymbol(expenseRemaining))}
+										>
+											Restante ({formatCurrency(expenseRemaining)})
+										</Button>
+									)}
+							</div>
 							{errors.amount && <FieldError message="Ingresá un monto mayor a 0" />}
+							{errors.expenseAmount && (
+								<FieldError
+									message={`El monto supera el saldo pendiente del gasto (${formatCurrency(expenseRemaining)}).`}
+								/>
+							)}
 						</div>
 						<div className="space-y-2">
 							<Label htmlFor="cp-payment-method">

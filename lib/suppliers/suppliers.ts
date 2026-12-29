@@ -18,12 +18,11 @@ export type Supplier = {
 	name: string;
 	business_name: string | null;
 	tax_id: string | null;
+	vat_condition: string | null;
+	gross_income_number: string | null;
 	whatsapp: string | null;
 	email: string | null;
 	category: string | null;
-	// Legacy single-location columns. Kept for data continuity and as a display fallback
-	// when `locations` couldn't be loaded (e.g. the supplier_locations migration hasn't run
-	// yet); no longer written to on save. See lib/suppliers/locations.ts.
 	locality: string | null;
 	address: string | null;
 	payment_terms_days: number | null;
@@ -48,6 +47,8 @@ export type SupplierCoreInput = {
 	name: string;
 	business_name: string | null;
 	tax_id: string | null;
+	vat_condition: string | null;
+	gross_income_number: string | null;
 	whatsapp: string | null;
 	email: string | null;
 	category: string | null;
@@ -117,6 +118,8 @@ export async function saveSupplierWithLocations(
 		p_name: supplier.name,
 		p_business_name: supplier.business_name,
 		p_tax_id: supplier.tax_id,
+		p_vat_condition: supplier.vat_condition,
+		p_gross_income_number: supplier.gross_income_number,
 		p_whatsapp: supplier.whatsapp,
 		p_email: supplier.email,
 		p_category: supplier.category,

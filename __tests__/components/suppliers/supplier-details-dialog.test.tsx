@@ -239,6 +239,7 @@ function DialogHarness() {
 			</button>
 			<SupplierDetailsDialog
 				supplierId={3}
+				supplier={null}
 				supplierName="Vidrios SA"
 				supplierPaymentTermsDays={null}
 				open={open}
@@ -439,6 +440,7 @@ describe('SupplierDetailsDialog', () => {
 						</button>
 						<SupplierDetailsDialog
 							supplierId={supplierId}
+							supplier={null}
 							supplierName="Vidrios SA"
 							supplierPaymentTermsDays={null}
 							open={true}
@@ -611,7 +613,7 @@ describe('SupplierDetailsDialog', () => {
 				return pendingCalls === 1 ? page([purchaseA], 1) : page([], 0);
 			});
 			await openNewPaymentForm();
-			fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '5000' } });
+			fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '3000' } });
 
 			fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
 
