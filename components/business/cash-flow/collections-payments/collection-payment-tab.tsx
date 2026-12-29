@@ -258,6 +258,8 @@ export function CollectionPaymentTab({
 				expenseOptionsLoading={state.expenseOptionsLoading}
 				expenseRemaining={state.expenseRemaining}
 				expenseRemainingLoading={state.expenseRemainingLoading}
+				expenseRemainingError={state.expenseRemainingError}
+				onRetryExpenseRemaining={state.retryExpenseRemaining}
 				attachmentsKind={attachmentsKind}
 				stagedFiles={state.stagedFiles}
 				onStagedFilesChange={state.setStagedFiles}

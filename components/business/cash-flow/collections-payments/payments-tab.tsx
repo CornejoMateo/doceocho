@@ -5,7 +5,7 @@ import { usePayments } from '@/hooks/payments/use-payments';
 import { CollectionPaymentTab } from '@/components/business/cash-flow/collections-payments/collection-payment-tab';
 import { CollectionPaymentEntry } from '@/hooks/collection-payment/use-collection-payment-tab';
 import { getExpenseById, type ExpenseWithDetails } from '@/lib/expenses/expenses';
-import { listSuppliers } from '@/lib/suppliers/suppliers';
+import { getSupplierById } from '@/lib/suppliers/suppliers';
 import type { PaymentWithDetails } from '@/lib/payments/payments';
 import type { SupplierExpenseListItem } from '@/lib/suppliers/supplier-expenses';
 import { downloadPaymentOrder } from '@/helpers/payments/download-payment-order';
@@ -87,13 +87,20 @@ export function PaymentsTab({ categoriesConfig }: PaymentsTabProps) {
 		}
 		try {
 			const { data: expense, error: expenseError } = await getExpenseById(entry.expense_id);
-			if (expenseError || !expense?.supplier_id) {
+			if (expenseError) {
+				toast.error('No se pudo cargar la información del pago, reintentá');
+				return;
+			}
+			if (!expense?.supplier_id) {
 				toast.error('No se encontró el proveedor del pago');
 				return;
 			}
-			const { data: suppliers, error: suppliersError } = await listSuppliers();
-			const supplier = suppliers?.find((s) => s.id === expense.supplier_id) ?? null;
-			if (suppliersError || !supplier) {
+			const { data: supplier, error: supplierError } = await getSupplierById(expense.supplier_id);
+			if (supplierError) {
+				toast.error('No se pudo cargar la información del pago, reintentá');
+				return;
+			}
+			if (!supplier) {
 				toast.error('No se encontró el proveedor del pago');
 				return;
 			}

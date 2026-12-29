@@ -666,8 +666,11 @@ export function usePurchasePaymentForms({
 		}
 	};
 
+	// Rounded: balanceArs + a payment amount can land on a float like 300.79999999999995.
 	const remainingPurchaseBalance = activePurchaseForPayment
-		? activePurchaseForPayment.balanceArs + (editingPayment ? editingPayment.amount : 0)
+		? roundToTwoDecimals(
+				activePurchaseForPayment.balanceArs + (editingPayment ? editingPayment.amount : 0)
+			)
 		: 0;
 	const parsedPaymentAmount = parseArsToNumber(paymentAmount);
 	// No "> 0" gate on remainingPurchaseBalance: an already fully-paid purchase (remaining 0) must

@@ -51,33 +51,46 @@ const FIELDS_AFTER_VAT: { name: keyof FormValues; label: string }[] = [
 
 export function CompanySettingsForm({ onSaved }: { onSaved?: () => void }) {
 	const [loading, setLoading] = useState(true);
+	// Separate from the toast: keeps Guardar disabled (and a Reintentar action visible) until a
+	// retry succeeds, so a failed load never lets an empty form overwrite existing company data.
+	const [loadError, setLoadError] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
+	// Bumped by the Reintentar button to re-run the load effect below.
+	const [reloadToken, setReloadToken] = useState(0);
 
 	useEffect(() => {
 		let active = true;
-		// Load the single company_settings row once, on mount.
+		setLoading(true);
+		// Load the single company_settings row (on mount, and again on each retry).
 		getCompanySettings().then(({ data, error }) => {
 			if (!active) return;
 			if (error) {
+				setLoadError(true);
 				toast.error('No se pudieron cargar los datos de la empresa.');
-			} else if (data) {
-				setValues({
-					business_name: data.business_name ?? '',
-					tax_id: data.tax_id ?? '',
-					vat_condition: data.vat_condition ?? NO_VAT_CONDITION,
-					gross_income_number: data.gross_income_number ?? '',
-					address: data.address ?? '',
-					locality: data.locality ?? '',
-					phone: data.phone ?? '',
-				});
+			} else {
+				setLoadError(false);
+				// No row yet is a valid, successful read: keep EMPTY_VALUES and allow creating.
+				if (data) {
+					setValues({
+						business_name: data.business_name ?? '',
+						tax_id: data.tax_id ?? '',
+						vat_condition: data.vat_condition ?? NO_VAT_CONDITION,
+						gross_income_number: data.gross_income_number ?? '',
+						address: data.address ?? '',
+						locality: data.locality ?? '',
+						phone: data.phone ?? '',
+					});
+				}
 			}
 			setLoading(false);
 		});
 		return () => {
 			active = false;
 		};
-	}, []);
+	}, [reloadToken]);
+
+	const handleRetryLoad = () => setReloadToken((t) => t + 1);
 
 	const setField = (name: keyof FormValues, value: string) => {
 		setValues((prev) => ({ ...prev, [name]: value }));
@@ -85,7 +98,7 @@ export function CompanySettingsForm({ onSaved }: { onSaved?: () => void }) {
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (saving) return;
+		if (saving || loadError) return;
 		setSaving(true);
 		try {
 			const { error } = await saveCompanySettings({
@@ -109,6 +122,14 @@ export function CompanySettingsForm({ onSaved }: { onSaved?: () => void }) {
 
 	return (
 		<form onSubmit={handleSubmit} className="space-y-4">
+			{loadError && (
+				<div className="flex items-center justify-between gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+					<span>No se pudieron cargar los datos de la empresa.</span>
+					<Button type="button" variant="outline" size="sm" onClick={handleRetryLoad}>
+						Reintentar
+					</Button>
+				</div>
+			)}
 			{FIELDS_BEFORE_VAT.map(({ name, label }) => (
 				<div key={name} className="space-y-2">
 					<Label htmlFor={`company-${name}`}>{label}</Label>
@@ -155,7 +176,7 @@ export function CompanySettingsForm({ onSaved }: { onSaved?: () => void }) {
 					/>
 				</div>
 			))}
-			<Button type="submit" disabled={saving} className="w-full">
+			<Button type="submit" disabled={saving || loadError} className="w-full">
 				{saving ? 'Guardando...' : 'Guardar'}
 			</Button>
 		</form>

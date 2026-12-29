@@ -289,7 +289,7 @@ export function CollectionPaymentList({
 										</dd>
 									</div>
 								</dl>
-								<div className="flex gap-2 pt-1" {...stopActionsBubbling}>
+								<div className="flex flex-wrap gap-2 pt-1" {...stopActionsBubbling}>
 									{renderActions(entry, true)}
 								</div>
 							</Card>

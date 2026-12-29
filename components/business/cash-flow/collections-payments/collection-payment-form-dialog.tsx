@@ -97,6 +97,8 @@ type CollectionPaymentFormDialogProps = {
 	expenseOptionsLoading?: boolean;
 	expenseRemaining?: number | null;
 	expenseRemainingLoading?: boolean;
+	expenseRemainingError?: boolean;
+	onRetryExpenseRemaining?: () => void;
 	// Pagos-only; Cobros never sets this (unified-expenses-payments-single-table.md).
 	attachmentsKind?: 'payment';
 	// Only meaningful when attachmentsKind is set; staged-attachments-on-create.md.
@@ -166,6 +168,8 @@ export function CollectionPaymentFormDialog({
 	expenseOptionsLoading = false,
 	expenseRemaining = null,
 	expenseRemainingLoading = false,
+	expenseRemainingError = false,
+	onRetryExpenseRemaining,
 	attachmentsKind,
 	stagedFiles = [],
 	onStagedFilesChange,
@@ -233,6 +237,10 @@ export function CollectionPaymentFormDialog({
 		!!editingEntry
 	);
 	const showExpenseLink = supportsExpenseLink;
+	// Blocks submit while the linked expense's balance hasn't resolved yet, so a payment can't
+	// skip the over-balance check during the lookup or after it failed.
+	const expenseBalancePending =
+		supportsExpenseLink && !!expenseId && (expenseRemainingLoading || expenseRemainingError);
 	const expenseComboboxOptions = [
 		{ id: NO_EXPENSE, label: 'Sin gasto' },
 		...expenseOptions.map((expense) => ({ id: expense.id, label: expense.name })),
@@ -413,6 +421,19 @@ export function CollectionPaymentFormDialog({
 								searchPlaceholder="Buscar gasto..."
 								emptyLabel="No se encontraron gastos"
 							/>
+							{expenseId && expenseRemainingError && (
+								<div className="flex items-center justify-between gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs text-destructive">
+									<span>No se pudo cargar el saldo del gasto.</span>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={onRetryExpenseRemaining}
+									>
+										Reintentar
+									</Button>
+								</div>
+							)}
 						</div>
 					)}
 
@@ -464,6 +485,9 @@ export function CollectionPaymentFormDialog({
 									)}
 							</div>
 							{errors.amount && <FieldError message="Ingresá un monto mayor a 0" />}
+							{errors.expensePending && (
+								<FieldError message="Esperá a que cargue el saldo del gasto antes de guardar." />
+							)}
 							{errors.expenseAmount && (
 								<FieldError
 									message={`El monto supera el saldo pendiente del gasto (${formatCurrency(expenseRemaining)}).`}
@@ -525,7 +549,7 @@ export function CollectionPaymentFormDialog({
 					)}
 
 					<div className="flex gap-2">
-						<Button type="submit" disabled={saving} className="flex-1">
+						<Button type="submit" disabled={saving || expenseBalancePending} className="flex-1">
 							{saving ? 'Guardando...' : editingEntry ? 'Actualizar' : 'Crear'}
 						</Button>
 						<Button

@@ -88,7 +88,16 @@ export type LinkedEntityExclude = { purchaseId: number; amount: number };
 
 export type CollectionPaymentFormErrors = Partial<
 	Record<
-		'date' | 'partyId' | 'purchaseId' | 'paymentMethodId' | 'amount' | 'category' | 'expenseAmount',
+		| 'date'
+		| 'partyId'
+		| 'purchaseId'
+		| 'paymentMethodId'
+		| 'amount'
+		| 'category'
+		| 'expenseAmount'
+		// Blocks submit while the linked expense's remaining balance is loading or failed to load,
+		// distinct from expenseAmount (which means the balance loaded fine but was exceeded).
+		| 'expensePending',
 		boolean
 	>
 >;
@@ -178,7 +187,11 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 	// Remaining balance of the selected expense (Restante shortcut + exceeds-balance validation).
 	const [expenseRemaining, setExpenseRemaining] = useState<number | null>(null);
 	const [expenseRemainingLoading, setExpenseRemainingLoading] = useState(false);
+	// True only when the lookup itself failed; distinct from "no expense selected" (also null).
+	const [expenseRemainingError, setExpenseRemainingError] = useState(false);
 	const expenseRemainingRequestIdRef = useRef(0);
+	// Bumped by the dialog's Reintentar action to re-run the balance fetch below.
+	const [expenseRemainingRetryTick, setExpenseRemainingRetryTick] = useState(0);
 
 	const activeCategories = useMemo(() => categories.filter((c) => c.is_active), [categories]);
 	const activePaymentMethods = useMemo(
@@ -422,27 +435,41 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 			expenseRemainingRequestIdRef.current += 1;
 			setExpenseRemaining(null);
 			setExpenseRemainingLoading(false);
+			setExpenseRemainingError(false);
 			return;
 		}
 		const requestId = ++expenseRemainingRequestIdRef.current;
 		const excludePaymentId =
 			editingEntry?.expense_id === Number(expenseId) ? editingEntry.id : undefined;
+		// Reset immediately: ties the shown balance to the just-selected expense id instead of
+		// leaving the previous expense's balance visible (and validatable against) while this loads.
+		setExpenseRemaining(null);
+		setExpenseRemainingError(false);
 		setExpenseRemainingLoading(true);
 		void config
 			.getExpenseRemaining(Number(expenseId), excludePaymentId)
 			.then(({ data, error }) => {
 				if (requestId !== expenseRemainingRequestIdRef.current) return;
-				setExpenseRemaining(error ? null : (data ?? null));
+				if (error) {
+					setExpenseRemaining(null);
+					setExpenseRemainingError(true);
+				} else {
+					setExpenseRemaining(data ?? null);
+					setExpenseRemainingError(false);
+				}
 			})
 			.catch(() => {
 				if (requestId !== expenseRemainingRequestIdRef.current) return;
 				setExpenseRemaining(null);
+				setExpenseRemainingError(true);
 			})
 			.finally(() => {
 				if (requestId === expenseRemainingRequestIdRef.current) setExpenseRemainingLoading(false);
 			});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [expenseId, editingEntry]);
+	}, [expenseId, editingEntry, expenseRemainingRetryTick]);
+
+	const retryExpenseRemaining = () => setExpenseRemainingRetryTick((t) => t + 1);
 
 	// Amount is capped to 2 decimals (mirrors Neto in incomes/expenses).
 	const parsedAmount = roundToTwoDecimals(parseArsToNumber(amount));
@@ -588,6 +615,10 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		if (!date) nextErrors.date = true;
 		if (!paymentMethodOptional && !paymentMethodId) nextErrors.paymentMethodId = true;
 		if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) nextErrors.amount = true;
+		// Blocks submit while the linked expense's balance is loading or failed to load, so a
+		// payment can't skip the over-balance check just because the lookup hasn't resolved yet.
+		else if (supportsExpenseLink && expenseId && (expenseRemainingLoading || expenseRemainingError))
+			nextErrors.expensePending = true;
 		else if (
 			supportsExpenseLink &&
 			expenseId &&
@@ -841,6 +872,8 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		expenseOptionsLoading,
 		expenseRemaining,
 		expenseRemainingLoading,
+		expenseRemainingError,
+		retryExpenseRemaining,
 		errors,
 		saving,
 		stagedFiles,
