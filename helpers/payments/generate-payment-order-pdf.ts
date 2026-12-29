@@ -5,6 +5,7 @@ import type { Supplier } from '@/lib/suppliers/suppliers';
 import type { CompanySettings } from '@/lib/company-settings/company-settings';
 import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 import { formatDateOnly } from '@/utils/format-date';
+import { abbreviateVoucherType } from '@/helpers/shared/abbreviate-voucher-type';
 
 export const MARGIN = 14;
 export const PAGE_RIGHT = 196; // 210mm A4 width - 14mm right margin
@@ -250,7 +251,7 @@ export function buildPaymentOrderDoc(
 	doc.setFont('helvetica', 'normal');
 	doc.setTextColor(30);
 	doc.text(purchase?.voucher_number ?? '', colDoc, y);
-	doc.text(purchase?.voucher_type_name ?? '', colClase, y);
+	doc.text(abbreviateVoucherType(purchase?.voucher_type_name), colClase, y);
 	doc.text(formatDateDots(purchase?.date ?? payment.date), colFecha, y);
 	doc.text(formatAmount(payment.amount), colImporte, y, { align: 'right' });
 	doc.text('ARS', colMoneda, y);

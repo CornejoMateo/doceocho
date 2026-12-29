@@ -159,7 +159,7 @@ describe('AddPaymentFromExpenseDialog', () => {
 		expect(screen.getByTestId('dialog-description-max-length')).toHaveTextContent('2000');
 	});
 
-	it('prefills receipt_number with the next Pagos correlative instead of the expense voucher number', async () => {
+	it("prefills receipt_number with the next Pagos correlative, padded to 10 digits regardless of the previous number's digit count", async () => {
 		(getPagosLastReceiptNumbers as jest.Mock).mockResolvedValue({
 			data: ['0001-00000099'],
 			error: null,
@@ -167,7 +167,7 @@ describe('AddPaymentFromExpenseDialog', () => {
 		render(<AddPaymentFromExpenseDialog expense={mockExpense()} onClose={jest.fn()} />);
 
 		await waitFor(() =>
-			expect(screen.getByTestId('dialog-receipt-number')).toHaveTextContent('0001-00000100')
+			expect(screen.getByTestId('dialog-receipt-number')).toHaveTextContent('0001-0000000100')
 		);
 	});
 

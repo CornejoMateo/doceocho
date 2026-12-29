@@ -337,6 +337,7 @@ export function CollectionPaymentFormDialog({
 								searchPlaceholder={`Buscar ${linkedLabel.toLowerCase()}...`}
 								emptyLabel={`Sin ${linkedLabel.toLowerCase()}s para este ${partyLabel.toLowerCase()}`}
 								invalid={!!errors.purchaseId}
+								disabled={purchasesLoading}
 							/>
 							{errors.purchaseId && (
 								<FieldError message={`Elegí una ${linkedLabel.toLowerCase()}`} />
@@ -431,6 +432,7 @@ export function CollectionPaymentFormDialog({
 								}
 								searchPlaceholder={`Buscar ${expenseLinkWord}...`}
 								emptyLabel={`No se encontraron ${expenseLinkWord}s`}
+								disabled={expenseOptionsLoading}
 							/>
 							{expenseId && expenseRemainingError && (
 								<div className="flex items-center justify-between gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs text-destructive">
@@ -461,7 +463,7 @@ export function CollectionPaymentFormDialog({
 					<div className="grid gap-4 sm:grid-cols-2">
 						<div className="space-y-2">
 							<Label htmlFor="cp-amount">Monto</Label>
-							<div className="flex gap-2">
+							<div className="flex flex-col gap-2">
 								<Input
 									id="cp-amount"
 									type="text"
@@ -475,8 +477,8 @@ export function CollectionPaymentFormDialog({
 											decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
 										);
 									}}
-									aria-invalid={!!errors.amount || !!errors.expenseAmount}
-									className="flex-1"
+									aria-invalid={!!errors.amount || !!errors.amountMax || !!errors.expenseAmount}
+									className="w-full"
 									required
 								/>
 								{showExpenseLink &&
@@ -488,7 +490,7 @@ export function CollectionPaymentFormDialog({
 											type="button"
 											variant="outline"
 											size="sm"
-											className="min-h-11 shrink-0 sm:min-h-9"
+											className="min-h-11 w-full sm:min-h-9 sm:w-auto sm:self-start"
 											onClick={() => setAmount(formatCurrencyWithoutSymbol(expenseRemaining))}
 										>
 											Restante ({formatCurrency(expenseRemaining)})
@@ -496,6 +498,9 @@ export function CollectionPaymentFormDialog({
 									)}
 							</div>
 							{errors.amount && <FieldError message="Ingresá un monto mayor a 0" />}
+							{errors.amountMax && (
+								<FieldError message="El monto no puede superar $ 99.999.999,99" />
+							)}
 							{errors.expensePending && (
 								<FieldError
 									message={`Esperá a que cargue el saldo del ${expenseLinkWord} antes de guardar.`}

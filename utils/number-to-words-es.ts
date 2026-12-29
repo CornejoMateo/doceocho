@@ -79,14 +79,22 @@ function apocopeUno(phrase: string): string {
 	return phrase;
 }
 
-// 0 to 999.999.999.
+// 0 to 999.999.999.999 (no "billón": AR usage keeps "mil millones" for the 10^9 group).
 function convertInteger(n: number): string {
 	if (n === 0) return 'cero';
-	const millions = Math.floor(n / 1_000_000);
-	const thousands = Math.floor((n % 1_000_000) / 1000);
+	const milesDeMillones = Math.floor(n / 1_000_000_000) % 1000;
+	const millions = Math.floor(n / 1_000_000) % 1000;
+	const thousands = Math.floor(n / 1000) % 1000;
 	const rest = n % 1000;
 
 	const parts: string[] = [];
+	if (milesDeMillones > 0) {
+		parts.push(
+			milesDeMillones === 1
+				? 'mil millones'
+				: `${apocopeUno(convertGroup(milesDeMillones))} mil millones`
+		);
+	}
 	if (millions > 0) {
 		parts.push(millions === 1 ? 'un millón' : `${apocopeUno(convertGroup(millions))} millones`);
 	}
@@ -97,10 +105,29 @@ function convertInteger(n: number): string {
 	return parts.join(' ');
 }
 
+// Rounds to the cents Intl.NumberFormat would display with 2 decimals (es-AR), matching
+// formatAmount's rounding exactly. Plain Math.round(amount * 100) can disagree for borderline
+// values (e.g. 1.005 -> 100 via float drift, while the formatted "1,01" implies 101).
+function roundToDisplayedCents(amount: number): number {
+	const formatted = new Intl.NumberFormat('es-AR', {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	}).format(Math.abs(amount));
+	const [intPart, fracPart] = formatted.replace(/\./g, '').split(',');
+	return parseInt(intPart, 10) * 100 + parseInt(fracPart, 10);
+}
+
+// Largest amount convertInteger can spell out: 999.999.999.999,99.
+const MAX_WORDS_CENTS = 99_999_999_999_999;
+const WORDS_FALLBACK = 'Importe no disponible en palabras';
+
 // Spells out an ARS amount in Spanish words, e.g. 463669.87 -> "cuatrocientos sesenta y tres mil
-// seiscientos sesenta y nueve con 87/100".
+// seiscientos sesenta y nueve con 87/100". Never throws: NaN/Infinity/out-of-range amounts fall
+// back to a safe placeholder instead.
 export function amountToWordsEs(amount: number): string {
-	const totalCents = Math.round(Math.abs(amount) * 100);
+	if (!Number.isFinite(amount)) return WORDS_FALLBACK;
+	const totalCents = roundToDisplayedCents(amount);
+	if (totalCents > MAX_WORDS_CENTS) return WORDS_FALLBACK;
 	const integerPart = Math.floor(totalCents / 100);
 	const centsPart = totalCents % 100;
 	const sign = amount < 0 ? 'menos ' : '';

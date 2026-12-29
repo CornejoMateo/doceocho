@@ -1,8 +1,9 @@
 import jsPDF from 'jspdf';
 import type { CollectionWithDetails } from '@/lib/collections/collections';
 import type { CompanySettings } from '@/lib/company-settings/company-settings';
-import { formatDateOnly } from '@/utils/format-date';
+import { formatDateOnly, getLocalDate } from '@/utils/format-date';
 import { amountToWordsEs } from '@/utils/number-to-words-es';
+import { abbreviateVoucherType } from '@/helpers/shared/abbreviate-voucher-type';
 import {
 	MARGIN,
 	PAGE_RIGHT,
@@ -48,6 +49,30 @@ function formatMoney(amount: number | null | undefined): string {
 	return `$ ${formatAmount(amount)}`;
 }
 
+// Fits `text` within `maxWidth` mm: shrinks the current font down to `minFontSize` first, then
+// truncates with an ellipsis if it still overflows. Leaves the doc's font size at whatever size
+// ended up fitting, so the caller can draw right after calling this.
+function fitText(
+	doc: jsPDF,
+	text: string,
+	maxWidth: number,
+	startFontSize: number,
+	minFontSize: number
+): string {
+	let fontSize = startFontSize;
+	doc.setFontSize(fontSize);
+	while (doc.getTextWidth(text) > maxWidth && fontSize > minFontSize) {
+		fontSize -= 0.5;
+		doc.setFontSize(fontSize);
+	}
+	if (doc.getTextWidth(text) <= maxWidth) return text;
+	let truncated = text;
+	while (truncated.length > 1 && doc.getTextWidth(`${truncated}…`) > maxWidth) {
+		truncated = truncated.slice(0, -1);
+	}
+	return `${truncated}…`;
+}
+
 // Builds the collection receipt document (sync, logo already resolved) so it can be unit-rendered outside the browser.
 export function buildCollectionReceiptDoc(
 	{ collection, clientName, invoice, company }: GenerateCollectionReceiptPDFArgs,
@@ -57,8 +82,32 @@ export function buildCollectionReceiptDoc(
 	const fullWidth = PAGE_RIGHT - MARGIN;
 
 	// Header box: logo + issuer (left), "no es factura" stamp (center), RECIBO/Nº/Fecha (right).
+	// Height grows with the issuer's wrapped address/phone/email so long values never overflow it.
 	const headerY = 12;
-	const headerH = 32;
+	const issuerX = MARGIN + 24;
+	const issuerMaxW = 58;
+
+	const companyName = company?.business_name?.trim() || 'Doceocho';
+	doc.setFont('helvetica', 'bolditalic');
+	doc.setTextColor(30);
+	const fittedCompanyName = fitText(doc, companyName, issuerMaxW, 10, 6);
+	const companyNameFontSize = doc.getFontSize();
+
+	doc.setFont('helvetica', 'normal');
+	doc.setFontSize(8);
+	const issuerRawLines = [
+		company?.address ? `Dirección: ${company.address}` : '',
+		company?.phone ? `Teléfono: ${company.phone}` : '',
+		company?.email ? `Email: ${company.email}` : '',
+	].filter((line) => line !== '');
+	const issuerLineH = 4.5;
+	// Measured with the same font/size used to draw them below, so the wrap count is accurate.
+	const issuerWrapped = issuerRawLines.map(
+		(line) => doc.splitTextToSize(line, issuerMaxW) as string[]
+	);
+	const issuerContentH = issuerWrapped.reduce((sum, lines) => sum + lines.length * issuerLineH, 0);
+	const headerH = Math.max(32, 11 + issuerContentH + 2);
+
 	doc.setDrawColor(BORDER_COLOR);
 	doc.rect(MARGIN, headerY, fullWidth, headerH);
 
@@ -73,23 +122,16 @@ export function buildCollectionReceiptDoc(
 		doc.addImage(logoDataUrl, 'PNG', logoX - padX, logoY - padY, logoW, logoH);
 	}
 
-	const issuerX = MARGIN + 24;
-	const companyName = company?.business_name?.trim() || 'Doceocho';
-	doc.setFontSize(10);
 	doc.setFont('helvetica', 'bolditalic');
-	doc.setTextColor(30);
-	doc.text(companyName, issuerX, headerY + 6);
+	doc.setFontSize(companyNameFontSize);
+	doc.text(fittedCompanyName, issuerX, headerY + 6);
+
 	doc.setFont('helvetica', 'normal');
 	doc.setFontSize(8);
-	const issuerLines = [
-		company?.address ? `Dirección: ${company.address}` : '',
-		company?.phone ? `Teléfono: ${company.phone}` : '',
-		company?.email ? `Email: ${company.email}` : '',
-	].filter((line) => line !== '');
 	let issuerY = headerY + 11;
-	for (const line of issuerLines) {
-		doc.text(line, issuerX, issuerY, { maxWidth: 58 });
-		issuerY += 4.5;
+	for (const lines of issuerWrapped) {
+		doc.text(lines, issuerX, issuerY);
+		issuerY += lines.length * issuerLineH;
 	}
 
 	// "Documento No Válido como Factura" stamp box, centered column.
@@ -183,7 +225,7 @@ export function buildCollectionReceiptDoc(
 	const row = invoice
 		? {
 				fecha: formatDateOnly(invoice.date),
-				tipo: invoice.type ?? '',
+				tipo: abbreviateVoucherType(invoice.type),
 				numero: invoice.number ?? '',
 				impTotal: invoice.total,
 			}
@@ -197,8 +239,14 @@ export function buildCollectionReceiptDoc(
 	doc.setFont('helvetica', 'normal');
 	const dataTextY = tableY + headerRowH + 4.5;
 	doc.text(row.fecha, centerIn(col0, col1), dataTextY, { align: 'center' });
-	doc.text(row.tipo, centerIn(col1, col2), dataTextY, { align: 'center' });
-	doc.text(row.numero, centerIn(col2, col3), dataTextY, { align: 'center' });
+	// Tipo/Número: shrink to fit their column width, then ellipsis, so they never cross cell borders.
+	const cellPadding = 2;
+	const fittedTipo = fitText(doc, row.tipo, col2 - col1 - cellPadding, 8, 6);
+	doc.text(fittedTipo, centerIn(col1, col2), dataTextY, { align: 'center' });
+	doc.setFontSize(8);
+	const fittedNumero = fitText(doc, row.numero, col3 - col2 - cellPadding, 8, 6);
+	doc.text(fittedNumero, centerIn(col2, col3), dataTextY, { align: 'center' });
+	doc.setFontSize(8);
 	doc.text(formatMoney(row.impTotal), centerIn(col3, col4), dataTextY, { align: 'center' });
 	doc.text(formatMoney(collection.amount), centerIn(col4, col5), dataTextY, { align: 'center' });
 
@@ -288,7 +336,7 @@ export function buildCollectionReceiptDoc(
 	const footerDateY = 288;
 	doc.setFontSize(8);
 	doc.setTextColor(100);
-	doc.text(formatDateOnly(new Date().toISOString().slice(0, 10)), MARGIN, footerDateY);
+	doc.text(formatDateOnly(getLocalDate()), MARGIN, footerDateY);
 	doc.setDrawColor(BORDER_COLOR);
 	doc.setLineWidth(0.5);
 	doc.line(MARGIN, footerDateY + 2, PAGE_RIGHT, footerDateY + 2);
