@@ -17,6 +17,18 @@ create table public.company_settings (
   constraint company_settings_phone_length_check check (phone is null or char_length(phone) <= 200)
 ) TABLESPACE pg_default;
 
+ALTER TABLE public.company_settings ADD COLUMN IF NOT EXISTS email text null;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'company_settings_email_length_check'
+  ) THEN
+    ALTER TABLE public.company_settings
+      ADD CONSTRAINT company_settings_email_length_check CHECK (email IS NULL OR char_length(email) <= 200);
+  END IF;
+END $$;
+
 ------ RLS ------
 
 ALTER TABLE public.company_settings ENABLE ROW LEVEL SECURITY;

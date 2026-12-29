@@ -71,6 +71,8 @@ export type PartyOption = {
 	keywords?: string[];
 	isSettled?: boolean;
 	paymentTermsDays?: number | null;
+	// Only set by Collections' loadAccounts, to auto-select the account's work; Pagos' purchases never set it.
+	work_id?: number | null;
 };
 
 // Normalized shape shared by incomes and expenses; party_* is client/supplier depending on kind.

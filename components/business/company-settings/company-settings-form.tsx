@@ -25,6 +25,7 @@ type FormValues = {
 	address: string;
 	locality: string;
 	phone: string;
+	email: string;
 };
 
 const EMPTY_VALUES: FormValues = {
@@ -35,6 +36,7 @@ const EMPTY_VALUES: FormValues = {
 	address: '',
 	locality: '',
 	phone: '',
+	email: '',
 };
 
 const FIELDS_BEFORE_VAT: { name: keyof FormValues; label: string }[] = [
@@ -42,11 +44,12 @@ const FIELDS_BEFORE_VAT: { name: keyof FormValues; label: string }[] = [
 	{ name: 'tax_id', label: 'CUIT' },
 ];
 
-const FIELDS_AFTER_VAT: { name: keyof FormValues; label: string }[] = [
+const FIELDS_AFTER_VAT: { name: keyof FormValues; label: string; type?: string }[] = [
 	{ name: 'gross_income_number', label: 'N° de Ingresos Brutos' },
 	{ name: 'address', label: 'Domicilio' },
 	{ name: 'locality', label: 'Localidad' },
 	{ name: 'phone', label: 'Teléfono' },
+	{ name: 'email', label: 'Email', type: 'email' },
 ];
 
 export function CompanySettingsForm({ onSaved }: { onSaved?: () => void }) {
@@ -80,6 +83,7 @@ export function CompanySettingsForm({ onSaved }: { onSaved?: () => void }) {
 						address: data.address ?? '',
 						locality: data.locality ?? '',
 						phone: data.phone ?? '',
+						email: data.email ?? '',
 					});
 				}
 			}
@@ -165,11 +169,12 @@ export function CompanySettingsForm({ onSaved }: { onSaved?: () => void }) {
 					</SelectContent>
 				</Select>
 			</div>
-			{FIELDS_AFTER_VAT.map(({ name, label }) => (
+			{FIELDS_AFTER_VAT.map(({ name, label, type }) => (
 				<div key={name} className="space-y-2">
 					<Label htmlFor={`company-${name}`}>{label}</Label>
 					<Input
 						id={`company-${name}`}
+						type={type ?? 'text'}
 						maxLength={MAX_LENGTH}
 						value={values[name]}
 						onChange={(e) => setField(name, e.target.value)}
