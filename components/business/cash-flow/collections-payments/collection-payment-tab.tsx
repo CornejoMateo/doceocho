@@ -36,6 +36,9 @@ type CollectionPaymentTabProps = {
 	categoriesConfig: React.ReactNode;
 	attachmentsKind?: 'payment';
 	exportFilenameBase?: string;
+	onDownloadDocument?: (entry: CollectionPaymentEntry) => void;
+	downloadLabel?: string;
+	canDownloadDocument?: (entry: CollectionPaymentEntry) => boolean;
 };
 
 // Generic orchestrator shared by Collections and Payments
@@ -49,6 +52,9 @@ export function CollectionPaymentTab({
 	categoriesConfig,
 	attachmentsKind,
 	exportFilenameBase = 'export',
+	onDownloadDocument,
+	downloadLabel,
+	canDownloadDocument,
 }: CollectionPaymentTabProps) {
 	const [entryForDetailsId, setEntryForDetailsId] = useState<number | null>(null);
 	const entryForDetails =
@@ -102,7 +108,7 @@ export function CollectionPaymentTab({
 				{ label: 'Medio de pago', value: entryForDetails.payment_method_name || '-' },
 				{ label: 'Cuenta bancaria', value: entryForDetails.bank_account_name || '-' },
 				...(entryForDetails.expense_id && entryForDetails.expense_label
-					? [{ label: 'Gasto', value: entryForDetails.expense_label }]
+					? [{ label: state.expenseLinkLabel, value: entryForDetails.expense_label }]
 					: []),
 			]
 		: [];
@@ -168,6 +174,9 @@ export function CollectionPaymentTab({
 						onEdit={state.handleEdit}
 						onAskDelete={handleAskDelete}
 						onRowClick={(entry) => setEntryForDetailsId(entry.id)}
+						onDownloadDocument={onDownloadDocument}
+						downloadLabel={downloadLabel}
+						canDownloadDocument={canDownloadDocument}
 						pageResetKey={[
 							state.year,
 							state.dateFrom,
@@ -243,10 +252,15 @@ export function CollectionPaymentTab({
 				purchasesLoading={state.purchasesLoading}
 				descriptionMaxLength={state.descriptionMaxLength}
 				supportsExpenseLink={state.supportsExpenseLink}
+				expenseLinkLabel={state.expenseLinkLabel}
 				expenseId={state.expenseId}
 				setExpenseId={state.setExpenseId}
 				expenseOptions={state.expenseOptions}
 				expenseOptionsLoading={state.expenseOptionsLoading}
+				expenseRemaining={state.expenseRemaining}
+				expenseRemainingLoading={state.expenseRemainingLoading}
+				expenseRemainingError={state.expenseRemainingError}
+				onRetryExpenseRemaining={state.retryExpenseRemaining}
 				attachmentsKind={attachmentsKind}
 				stagedFiles={state.stagedFiles}
 				onStagedFilesChange={state.setStagedFiles}
@@ -289,6 +303,14 @@ export function CollectionPaymentTab({
 							}
 						: undefined
 				}
+				onDownloadDocument={
+					entryForDetails &&
+					onDownloadDocument &&
+					(!canDownloadDocument || canDownloadDocument(entryForDetails))
+						? () => onDownloadDocument(entryForDetails)
+						: undefined
+				}
+				downloadLabel={downloadLabel}
 				deleteConfirm={
 					entryForDetails
 						? {

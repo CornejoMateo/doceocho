@@ -2,10 +2,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ExpensesTab } from '@/components/business/cash-flow/incomes-expenses/expenses-tab';
 import { useExpenses } from '@/hooks/expenses/use-expenses';
 import type { IncomeExpenseEntry } from '@/hooks/income-expense/use-income-expense-tab';
-import { listPayments, createPayment } from '@/lib/payments/payments';
+import { listPayments, createPayment, getExpensePaidTotal } from '@/lib/payments/payments';
 import { getPagosLastReceiptNumbers } from '@/lib/collection-payment/receipt-numbers';
 import { uploadFilePayment } from '@/lib/payments/files-payments';
-import { listExpenses } from '@/lib/expenses/expenses';
+import { listExpenses, getExpenseById } from '@/lib/expenses/expenses';
 import { listCategories } from '@/lib/categories/categories';
 import { listWorks } from '@/lib/works/works';
 import { listPaymentMethods } from '@/lib/payment-methods/payment-methods';
@@ -22,6 +22,7 @@ jest.mock('@/lib/payments/payments', () => ({
 	createPayment: jest.fn(),
 	updatePayment: jest.fn(),
 	deletePayment: jest.fn(),
+	getExpensePaidTotal: jest.fn(),
 }));
 jest.mock('@/lib/collection-payment/receipt-numbers', () => ({
 	getCobrosLastReceiptNumbers: jest.fn(),
@@ -32,6 +33,7 @@ jest.mock('@/lib/payments/files-payments', () => ({
 }));
 jest.mock('@/lib/expenses/expenses', () => ({
 	listExpenses: jest.fn(),
+	getExpenseById: jest.fn(),
 }));
 jest.mock('@/lib/categories/categories', () => ({
 	listCategories: jest.fn(),
@@ -162,6 +164,10 @@ describe('ExpensesTab', () => {
 		(createPayment as jest.Mock).mockResolvedValue({ data: { id: 55 }, error: null });
 		(uploadFilePayment as jest.Mock).mockResolvedValue({ data: { id: 1 }, error: null });
 		(getPagosLastReceiptNumbers as jest.Mock).mockResolvedValue({ data: [], error: null });
+		// Backs useCollectionPaymentTab's expense-remaining-balance lookup, triggered once the
+		// dialog opens prefilled with an expense_id; unmocked, it would error and block submit.
+		(getExpenseById as jest.Mock).mockResolvedValue({ data: mockStubExpenseEntry(), error: null });
+		(getExpensePaidTotal as jest.Mock).mockResolvedValue({ data: 0, error: null });
 	});
 
 	it('wires useExpenses state and expense-specific labels into IncomeExpenseTab', () => {

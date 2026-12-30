@@ -113,6 +113,31 @@ export async function listIncomes(params: {
 	return { data: data ? data.map(mapRow) : null, error: null };
 }
 
+export async function getIncomeById(
+	id: number
+): Promise<{ data: IncomeWithDetails | null; error: any }> {
+	const supabase = getSupabaseClient();
+	const { data, error } = await supabase.from(TABLE).select(SELECT).eq('id', id).maybeSingle();
+	if (error) return { data: null, error };
+	return { data: data ? mapRow(data) : null, error: null };
+}
+
+// All of a client's incomes, unscoped by year (the cobro→factura picker needs the full history,
+// not just the current year), ordered newest first. Mirrors getBalancesByClientId/listPurchasesSuppliers.
+export async function listIncomesByClientId(
+	clientId: number
+): Promise<{ data: IncomeWithDetails[] | null; error: any }> {
+	const supabase = getSupabaseClient();
+	const { data, error } = await supabase
+		.from(TABLE)
+		.select(SELECT)
+		.eq('client_id', clientId)
+		.order('date', { ascending: false })
+		.order('id', { ascending: false });
+	if (error) return { data: null, error };
+	return { data: (data ?? []).map(mapRow), error: null };
+}
+
 function normalizeInput(input: IncomeInput) {
 	return {
 		...input,

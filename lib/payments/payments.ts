@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
+import { normalizeMoney } from '@/utils/formats-money';
 
 export type Payment = {
 	id: number;
@@ -134,6 +135,21 @@ export async function deletePayment(id: number): Promise<{ error: any; orphanedP
 	}
 
 	return { error: null, ...(orphanedPaths.length > 0 ? { orphanedPaths } : {}) };
+}
+
+// Sum of a single expense's payments (may span several years, unlike listPayments' year window);
+// excludePaymentId lets an edit compute the total without counting itself.
+export async function getExpensePaidTotal(
+	expenseId: number,
+	excludePaymentId?: number
+): Promise<{ data: number | null; error: any }> {
+	const supabase = getSupabaseClient();
+	let query = supabase.from(TABLE).select('amount').eq('expense_id', expenseId);
+	if (excludePaymentId) query = query.neq('id', excludePaymentId);
+	const { data, error } = await query;
+	if (error) return { data: null, error };
+	const total = (data ?? []).reduce((sum, row: any) => sum + Number(row.amount), 0);
+	return { data: normalizeMoney(total), error: null };
 }
 
 export async function listPaymentsByExpenseIds(

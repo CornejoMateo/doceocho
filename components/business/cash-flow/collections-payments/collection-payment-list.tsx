@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Edit, Trash2 } from 'lucide-react';
+import { Edit, FileDown, Trash2 } from 'lucide-react';
 import { CollectionPaymentEntry } from '@/hooks/collection-payment/use-collection-payment-tab';
 import { usePaginatedRows } from '@/hooks/use-paginated-rows';
 import { PaginationControls } from '@/components/ui/pagination-controls';
@@ -30,6 +30,10 @@ type CollectionPaymentListProps = {
 	pageResetKey?: string;
 	// Opens the row detail dialog (summary + edit/delete, attachments gallery for Pagos only).
 	onRowClick?: (entry: CollectionPaymentEntry) => void;
+	// Renders a download button (before Editar) when provided.
+	onDownloadDocument?: (entry: CollectionPaymentEntry) => void;
+	downloadLabel?: string;
+	canDownloadDocument?: (entry: CollectionPaymentEntry) => boolean;
 };
 
 const ROW_HINT = 'Ver detalle y archivos';
@@ -44,6 +48,9 @@ export function CollectionPaymentList({
 	onAskDelete,
 	pageResetKey = '',
 	onRowClick,
+	onDownloadDocument,
+	downloadLabel = 'Descargar',
+	canDownloadDocument = () => true,
 }: CollectionPaymentListProps) {
 	const { paginatedData, currentPage, totalPages, totalItems, setPage } = usePaginatedRows(
 		entries,
@@ -92,6 +99,19 @@ export function CollectionPaymentList({
 		const buttonClass = withLabel ? 'flex-1 gap-2' : '';
 		return (
 			<>
+				{onDownloadDocument && canDownloadDocument(entry) && (
+					<Button
+						variant={withLabel ? 'outline' : 'ghost'}
+						size={size}
+						aria-label={downloadLabel}
+						title={downloadLabel}
+						className={buttonClass}
+						onClick={() => onDownloadDocument(entry)}
+					>
+						<FileDown className="h-4 w-4" />
+						{withLabel && downloadLabel}
+					</Button>
+				)}
 				<EditOnly edit="cash-flow">
 					<Button
 						variant={withLabel ? 'outline' : 'ghost'}
@@ -269,7 +289,7 @@ export function CollectionPaymentList({
 										</dd>
 									</div>
 								</dl>
-								<div className="flex gap-2 pt-1" {...stopActionsBubbling}>
+								<div className="flex flex-wrap gap-2 pt-1" {...stopActionsBubbling}>
 									{renderActions(entry, true)}
 								</div>
 							</Card>

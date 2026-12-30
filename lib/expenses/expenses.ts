@@ -100,6 +100,15 @@ export async function listExpenses(params: {
 	return { data: data ? data.map(mapRow) : null, error: null };
 }
 
+export async function getExpenseById(
+	id: number
+): Promise<{ data: ExpenseWithDetails | null; error: any }> {
+	const supabase = getSupabaseClient();
+	const { data, error } = await supabase.from(TABLE).select(SELECT).eq('id', id).maybeSingle();
+	if (error) return { data: null, error };
+	return { data: data ? mapRow(data) : null, error: null };
+}
+
 function normalizeInput(input: ExpenseInput) {
 	return {
 		...input,

@@ -12,12 +12,12 @@ import {
 export async function getNextCobrosReceiptNumber(): Promise<string | null> {
 	const { data, error } = await getCobrosLastReceiptNumbers();
 	if (error) return null;
-	return getNextReceiptNumber(data ?? []);
+	return getNextReceiptNumber(data ?? [], { sequenceDigits: 8 });
 }
 
 // Pagos: public.payments has its own correlative series, same "last 50" lookup.
 export async function getNextPagosReceiptNumber(): Promise<string | null> {
 	const { data, error } = await getPagosLastReceiptNumbers();
 	if (error) return null;
-	return getNextReceiptNumber(data ?? []);
+	return getNextReceiptNumber(data ?? [], { sequenceDigits: 10 });
 }

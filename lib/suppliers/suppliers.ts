@@ -18,12 +18,11 @@ export type Supplier = {
 	name: string;
 	business_name: string | null;
 	tax_id: string | null;
+	vat_condition: string | null;
+	gross_income_number: string | null;
 	whatsapp: string | null;
 	email: string | null;
 	category: string | null;
-	// Legacy single-location columns. Kept for data continuity and as a display fallback
-	// when `locations` couldn't be loaded (e.g. the supplier_locations migration hasn't run
-	// yet); no longer written to on save. See lib/suppliers/locations.ts.
 	locality: string | null;
 	address: string | null;
 	payment_terms_days: number | null;
@@ -48,6 +47,8 @@ export type SupplierCoreInput = {
 	name: string;
 	business_name: string | null;
 	tax_id: string | null;
+	vat_condition: string | null;
+	gross_income_number: string | null;
 	whatsapp: string | null;
 	email: string | null;
 	category: string | null;
@@ -99,6 +100,35 @@ export async function listSuppliers(): Promise<{ data: Supplier[] | null; error:
 	};
 }
 
+// Same select/mapping as listSuppliers, scoped to a single id (used to resolve a payment's
+// supplier without paging through listSuppliers' 1000-row cap). null data (no error) means the
+// supplier id doesn't exist (e.g. deleted); callers treat that as "not found".
+export async function getSupplierById(id: number): Promise<{ data: Supplier | null; error: any }> {
+	const supabase = getSupabaseClient();
+	const { data, error } = await supabase
+		.from(TABLE)
+		.select('*, supplier_locations(*)')
+		.eq('id', id)
+		.order('id', { referencedTable: 'supplier_locations', ascending: true })
+		.maybeSingle();
+
+	if (error) {
+		if (!isMissingSupplierLocationsRelationError(error)) {
+			return { data: null, error };
+		}
+		const fallback = await supabase.from(TABLE).select('*').eq('id', id).maybeSingle();
+		if (fallback.error) return { data: null, error: fallback.error };
+		return {
+			data: fallback.data ? { ...fallback.data, locations: null } : null,
+			error: null,
+		};
+	}
+
+	if (!data) return { data: null, error: null };
+	const { supplier_locations, ...supplier } = data as any;
+	return { data: { ...supplier, locations: supplier_locations ?? [] }, error: null };
+}
+
 // Atomically creates (p_id null) or updates a supplier together with its full set of locations
 // (old locations are replaced, never merged). Avoids duplicating the supplier on a retry: there's
 // a single round trip, so a network failure can't leave a supplier created without its locations.
@@ -117,6 +147,8 @@ export async function saveSupplierWithLocations(
 		p_name: supplier.name,
 		p_business_name: supplier.business_name,
 		p_tax_id: supplier.tax_id,
+		p_vat_condition: supplier.vat_condition,
+		p_gross_income_number: supplier.gross_income_number,
 		p_whatsapp: supplier.whatsapp,
 		p_email: supplier.email,
 		p_category: supplier.category,

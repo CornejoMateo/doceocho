@@ -8,6 +8,8 @@ const supplier = {
 	name: 'Vidrios SA',
 	business_name: null,
 	tax_id: null,
+	vat_condition: null,
+	gross_income_number: null,
 	whatsapp: null,
 	email: null,
 	category: null,

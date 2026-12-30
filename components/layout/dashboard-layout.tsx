@@ -26,6 +26,7 @@ import {
 	DropdownMenu,
 	DropdownMenuTrigger,
 	DropdownMenuContent,
+	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { usePushNotifications } from '@/hooks/push/use-push-notifications';
@@ -202,7 +203,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 								onClick={() => setUsersDialogOpen(true)}
 							>
 								<Settings className="h-4 w-4" />
-								Configurar usuarios
+								Configuración y usuarios
 							</Button>
 						)}
 					</div>
