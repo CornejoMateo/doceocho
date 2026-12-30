@@ -66,6 +66,7 @@ const baseProps = {
 	onNewPayment: () => {},
 	onEditPayment: () => {},
 	onDeletePayment: () => {},
+	onDownloadPaymentOrder: () => {},
 	onPurchaseCountChange: () => {},
 	onPaymentCountChange: () => {},
 };

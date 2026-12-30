@@ -58,6 +58,7 @@ interface PurchaseCardProps {
 	onNewPayment: () => void;
 	onEditPayment: (payment: PaymentWithDetails) => void;
 	onDeletePayment: (payment: PaymentWithDetails) => void;
+	onDownloadPaymentOrder: (payment: PaymentWithDetails) => void;
 	onPurchaseCountChange: (count: number) => void;
 	onPaymentCountChange: (paymentId: number, count: number) => void;
 }
@@ -81,6 +82,7 @@ export function PurchaseCard({
 	onNewPayment,
 	onEditPayment,
 	onDeletePayment,
+	onDownloadPaymentOrder,
 	onPurchaseCountChange,
 	onPaymentCountChange,
 }: PurchaseCardProps) {
@@ -262,6 +264,7 @@ export function PurchaseCard({
 										preloadedFiles={paymentFilesByPaymentId.get(payment.id)}
 										onEdit={() => onEditPayment(payment)}
 										onDelete={() => onDeletePayment(payment)}
+										onDownloadOrder={() => onDownloadPaymentOrder(payment)}
 										onCountChange={(count) => onPaymentCountChange(payment.id, count)}
 									/>
 								))}

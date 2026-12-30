@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { EditOnly } from '@/components/permissions/edit-scope';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +11,7 @@ import {
 	DialogTitle,
 } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Edit, Trash2, Wallet, X } from 'lucide-react';
+import { Edit, FileDown, Trash2, Wallet, X } from 'lucide-react';
 import { AttachmentsGallery } from '@/components/business/shared/attachments/attachments-gallery';
 
 export type EntityAttachmentsSummaryRow = { label: string; value: React.ReactNode };
@@ -38,6 +39,9 @@ interface EntityAttachmentsDialogProps {
 	onAddPayment?: () => void;
 	onDeleteClick?: () => void;
 	deleteConfirm?: EntityAttachmentsDeleteConfirm;
+	// Available to read-only users too (not gated by EditOnly), rendered on its own row below.
+	onDownloadDocument?: () => void | Promise<void>;
+	downloadLabel?: string;
 }
 
 export function EntityAttachmentsDialog({
@@ -51,8 +55,24 @@ export function EntityAttachmentsDialog({
 	onAddPayment,
 	onDeleteClick,
 	deleteConfirm,
+	onDownloadDocument,
+	downloadLabel = 'Descargar',
 }: EntityAttachmentsDialogProps) {
 	const hasActions = !!(onEdit || onAddPayment || onDeleteClick);
+	const [downloading, setDownloading] = useState(false);
+
+	const handleDownload = async () => {
+		if (!onDownloadDocument) return;
+		const result = onDownloadDocument();
+		if (result instanceof Promise) {
+			setDownloading(true);
+			try {
+				await result;
+			} finally {
+				setDownloading(false);
+			}
+		}
+	};
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -124,6 +144,20 @@ export function EntityAttachmentsDialog({
 								</Button>
 							</EditOnly>
 						)}
+					</div>
+				)}
+
+				{onDownloadDocument && (
+					<div className="pt-1">
+						<Button
+							variant="outline"
+							className="w-full gap-2"
+							onClick={handleDownload}
+							disabled={downloading}
+						>
+							<FileDown className="h-4 w-4" />
+							{downloadLabel}
+						</Button>
 					</div>
 				)}
 

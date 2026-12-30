@@ -7,7 +7,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Edit, MoreVertical, Trash2 } from 'lucide-react';
+import { Edit, FileDown, MoreVertical, Trash2 } from 'lucide-react';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
 import { pluralFiles } from '@/helpers/attachments/attachments';
@@ -27,6 +27,7 @@ interface PaymentRowProps {
 	preloadedFiles?: FilePayment[];
 	onEdit: () => void;
 	onDelete: () => void;
+	onDownloadOrder: () => void;
 	onCountChange: (count: number) => void;
 }
 
@@ -39,6 +40,7 @@ export function PaymentRow({
 	preloadedFiles,
 	onEdit,
 	onDelete,
+	onDownloadOrder,
 	onCountChange,
 }: PaymentRowProps) {
 	const deleteRafRef = useRef<number | null>(null);
@@ -83,20 +85,33 @@ export function PaymentRow({
 							</p>
 						)}
 					</div>
-					<EditOnly edit="cash-flow">
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
-									aria-label="Más acciones del pago"
-								>
-									<MoreVertical className="h-4 w-4" />
-								</Button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end">
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+								aria-label="Más acciones del pago"
+							>
+								<MoreVertical className="h-4 w-4" />
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="end">
+							<DropdownMenuItem
+								aria-label="Descargar orden de pago"
+								className="min-h-11 sm:min-h-9"
+								onSelect={onDownloadOrder}
+							>
+								<FileDown className="h-4 w-4" />
+								Descargar orden de pago
+							</DropdownMenuItem>
+							<EditOnly edit="cash-flow">
+								<div
+									role="separator"
+									aria-orientation="horizontal"
+									className="bg-border -mx-1 my-1 h-px"
+								/>
 								<DropdownMenuItem
 									aria-label="Editar pago"
 									className="min-h-11 sm:min-h-9"
@@ -116,9 +131,9 @@ export function PaymentRow({
 									<Trash2 className="h-4 w-4" />
 									Eliminar
 								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					</EditOnly>
+							</EditOnly>
+						</DropdownMenuContent>
+					</DropdownMenu>
 				</div>
 				<AttachmentsGallery
 					kind="payment"

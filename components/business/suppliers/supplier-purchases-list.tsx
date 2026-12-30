@@ -42,6 +42,7 @@ interface SupplierPurchasesListProps {
 	onNewPayment: (purchase: SupplierExpenseListItem) => void;
 	onEditPayment: (purchase: SupplierExpenseListItem, payment: PaymentWithDetails) => void;
 	onDeletePayment: (purchase: SupplierExpenseListItem, payment: PaymentWithDetails) => void;
+	onDownloadPaymentOrder: (purchase: SupplierExpenseListItem, payment: PaymentWithDetails) => void;
 	onPurchaseCountChange: (purchaseId: number, count: number) => void;
 	onPaymentCountChange: (paymentId: number, count: number) => void;
 }
@@ -71,6 +72,7 @@ export function SupplierPurchasesList({
 	onNewPayment,
 	onEditPayment,
 	onDeletePayment,
+	onDownloadPaymentOrder,
 	onPurchaseCountChange,
 	onPaymentCountChange,
 }: SupplierPurchasesListProps) {
@@ -111,6 +113,7 @@ export function SupplierPurchasesList({
 					onNewPayment={() => onNewPayment(purchase)}
 					onEditPayment={(payment) => onEditPayment(purchase, payment)}
 					onDeletePayment={(payment) => onDeletePayment(purchase, payment)}
+					onDownloadPaymentOrder={(payment) => onDownloadPaymentOrder(purchase, payment)}
 					onPurchaseCountChange={(count) => onPurchaseCountChange(purchase.id, count)}
 					onPaymentCountChange={onPaymentCountChange}
 				/>

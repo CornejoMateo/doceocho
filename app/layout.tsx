@@ -13,6 +13,7 @@ import { ThemeProvider } from '@/components/provider/theme-provider';
 import { ChatUnreadProvider } from '@/components/provider/chat-unread-provider';
 import { UsersProvider } from '@/components/provider/users-provider';
 import { Toaster } from '@/components/ui/toaster';
+import { Toaster as SonnerToaster } from '@/components/ui/sonner';
 import { ServiceWorkerRegister } from '@/components/service-worker-register';
 
 export const metadata: Metadata = {
@@ -59,6 +60,7 @@ export default function RootLayout({
 						</UsersProvider>
 					</AuthProvider>
 					<Toaster />
+					<SonnerToaster />
 					<Analytics />
 					<ServiceWorkerRegister />
 				</ThemeProvider>

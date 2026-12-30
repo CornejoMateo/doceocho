@@ -423,7 +423,7 @@ describe('useCollections', () => {
 
 			const res = await result.current.loadAccounts(3);
 
-			expect(res.data).toEqual([{ id: 9, name: 'Cuenta #9' }]);
+			expect(res.data).toEqual([{ id: 9, name: 'Cuenta #9', work_id: null }]);
 		});
 
 		it('passes errors through', async () => {

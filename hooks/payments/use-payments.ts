@@ -9,11 +9,12 @@ import {
 	PaymentWithDetails,
 	createPayment,
 	deletePayment,
+	getExpensePaidTotal,
 	listPayments,
 	updatePayment,
 } from '@/lib/payments/payments';
-import { listExpenses } from '@/lib/expenses/expenses';
-import { formatCurrency } from '@/utils/formats-money';
+import { getExpenseById, listExpenses } from '@/lib/expenses/expenses';
+import { formatCurrency, roundToTwoDecimals } from '@/utils/formats-money';
 import { formatDateOnly } from '@/utils/format-date';
 import { getNextPagosReceiptNumber } from '@/helpers/collection-payment/next-receipt-number';
 
@@ -114,6 +115,18 @@ export function usePayments() {
 				})),
 				error: null,
 			};
+		},
+
+		// Remaining = expense.total_amount - sum of its payments (excluding the one being edited).
+		getExpenseRemaining: async (expenseId, excludePaymentId) => {
+			const [{ data: expense, error: expenseError }, { data: paidTotal, error: paidError }] =
+				await Promise.all([
+					getExpenseById(expenseId),
+					getExpensePaidTotal(expenseId, excludePaymentId),
+				]);
+			if (expenseError || !expense) return { data: null, error: expenseError };
+			if (paidError) return { data: null, error: paidError };
+			return { data: roundToTwoDecimals(expense.total_amount - (paidTotal ?? 0)), error: null };
 		},
 
 		labels: {

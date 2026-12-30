@@ -30,7 +30,11 @@ import { PaymentForm } from '@/components/business/suppliers/payment-form';
 import { DeletePurchaseDialog } from '@/components/business/suppliers/delete-purchase-dialog';
 import { DeletePaymentDialog } from '@/components/business/suppliers/delete-payment-dialog';
 import type { Work } from '@/lib/works/works';
+import type { Supplier } from '@/lib/suppliers/suppliers';
+import type { SupplierExpenseListItem } from '@/lib/suppliers/supplier-expenses';
+import type { PaymentWithDetails } from '@/lib/payments/payments';
 import { TwoLineName } from '@/components/ui/two-line-name';
+import { downloadPaymentOrder } from '@/helpers/payments/download-payment-order';
 
 export { purchaseStatus };
 export type { PurchaseStatus };
@@ -39,6 +43,7 @@ type TabValue = 'pending' | 'paid';
 
 interface SupplierDetailsDialogProps {
 	supplierId: number | null;
+	supplier: Supplier | null;
 	supplierName: string;
 	supplierSecondaryName?: string | null;
 	supplierPaymentTermsDays: number | null;
@@ -49,6 +54,7 @@ interface SupplierDetailsDialogProps {
 
 export function SupplierDetailsDialog({
 	supplierId,
+	supplier,
 	supplierName,
 	supplierSecondaryName,
 	supplierPaymentTermsDays,
@@ -150,6 +156,15 @@ export function SupplierDetailsDialog({
 		});
 	};
 
+	// Delegates to the shared helper once a supplier is loaded.
+	const handleDownloadPaymentOrder = async (
+		purchase: SupplierExpenseListItem,
+		payment: PaymentWithDetails
+	) => {
+		if (!supplier) return;
+		await downloadPaymentOrder({ payment, purchase, supplier });
+	};
+
 	const clearFilters = () => {
 		setFilterFrom('');
 		setFilterTo('');
@@ -204,6 +219,7 @@ export function SupplierDetailsDialog({
 			onDeletePayment={(purchase, payment) =>
 				deleteConfirmations.setPaymentToDelete({ payment, purchase })
 			}
+			onDownloadPaymentOrder={handleDownloadPaymentOrder}
 			onPurchaseCountChange={tab.setFileCount}
 			onPaymentCountChange={purchasePayments.setPaymentFileCount}
 		/>

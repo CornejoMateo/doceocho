@@ -44,6 +44,7 @@ describe('PaymentRow', () => {
 				fileCount={0}
 				onEdit={() => {}}
 				onDelete={() => {}}
+				onDownloadOrder={() => {}}
 				onCountChange={() => {}}
 			/>
 		);
@@ -61,6 +62,7 @@ describe('PaymentRow', () => {
 				fileCount={0}
 				onEdit={() => {}}
 				onDelete={() => {}}
+				onDownloadOrder={() => {}}
 				onCountChange={() => {}}
 			/>
 		);
@@ -85,6 +87,7 @@ describe('PaymentRow', () => {
 				fileCount={0}
 				onEdit={() => {}}
 				onDelete={() => {}}
+				onDownloadOrder={() => {}}
 				onCountChange={() => {}}
 			/>
 		);
@@ -102,6 +105,7 @@ describe('PaymentRow', () => {
 				fileCount={0}
 				onEdit={() => {}}
 				onDelete={() => {}}
+				onDownloadOrder={() => {}}
 				onCountChange={() => {}}
 			/>
 		);

@@ -901,7 +901,7 @@ describe('useCollectionPaymentTab', () => {
 
 			act(() => result.current.setYear(2020));
 
-			await waitFor(() => expect(config.listExpenseOptions).toHaveBeenCalledWith(2020));
+			await waitFor(() => expect(config.listExpenseOptions).toHaveBeenCalledWith(2020, null));
 		});
 
 		it('handleAdd with a prefill sets amount, work, description, payment method, bank account, receipt number and expense', async () => {

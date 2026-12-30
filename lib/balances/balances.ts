@@ -26,6 +26,7 @@ export type BalanceWithBudget = Balance & {
 			id: number;
 			work_id?: number | null;
 			work: {
+				id?: number;
 				address: string;
 				locality: string;
 				name?: string | null;
@@ -131,6 +132,7 @@ export async function getBalancesByClientId(
 					id,
 					work_id,
 					work:works (
+						id,
 						address,
 						locality,
 						name

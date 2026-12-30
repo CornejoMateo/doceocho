@@ -27,6 +27,8 @@ const input: SupplierInput = {
 	name: 'Vidrios SA',
 	business_name: 'Vidrios SA',
 	tax_id: '30712345678',
+	vat_condition: null,
+	gross_income_number: null,
 	whatsapp: null,
 	email: null,
 	category: null,

@@ -3,6 +3,7 @@ import { BankAccount } from '@/lib/cash-flow/cash-flow';
 import { getLocalDate } from '@/utils/format-date';
 import { fetchAllPages } from '@/lib/suppliers/pagination';
 import { getClientDisplayName, getClientSecondaryName } from '@/lib/clients/display-name';
+import { normalizeMoney } from '@/utils/formats-money';
 
 export type BalanceTransaction = {
 	id: number;
@@ -17,6 +18,8 @@ export type BalanceTransaction = {
 	work_id?: number | null;
 	receipt_number?: string | null;
 	category_id?: number | null;
+	// Links a client cobro to the income (factura) it's collecting against; general collections never set this.
+	income_id?: number | null;
 };
 
 export type BalanceTransactionWithBankAccount = BalanceTransaction & {
@@ -33,14 +36,27 @@ export type BalanceTransactionWithDetails = BalanceTransaction & {
 	category_name: string | null;
 	payment_method_name: string | null;
 	bank_account_name: string | null;
+	// Linked income (factura), when income_id is set.
+	income_date: string | null;
+	income_voucher_number: string | null;
+	income_voucher_type_name: string | null;
+	income_total_amount: number | null;
 };
 
 const TABLE = 'balance_transactions';
 const SELECT_WITH_DETAILS =
-	'*, balances(client_id, clients(name, last_name, business_name)), works(name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank)';
+	'*, balances(client_id, clients(name, last_name, business_name)), works(name), cash_flow_categories(name), payment_methods(name), bank_accounts(name, bank), incomes(date, voucher_number, total_amount, voucher_types(name))';
 
 function mapRowWithDetails(row: any): BalanceTransactionWithDetails {
-	const { balances, works, cash_flow_categories, payment_methods, bank_accounts, ...rest } = row;
+	const {
+		balances,
+		works,
+		cash_flow_categories,
+		payment_methods,
+		bank_accounts,
+		incomes,
+		...rest
+	} = row;
 	const client = balances?.clients;
 	return {
 		...rest,
@@ -53,6 +69,10 @@ function mapRowWithDetails(row: any): BalanceTransactionWithDetails {
 		category_name: cash_flow_categories?.name ?? null,
 		payment_method_name: payment_methods?.name ?? null,
 		bank_account_name: bank_accounts ? `${bank_accounts.bank} - ${bank_accounts.name}` : null,
+		income_date: incomes?.date ?? null,
+		income_voucher_number: incomes?.voucher_number ?? null,
+		income_voucher_type_name: incomes?.voucher_types?.name ?? null,
+		income_total_amount: incomes?.total_amount ?? null,
 	};
 }
 
@@ -248,5 +268,42 @@ export async function getTotalsByBalanceIds(balanceIds: number[]): Promise<{
 		totals[id].totalAmount += Number((t as any).amount) || 0;
 	}
 
+	return { data: totals, error: null };
+}
+
+// Sum of a single income's linked cobros (balance_transactions.income_id); excludeTransactionId
+// lets an edit compute the total without counting its own amount. Mirrors getExpensePaidTotal
+// in lib/payments/payments.ts, but lives here (not lib/incomes) since balance_transactions is
+// the table doing the summing, same as payments.ts owns the sum over its own expense_id column.
+export async function getIncomeCollectedTotal(
+	incomeId: number,
+	excludeTransactionId?: number
+): Promise<{ data: number | null; error: any }> {
+	const supabase = getSupabaseClient();
+	let query = supabase.from(TABLE).select('amount').eq('income_id', incomeId);
+	if (excludeTransactionId) query = query.neq('id', excludeTransactionId);
+	const { data, error } = await query;
+	if (error) return { data: null, error };
+	const total = (data ?? []).reduce((sum, row: any) => sum + Number(row.amount), 0);
+	return { data: normalizeMoney(total), error: null };
+}
+
+// Bulk variant for the income picker list (avoids N+1 when showing "Saldo" per option).
+export async function getIncomeCollectedTotals(
+	incomeIds: number[]
+): Promise<{ data: Record<number, number> | null; error: any }> {
+	if (!incomeIds.length) return { data: {}, error: null };
+	const supabase = getSupabaseClient();
+	const { data, error } = await supabase
+		.from(TABLE)
+		.select('income_id, amount')
+		.in('income_id', incomeIds);
+	if (error) return { data: null, error };
+	const totals: Record<number, number> = {};
+	for (const row of data ?? []) {
+		const id = Number((row as any).income_id || '');
+		if (!id) continue;
+		totals[id] = normalizeMoney((totals[id] ?? 0) + (Number((row as any).amount) || 0));
+	}
 	return { data: totals, error: null };
 }

@@ -26,6 +26,9 @@ import { withInactiveSelected } from '@/utils/select-options';
 import { getNextCobrosReceiptNumber } from '@/helpers/collection-payment/next-receipt-number';
 import { getReceiptNumberDuplicateMessage } from '@/helpers/collection-payment/receipt-number-duplicate-error';
 
+// Same cap as the cash-flow Cobros/Pagos form (use-collection-payment-tab.ts).
+const MAX_TRANSACTION_AMOUNT = 99999999.99;
+
 export function useTransactionCrud(
 	balance: BalanceWithBudget | null,
 	isOpen: boolean,
@@ -229,6 +232,15 @@ export function useTransactionCrud(
 
 	const handleAddTransaction = async () => {
 		if (!balance || isSavingTransaction) return;
+
+		if (parseArsToNumber(transactionAmount) > MAX_TRANSACTION_AMOUNT) {
+			toast({
+				variant: 'destructive',
+				title: 'Error',
+				description: 'El monto no puede superar $ 99.999.999,99',
+			});
+			return;
+		}
 
 		const beforeType = summary.type;
 
@@ -435,6 +447,15 @@ export function useTransactionCrud(
 
 	const handleUpdateTransaction = async () => {
 		if (!balance || !editingTransaction || isSavingTransaction) return;
+
+		if (parseArsToNumber(transactionAmount) > MAX_TRANSACTION_AMOUNT) {
+			toast({
+				variant: 'destructive',
+				title: 'Error',
+				description: 'El monto no puede superar $ 99.999.999,99',
+			});
+			return;
+		}
 
 		const beforeType = summary.type;
 
