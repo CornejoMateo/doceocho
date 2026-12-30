@@ -91,6 +91,8 @@ type CollectionPaymentFormDialogProps = {
 	descriptionMaxLength?: number;
 	linkedLabel?: string;
 	supportsExpenseLink?: boolean;
+	// "Gasto" for Pagos (default), "Ingreso (factura)" for Cobros.
+	expenseLinkLabel?: string;
 	expenseId?: string;
 	setExpenseId?: (value: string) => void;
 	expenseOptions?: PartyOption[];
@@ -162,6 +164,7 @@ export function CollectionPaymentFormDialog({
 	descriptionMaxLength = 300,
 	linkedLabel = 'Compra',
 	supportsExpenseLink = false,
+	expenseLinkLabel = 'Gasto',
 	expenseId = '',
 	setExpenseId,
 	expenseOptions = [],
@@ -236,13 +239,17 @@ export function CollectionPaymentFormDialog({
 		bankAccountId,
 		!!editingEntry
 	);
-	const showExpenseLink = supportsExpenseLink;
+	// Pagos (partyOptional false here, hideParty): always available. Cobros (partyOptional true):
+	// only once a client is selected — general cobros never get this field.
+	const showExpenseLink = supportsExpenseLink && (!partyOptional || !!partyId);
+	// First word only ("Ingreso" out of "Ingreso (factura)") for the lowercase grammar below.
+	const expenseLinkWord = expenseLinkLabel.split(' ')[0].toLowerCase();
 	// Blocks submit while the linked expense's balance hasn't resolved yet, so a payment can't
 	// skip the over-balance check during the lookup or after it failed.
 	const expenseBalancePending =
 		supportsExpenseLink && !!expenseId && (expenseRemainingLoading || expenseRemainingError);
 	const expenseComboboxOptions = [
-		{ id: NO_EXPENSE, label: 'Sin gasto' },
+		{ id: NO_EXPENSE, label: `Sin ${expenseLinkWord}` },
 		...expenseOptions.map((expense) => ({ id: expense.id, label: expense.name })),
 	];
 
@@ -330,6 +337,7 @@ export function CollectionPaymentFormDialog({
 								searchPlaceholder={`Buscar ${linkedLabel.toLowerCase()}...`}
 								emptyLabel={`Sin ${linkedLabel.toLowerCase()}s para este ${partyLabel.toLowerCase()}`}
 								invalid={!!errors.purchaseId}
+								disabled={purchasesLoading}
 							/>
 							{errors.purchaseId && (
 								<FieldError message={`Elegí una ${linkedLabel.toLowerCase()}`} />
@@ -411,19 +419,24 @@ export function CollectionPaymentFormDialog({
 
 					{showExpenseLink && (
 						<div className="space-y-2">
-							<Label htmlFor="cp-expense">Gasto (opcional)</Label>
+							<Label htmlFor="cp-expense">{expenseLinkLabel} (opcional)</Label>
 							<EntityCombobox
 								id="cp-expense"
 								value={expenseId || String(NO_EXPENSE)}
 								onValueChange={(v) => setExpenseId?.(v === String(NO_EXPENSE) ? '' : v)}
 								options={expenseComboboxOptions}
-								placeholder={expenseOptionsLoading ? 'Cargando gastos...' : 'Selecciona un gasto'}
-								searchPlaceholder="Buscar gasto..."
-								emptyLabel="No se encontraron gastos"
+								placeholder={
+									expenseOptionsLoading
+										? `Cargando ${expenseLinkWord}s...`
+										: `Selecciona un ${expenseLinkWord}`
+								}
+								searchPlaceholder={`Buscar ${expenseLinkWord}...`}
+								emptyLabel={`No se encontraron ${expenseLinkWord}s`}
+								disabled={expenseOptionsLoading}
 							/>
 							{expenseId && expenseRemainingError && (
 								<div className="flex items-center justify-between gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs text-destructive">
-									<span>No se pudo cargar el saldo del gasto.</span>
+									<span>No se pudo cargar el saldo del {expenseLinkWord}.</span>
 									<Button
 										type="button"
 										variant="outline"
@@ -450,7 +463,7 @@ export function CollectionPaymentFormDialog({
 					<div className="grid gap-4 sm:grid-cols-2">
 						<div className="space-y-2">
 							<Label htmlFor="cp-amount">Monto</Label>
-							<div className="flex gap-2">
+							<div className="flex flex-col gap-2">
 								<Input
 									id="cp-amount"
 									type="text"
@@ -464,8 +477,8 @@ export function CollectionPaymentFormDialog({
 											decPart !== undefined ? `${intPart},${decPart.slice(0, 2)}` : formatted
 										);
 									}}
-									aria-invalid={!!errors.amount || !!errors.expenseAmount}
-									className="flex-1"
+									aria-invalid={!!errors.amount || !!errors.amountMax || !!errors.expenseAmount}
+									className="w-full"
 									required
 								/>
 								{showExpenseLink &&
@@ -477,7 +490,7 @@ export function CollectionPaymentFormDialog({
 											type="button"
 											variant="outline"
 											size="sm"
-											className="min-h-11 shrink-0 sm:min-h-9"
+											className="min-h-11 w-full sm:min-h-9 sm:w-auto sm:self-start"
 											onClick={() => setAmount(formatCurrencyWithoutSymbol(expenseRemaining))}
 										>
 											Restante ({formatCurrency(expenseRemaining)})
@@ -485,12 +498,17 @@ export function CollectionPaymentFormDialog({
 									)}
 							</div>
 							{errors.amount && <FieldError message="Ingresá un monto mayor a 0" />}
+							{errors.amountMax && (
+								<FieldError message="El monto no puede superar $ 99.999.999,99" />
+							)}
 							{errors.expensePending && (
-								<FieldError message="Esperá a que cargue el saldo del gasto antes de guardar." />
+								<FieldError
+									message={`Esperá a que cargue el saldo del ${expenseLinkWord} antes de guardar.`}
+								/>
 							)}
 							{errors.expenseAmount && (
 								<FieldError
-									message={`El monto supera el saldo pendiente del gasto (${formatCurrency(expenseRemaining)}).`}
+									message={`El monto supera el saldo pendiente del ${expenseLinkWord} (${formatCurrency(expenseRemaining)}).`}
 								/>
 							)}
 						</div>

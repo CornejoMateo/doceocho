@@ -86,6 +86,9 @@ export type EntryPrefill = {
 
 export type LinkedEntityExclude = { purchaseId: number; amount: number };
 
+// Shared by Cobros and Pagos (this hook is shared between both).
+const MAX_AMOUNT = 99999999.99;
+
 export type CollectionPaymentFormErrors = Partial<
 	Record<
 		| 'date'
@@ -93,6 +96,7 @@ export type CollectionPaymentFormErrors = Partial<
 		| 'purchaseId'
 		| 'paymentMethodId'
 		| 'amount'
+		| 'amountMax'
 		| 'category'
 		| 'expenseAmount'
 		// Blocks submit while the linked expense's remaining balance is loading or failed to load,
@@ -117,12 +121,22 @@ type UseCollectionPaymentTabConfig = {
 	partyOptional?: boolean;
 	paymentMethodOptional?: boolean;
 	hideParty?: boolean;
-	listExpenseOptions?: (year: number) => Promise<{ data: PartyOption[] | null; error: any }>;
-	// Pagos-only (gated by listExpenseOptions being set): expense.total_amount minus its payments so far.
+	// partyId is the currently selected party in the form (number, or null when none/cleared).
+	// Pagos' adapter ignores it (its options are year-scoped only, not party-scoped); Collections'
+	// adapter uses it to scope the list to the selected client's incomes.
+	listExpenseOptions?: (
+		year: number,
+		partyId: number | null
+	) => Promise<{ data: PartyOption[] | null; error: any }>;
+	// Gated by listExpenseOptions being set: linked entity's total_amount minus its linked rows so far.
+	// (expense.total_amount - payments for Pagos; income.total_amount - cobros for Cobros).
 	getExpenseRemaining?: (
 		expenseId: number,
 		excludePaymentId?: number
 	) => Promise<{ data: number | null; error: any }>;
+	// Label for the link field ("Gasto" for Pagos, "Ingreso (factura)" for Cobros). Also used,
+	// lowercased on its first word, for the field's placeholder/empty/loading/error copy.
+	expenseLinkLabel?: string;
 	loadPurchases?: (
 		partyId: number,
 		exclude?: LinkedEntityExclude
@@ -180,9 +194,19 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 	const [expenseOptions, setExpenseOptions] = useState<PartyOption[]>([]);
 	const [expenseOptionsLoading, setExpenseOptionsLoading] = useState(false);
 	const supportsExpenseLink = !!config.listExpenseOptions;
-	// Options pinned by a prefill/edit (possibly outside the fetched year); kept for the hook's
-	// lifetime so a fetch that resolves later never drops the currently selected expense.
-	const pinnedExpenseOptionsRef = useRef<Map<number, PartyOption>>(new Map());
+	// Options pinned by the current add/edit session's own linked option (possibly outside the
+	// fetched year), tagged with the client it belongs to (null when there's no client scope, e.g.
+	// Pagos). Cleared at the start of every handleAdd/handleEdit so a previous session's pin never
+	// leaks into a later one; kept across a fetch so a response that resolves later never drops the
+	// currently selected expense -- but only while partyId still matches the pin's own client.
+	const pinnedExpenseOptionsRef = useRef<
+		Map<number, { option: PartyOption; partyId: number | null }>
+	>(new Map());
+	// Pinned options still valid for targetPartyId (its own scope, or no scope at all).
+	const pinnedExpenseOptionsForScope = (targetPartyId: number | null) =>
+		Array.from(pinnedExpenseOptionsRef.current.values())
+			.filter((p) => p.partyId === targetPartyId)
+			.map((p) => p.option);
 	const expenseOptionsRequestIdRef = useRef(0);
 	// Remaining balance of the selected expense (Restante shortcut + exceeds-balance validation).
 	const [expenseRemaining, setExpenseRemaining] = useState<number | null>(null);
@@ -259,19 +283,19 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		setBankAccounts(data ?? []);
 	};
 
-	const fetchExpenseOptions = async (targetYear: number) => {
+	const fetchExpenseOptions = async (targetYear: number, targetPartyId: number | null) => {
 		if (!config.listExpenseOptions) return;
 		const requestId = ++expenseOptionsRequestIdRef.current;
 		setExpenseOptionsLoading(true);
 		try {
-			const { data, error } = await config.listExpenseOptions(targetYear);
+			const { data, error } = await config.listExpenseOptions(targetYear, targetPartyId);
 			if (requestId !== expenseOptionsRequestIdRef.current) return;
 			if (error) return;
 			const fetched = data ?? [];
-			// Merge, never replace: keep pinned (prefill/edit) options missing from this year's
-			// fetch; the fetched label wins when the same id appears in both.
+			// Merge, never replace: keep this session's own pinned option (if it's still in scope)
+			// missing from this fetch; the fetched label wins when the same id appears in both.
 			const fetchedIds = new Set(fetched.map((o) => o.id));
-			const stillPinned = Array.from(pinnedExpenseOptionsRef.current.values()).filter(
+			const stillPinned = pinnedExpenseOptionsForScope(targetPartyId).filter(
 				(o) => !fetchedIds.has(o.id)
 			);
 			setExpenseOptions([...fetched, ...stillPinned]);
@@ -290,7 +314,6 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 
 	useEffect(() => {
 		void fetchEntries(year);
-		void fetchExpenseOptions(year);
 	}, [year]);
 
 	// Filters (applied in-memory over the fetched list)
@@ -380,8 +403,8 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 	const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
 	const partyOptional = !!config.partyOptional;
 
-	const ensureExpenseOption = (id: number, label: string) => {
-		pinnedExpenseOptionsRef.current.set(id, { id, name: label });
+	const ensureExpenseOption = (id: number, label: string, scopePartyId: number | null) => {
+		pinnedExpenseOptionsRef.current.set(id, { option: { id, name: label }, partyId: scopePartyId });
 		setExpenseOptions((prev) =>
 			prev.some((o) => o.id === id) ? prev : [...prev, { id, name: label }]
 		);
@@ -391,11 +414,25 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
 	};
 
+	// Separate from the entries fetch above: Collections' income options are scoped to the
+	// currently selected client (partyId), not just the year, so this re-runs on partyId changes
+	// too, without re-fetching the (unrelated, expensive) full entries list. Pagos' partyId never
+	// changes (hideParty), so this still only ever fires on year change there, same as before.
+	useEffect(() => {
+		const targetPartyId = partyId ? Number(partyId) : null;
+		// Drop the previous scope's options immediately -- never leave a client's options visible
+		// while the new scope loads or if that fetch fails -- but keep this session's own pin if
+		// it's still in scope, so it doesn't flicker away while the fetch is in flight.
+		setExpenseOptions(pinnedExpenseOptionsForScope(targetPartyId));
+		void fetchExpenseOptions(year, targetPartyId);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [year, partyId]);
+
 	// Linked-entity picker options for the currently selected party (purchases for Payments, balances for Collections).
 	const [purchaseId, setPurchaseId] = useState('');
 	const [purchases, setPurchases] = useState<PartyOption[]>([]);
 	const [purchasesLoading, setPurchasesLoading] = useState(false);
-	// Avoids clearing a just-prefilled purchaseId (handleEdit) when its effect reacts to the partyId change.
+	// Avoids clearing a just-prefilled purchaseId/expenseId (handleEdit) when its effect reacts to the partyId change.
 	const skipPurchaseResetRef = useRef(false);
 
 	const loadLinkedOptions = config.loadPurchases ?? config.loadAccounts;
@@ -404,12 +441,21 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		if (!partyOptional || !loadLinkedOptions) return;
 		if (!partyId) {
 			setPurchases([]);
-			if (!skipPurchaseResetRef.current) setPurchaseId('');
+			if (!skipPurchaseResetRef.current) {
+				setPurchaseId('');
+				if (supportsExpenseLink) setExpenseId('');
+			}
 			skipPurchaseResetRef.current = false;
 			return;
 		}
-		if (!skipPurchaseResetRef.current) setPurchaseId('');
+		if (!skipPurchaseResetRef.current) {
+			setPurchaseId('');
+			if (supportsExpenseLink) setExpenseId('');
+		}
 		skipPurchaseResetRef.current = false;
+		// Drop the previous client's options immediately -- never leave them visible (and
+		// selectable) while the new client's list loads or if that fetch fails.
+		setPurchases([]);
 		const targetPartyId = Number(partyId);
 		// Only Payments entries ever carry purchase_supplier_id; Collections editingEntry never does.
 		const exclude: LinkedEntityExclude | undefined = editingEntry?.purchase_supplier_id
@@ -503,6 +549,8 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		const session = formSessionRef.current;
 		setEditingEntry(null);
 		resetForm();
+		// New session: any pin from a previous add/edit no longer applies.
+		pinnedExpenseOptionsRef.current.clear();
 		if (prefill) {
 			if (prefill.amount !== undefined) setAmount(formatCurrencyWithoutSymbol(prefill.amount));
 			if (prefill.work_id !== undefined) setWorkId(prefill.work_id ? String(prefill.work_id) : '');
@@ -520,7 +568,9 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 			if (prefill.receipt_number !== undefined) setReceiptNumber(prefill.receipt_number ?? '');
 			if (prefill.expense_id) {
 				setExpenseId(String(prefill.expense_id));
-				if (prefill.expense_label) ensureExpenseOption(prefill.expense_id, prefill.expense_label);
+				// Pagos-only (no client scope): pin is never tied to a party.
+				if (prefill.expense_label)
+					ensureExpenseOption(prefill.expense_id, prefill.expense_label, null);
 			}
 		}
 		setIsFormOpen(true);
@@ -536,6 +586,8 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 
 	const handleEdit = (entry: CollectionPaymentEntry) => {
 		formSessionRef.current += 1;
+		// New session: any pin from a previous add/edit (possibly a different client) no longer applies.
+		pinnedExpenseOptionsRef.current.clear();
 		setEditingEntry(entry);
 		setDate(entry.date);
 		setReceiptNumber(entry.receipt_number ?? '');
@@ -562,8 +614,9 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		);
 		setBankAccountId(entry.bank_account_id ? String(entry.bank_account_id) : 'none');
 		setExpenseId(entry.expense_id ? String(entry.expense_id) : '');
+		// Pin is scoped to the entry's own client; it only stays offered while partyId still matches it.
 		if (entry.expense_id && entry.expense_label)
-			ensureExpenseOption(entry.expense_id, entry.expense_label);
+			ensureExpenseOption(entry.expense_id, entry.expense_label, entry.party_id ?? null);
 		setErrors({});
 		setStagedFiles([]);
 		setIsFormOpen(true);
@@ -615,6 +668,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		if (!date) nextErrors.date = true;
 		if (!paymentMethodOptional && !paymentMethodId) nextErrors.paymentMethodId = true;
 		if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) nextErrors.amount = true;
+		else if (parsedAmount > MAX_AMOUNT) nextErrors.amountMax = true;
 		// Blocks submit while the linked expense's balance is loading or failed to load, so a
 		// payment can't skip the over-balance check just because the lookup hasn't resolved yet.
 		else if (supportsExpenseLink && expenseId && (expenseRemainingLoading || expenseRemainingError))
@@ -779,9 +833,14 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		hideParty: !!config.hideParty,
 		linkedLabel: config.linkedLabel ?? 'Compra',
 		purchaseId,
+		// User-initiated only (the Select's onValueChange): auto-selects the account's work, without
+		// touching workId when the account has none (user can still change the work afterward).
+		// handleEdit/handleAdd prefill via the raw setPurchaseId above, so saved/prefilled work is untouched.
 		setPurchaseId: (value: string) => {
 			setPurchaseId(value);
 			clearError('purchaseId');
+			const workIdOfSelected = purchases.find((p) => String(p.id) === value)?.work_id;
+			if (workIdOfSelected) setWorkId(String(workIdOfSelected));
 		},
 		purchases,
 		purchasesLoading,
@@ -831,6 +890,10 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		setWorkId,
 		partyId,
 		setPartyId: (value: string) => {
+			// User-driven only: clears a skip flag that may have been left set by handleEdit
+			// re-opening an edit for the same client (whose effect never consumed it, since partyId
+			// didn't actually change), so this change always resets purchaseId/expenseId normally.
+			skipPurchaseResetRef.current = false;
 			setPartyId(value);
 			clearError('partyId');
 			clearError('purchaseId');
@@ -852,6 +915,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		setAmount: (value: string) => {
 			setAmount(value);
 			clearError('amount');
+			clearError('amountMax');
 			clearError('expenseAmount');
 		},
 		paymentMethodId,
@@ -863,6 +927,7 @@ export function useCollectionPaymentTab(config: UseCollectionPaymentTabConfig) {
 		bankAccountId,
 		setBankAccountId,
 		supportsExpenseLink,
+		expenseLinkLabel: config.expenseLinkLabel ?? 'Gasto',
 		expenseId,
 		setExpenseId: (value: string) => {
 			setExpenseId(value);

@@ -5,15 +5,16 @@ import type { Supplier } from '@/lib/suppliers/suppliers';
 import type { CompanySettings } from '@/lib/company-settings/company-settings';
 import { getSupplierDisplayName } from '@/lib/suppliers/display-name';
 import { formatDateOnly } from '@/utils/format-date';
+import { abbreviateVoucherType } from '@/helpers/shared/abbreviate-voucher-type';
 
-const MARGIN = 14;
-const PAGE_RIGHT = 196; // 210mm A4 width - 14mm right margin
-const PAGE_BOTTOM = 283; // 297mm A4 height - 14mm bottom margin
-const CONTENT_TOP = 20; // top of content on a page added mid-layout
-const LOGO_PATH = '/logo-doce8.png';
-const LOGO_ASPECT = 384 / 256; // width / height
-const GRAY_LINE = 150;
-const GRAY_FILL: [number, number, number] = [225, 225, 225];
+export const MARGIN = 14;
+export const PAGE_RIGHT = 196; // 210mm A4 width - 14mm right margin
+export const PAGE_BOTTOM = 283; // 297mm A4 height - 14mm bottom margin
+export const CONTENT_TOP = 20; // top of content on a page added mid-layout
+export const LOGO_PATH = '/logo-doce8.png';
+export const LOGO_ASPECT = 384 / 256; // width / height
+export const GRAY_LINE = 150;
+export const GRAY_FILL: [number, number, number] = [225, 225, 225];
 const GRAY_FILL_LIGHT: [number, number, number] = [215, 215, 215];
 
 type GeneratePaymentOrderPDFArgs = {
@@ -24,7 +25,7 @@ type GeneratePaymentOrderPDFArgs = {
 };
 
 // Loads the logo as a data URL; works in the browser and falls back to null elsewhere (e.g. tests).
-async function loadLogoDataUrl(): Promise<string | null> {
+export async function loadLogoDataUrl(): Promise<string | null> {
 	if (typeof window === 'undefined') return null;
 	try {
 		const res = await fetch(LOGO_PATH);
@@ -42,7 +43,7 @@ async function loadLogoDataUrl(): Promise<string | null> {
 }
 
 // Keeps the filename filesystem-safe: only letters, numbers, dashes and underscores.
-function sanitizeFilenamePart(value: string): string {
+export function sanitizeFilenamePart(value: string): string {
 	return value
 		.replace(/[^a-zA-Z0-9-_]+/g, '-')
 		.replace(/-+/g, '-')
@@ -50,7 +51,7 @@ function sanitizeFilenamePart(value: string): string {
 }
 
 // Amount with thousands/decimal separators (es-AR), no currency symbol, always 2 decimals.
-function formatAmount(amount: number | null | undefined): string {
+export function formatAmount(amount: number | null | undefined): string {
 	return new Intl.NumberFormat('es-AR', {
 		minimumFractionDigits: 2,
 		maximumFractionDigits: 2,
@@ -114,7 +115,7 @@ function drawLabelValue(
 }
 
 // Starts a new page when the next block wouldn't fit above the bottom margin.
-function ensureSpace(doc: jsPDF, y: number, neededHeight: number): number {
+export function ensureSpace(doc: jsPDF, y: number, neededHeight: number): number {
 	if (y + neededHeight > PAGE_BOTTOM) {
 		doc.addPage();
 		return CONTENT_TOP;
@@ -219,25 +220,13 @@ export function buildPaymentOrderDoc(
 
 	// Column x-positions used by the Aplicaciones and Valores Entregados tables.
 	const colDoc = MARGIN + 2;
-	const colClase = 58;
-	const colFecha = 80;
-	const colRef = 108;
+	const colClase = 70;
+	const colFecha = 100;
 	const colImporte = 178;
 	const colMoneda = 182;
 
-	// The reference (purchase description, or payment description when there's no linked purchase) can be
-	// long; measure its wrap now, with the same font it's drawn with below, to size the page-break check.
-	const referencia = purchase ? (purchase.description ?? '') : (payment.description ?? '');
-	doc.setFontSize(8);
-	doc.setFont('helvetica', 'normal');
-	// Reserve the right-aligned amount's real width so the reference never runs under it.
-	const refWidth = colImporte - colRef - doc.getTextWidth(formatAmount(payment.amount)) - 3;
-	const refLines = doc.splitTextToSize(referencia, refWidth) as string[];
-	// Actual rendered line height (mm) of the 8pt reference text.
-	const refLineH = (8 * doc.getLineHeightFactor()) / doc.internal.scaleFactor;
-
-	// Fixed height of the Aplicaciones block (label through "Total Aplicaciones:") plus the reference's extra lines.
-	const aplicacionesHeight = 41 + Math.max(0, refLines.length - 1) * refLineH;
+	// Fixed height of the Aplicaciones block (label through "Total Aplicaciones:").
+	const aplicacionesHeight = 41;
 	y = ensureSpace(doc, y, aplicacionesHeight);
 
 	// Aplicaciones: label, gray header band, one row, total.
@@ -254,7 +243,6 @@ export function buildPaymentOrderDoc(
 	doc.text('Nº Documento', colDoc, y);
 	doc.text('Clase', colClase, y);
 	doc.text('Fecha', colFecha, y);
-	doc.text('Nº Referencia', colRef, y);
 	doc.text('Importe', colImporte, y, { align: 'right' });
 	doc.text('Moneda', colMoneda, y);
 
@@ -263,12 +251,10 @@ export function buildPaymentOrderDoc(
 	doc.setFont('helvetica', 'normal');
 	doc.setTextColor(30);
 	doc.text(purchase?.voucher_number ?? '', colDoc, y);
-	doc.text(purchase?.voucher_type_name ?? '', colClase, y);
+	doc.text(abbreviateVoucherType(purchase?.voucher_type_name), colClase, y);
 	doc.text(formatDateDots(purchase?.date ?? payment.date), colFecha, y);
-	doc.text(refLines, colRef, y);
 	doc.text(formatAmount(payment.amount), colImporte, y, { align: 'right' });
 	doc.text('ARS', colMoneda, y);
-	y += Math.max(0, refLines.length - 1) * refLineH;
 
 	y += 4;
 	doc.setDrawColor(GRAY_LINE);
@@ -293,8 +279,8 @@ export function buildPaymentOrderDoc(
 	doc.setFont('helvetica', 'normal');
 	doc.setFontSize(8);
 
-	// Note: only shown when it isn't already the Nº Referencia above (i.e. there's a linked purchase).
-	if (purchase && payment.description) {
+	// Note: shows the payment description below Total Aplicaciones whenever one was entered.
+	if (payment.description) {
 		doc.setFontSize(7);
 		const noteLines = doc.splitTextToSize(payment.description, PAGE_RIGHT - MARGIN) as string[];
 		const noteHeight = 6 + Math.max(0, noteLines.length - 1) * 3.5;

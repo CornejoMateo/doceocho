@@ -8,11 +8,12 @@ export type CompanySettings = {
 	address: string | null;
 	locality: string | null;
 	phone: string | null;
+	email: string | null;
 };
 
 const TABLE = 'company_settings';
 const SELECT =
-	'business_name, tax_id, vat_condition, gross_income_number, address, locality, phone';
+	'business_name, tax_id, vat_condition, gross_income_number, address, locality, phone, email';
 
 export async function getCompanySettings(): Promise<{ data: CompanySettings | null; error: any }> {
 	const supabase = getSupabaseClient();
@@ -29,6 +30,7 @@ function normalizeInput(input: CompanySettings): CompanySettings {
 		address: input.address?.trim() || null,
 		locality: input.locality?.trim() || null,
 		phone: input.phone?.trim() || null,
+		email: input.email?.trim() || null,
 	};
 }
 

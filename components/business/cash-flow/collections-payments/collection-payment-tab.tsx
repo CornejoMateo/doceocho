@@ -108,7 +108,7 @@ export function CollectionPaymentTab({
 				{ label: 'Medio de pago', value: entryForDetails.payment_method_name || '-' },
 				{ label: 'Cuenta bancaria', value: entryForDetails.bank_account_name || '-' },
 				...(entryForDetails.expense_id && entryForDetails.expense_label
-					? [{ label: 'Gasto', value: entryForDetails.expense_label }]
+					? [{ label: state.expenseLinkLabel, value: entryForDetails.expense_label }]
 					: []),
 			]
 		: [];
@@ -252,6 +252,7 @@ export function CollectionPaymentTab({
 				purchasesLoading={state.purchasesLoading}
 				descriptionMaxLength={state.descriptionMaxLength}
 				supportsExpenseLink={state.supportsExpenseLink}
+				expenseLinkLabel={state.expenseLinkLabel}
 				expenseId={state.expenseId}
 				setExpenseId={state.setExpenseId}
 				expenseOptions={state.expenseOptions}
