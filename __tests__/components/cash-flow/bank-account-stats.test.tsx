@@ -78,7 +78,7 @@ describe('BankAccountStats', () => {
 		expect(table.getByText('Sin cuenta')).toBeInTheDocument();
 		expect(table.getByText('TOTALES')).toBeInTheDocument();
 		// saldo actual = 1000 initial + 500 incomes - 200 expenses = 1300 (also matches the TOTALES row)
-		expect(table.getAllByText(/^\$\s*1\.300$/).length).toBeGreaterThanOrEqual(1);
+		expect(table.getAllByText(/^\$\s*1\.300,00$/).length).toBeGreaterThanOrEqual(1);
 	});
 
 	it('renders the period summary cards', () => {
@@ -88,11 +88,11 @@ describe('BankAccountStats', () => {
 
 		const stats = within(screen.getByTestId('period-summary-stats'));
 		expect(stats.getByText('Ingresos del período')).toBeInTheDocument();
-		expect(stats.getByText(/^\$\s*300$/)).toBeInTheDocument();
+		expect(stats.getByText(/^\$\s*300,00$/)).toBeInTheDocument();
 		expect(stats.getByText('Egresos del período')).toBeInTheDocument();
-		expect(stats.getByText(/^\$\s*100$/)).toBeInTheDocument();
+		expect(stats.getByText(/^\$\s*100,00$/)).toBeInTheDocument();
 		expect(stats.getByText('Flujo neto del período')).toBeInTheDocument();
-		expect(stats.getByText(/^\$\s*200$/)).toBeInTheDocument();
+		expect(stats.getByText(/^\$\s*200,00$/)).toBeInTheDocument();
 	});
 
 	it('renders movimientos del período por cuenta', () => {

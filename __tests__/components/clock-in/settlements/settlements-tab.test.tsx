@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { LiquidarTab } from '@/components/business/clock-in/settlements/settlements-tab';
-import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
+import { listRateGroups } from '@/lib/attendance/attendance-rate-groups';
 import { getAttendanceEntriesForMonth } from '@/lib/attendance/attendance-entries';
 import { getSchedules } from '@/lib/attendance/attendance-schedules';
 import {
@@ -57,8 +57,8 @@ jest.mock('@/utils/formats-money', () => ({
 	parseArsToNumber: (v: string) => Number(v) || 0,
 }));
 
-jest.mock('@/lib/attendance/attendance-settings', () => ({
-	getAttendanceSettings: jest.fn(),
+jest.mock('@/lib/attendance/attendance-rate-groups', () => ({
+	listRateGroups: jest.fn(),
 }));
 
 jest.mock('@/lib/attendance/attendance-entries', () => ({
@@ -151,10 +151,12 @@ const WEEKDAY_SCHEDULE = [
 	},
 ];
 
-const RATES_SETTINGS = { price_hour: 1000, price_hour_50: 1500, price_hour_100: 2000 };
+const DEFAULT_GROUPS = [
+	{ id: 1, name: 'General', price_hour: 1000, price_hour_50: 1500, price_hour_100: 2000 },
+];
 
 function setupDefaultMocks() {
-	(getAttendanceSettings as jest.Mock).mockResolvedValue({ data: RATES_SETTINGS, error: null });
+	(listRateGroups as jest.Mock).mockResolvedValue({ data: DEFAULT_GROUPS, error: null });
 	(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
 	(upsertMonthlySettlement as jest.Mock).mockResolvedValue({ data: null, error: null });
@@ -422,37 +424,24 @@ describe('LiquidarTab', () => {
 	});
 
 	describe('rates', () => {
-		it('loads the three rates from attendance settings', async () => {
-			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+		it('preselects the only configured rate group and prefills the three bulk rate fields', async () => {
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
 
-			await waitFor(() => expect(screen.getByDisplayValue('1000')).toBeInTheDocument());
-			expect(screen.getByDisplayValue('1500')).toBeInTheDocument();
-			expect(screen.getByDisplayValue('2000')).toBeInTheDocument();
+			await waitFor(() => expect(container.querySelector('#hourly-rate')).toHaveValue('1000'));
+			expect(container.querySelector('#rate-50')).toHaveValue('1500');
+			expect(container.querySelector('#rate-100')).toHaveValue('2000');
 		});
 
-		it('suggests al 50%/al 100% rates from the normal rate when they are null', async () => {
-			(getAttendanceSettings as jest.Mock).mockResolvedValue({
-				data: { price_hour: 1000, price_hour_50: null, price_hour_100: null },
-				error: null,
-			});
+		it('allows editing the bulk rate fields on screen', async () => {
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await waitFor(() => expect(container.querySelector('#hourly-rate')).toHaveValue('1000'));
 
-			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			fireEvent.change(container.querySelector('#rate-50')!, { target: { value: '1800' } });
 
-			await waitFor(() => expect(screen.getByDisplayValue('1000')).toBeInTheDocument());
-			expect(screen.getByDisplayValue('1500')).toBeInTheDocument();
-			expect(screen.getByDisplayValue('2000')).toBeInTheDocument();
+			expect(container.querySelector('#rate-50')).toHaveValue('1800');
 		});
 
-		it('allows editing the rates on screen', async () => {
-			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(screen.getByDisplayValue('1500')).toBeInTheDocument());
-
-			fireEvent.change(screen.getByDisplayValue('1500'), { target: { value: '1800' } });
-
-			expect(screen.getByDisplayValue('1800')).toBeInTheDocument();
-		});
-
-		it('updates the header amount for every employee when a rate is edited', async () => {
+		it('updates the header amount for every employee when the bulk rate is edited', async () => {
 			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
 				data: [
 					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
@@ -462,13 +451,13 @@ describe('LiquidarTab', () => {
 			});
 			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
 
-			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(getAttendanceSettings).toHaveBeenCalled());
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 			await calculate();
 
 			await waitFor(() => expect(screen.getByText('$8000')).toBeInTheDocument());
 
-			fireEvent.change(screen.getByDisplayValue('1000'), { target: { value: '2000' } });
+			fireEvent.change(container.querySelector('#hourly-rate')!, { target: { value: '2000' } });
 
 			await waitFor(() => expect(screen.getByText('$16000')).toBeInTheDocument());
 		});
@@ -486,7 +475,7 @@ describe('LiquidarTab', () => {
 			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
 
 			const utils = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(getAttendanceSettings).toHaveBeenCalled());
+			await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 			await calculate();
 			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 			return utils;
@@ -579,7 +568,7 @@ describe('LiquidarTab', () => {
 
 			const onLiquidated = jest.fn();
 			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={onLiquidated} />);
-			await waitFor(() => expect(getAttendanceSettings).toHaveBeenCalled());
+			await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 			await calculate();
 			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 
@@ -604,6 +593,8 @@ describe('LiquidarTab', () => {
 					price_hour: 1000,
 					price_hour_50: 1500,
 					price_hour_100: 2000,
+					rate_group_id: 1,
+					rate_group_name: 'General',
 					holidays: [],
 					description: 'nota',
 					calculated_number_hours: 9,
@@ -632,7 +623,7 @@ describe('LiquidarTab', () => {
 			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
 
 			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(getAttendanceSettings).toHaveBeenCalled());
+			await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 			await calculate();
 			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 
@@ -1031,24 +1022,20 @@ describe('LiquidarTab', () => {
 	});
 
 	describe('validation', () => {
-		it('blocks liquidation when the normal rate is missing', async () => {
-			(getAttendanceSettings as jest.Mock).mockResolvedValue({
-				data: { price_hour: null, price_hour_50: null, price_hour_100: null },
-				error: null,
-			});
+		it('blocks calculation when there are no rate groups configured', async () => {
+			(listRateGroups as jest.Mock).mockResolvedValue({ data: [], error: null });
 			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({ data: [], error: null });
 
 			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(getAttendanceSettings).toHaveBeenCalled());
-			await calculate();
+			await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 
-			fireEvent.click(screen.getByRole('button', { name: /^liquidar$/i }));
+			fireEvent.click(screen.getByRole('button', { name: /calcular horas/i }));
 
 			await waitFor(() => {
 				expect(toast).toHaveBeenCalledWith(
 					expect.objectContaining({
 						variant: 'destructive',
-						description: 'El pago por hora debe ser un número válido y no negativo',
+						description: expect.stringContaining('grupo'),
 					})
 				);
 			});
@@ -2012,7 +1999,7 @@ describe('LiquidarTab', () => {
 				(getSchedules as jest.Mock).mockResolvedValue({ data: WEEKDAY_SCHEDULE, error: null });
 
 				await renderOnAugust2026();
-				await waitFor(() => expect(getAttendanceSettings).toHaveBeenCalled());
+				await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 				await calculate();
 				await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 
@@ -2318,7 +2305,7 @@ describe('LiquidarTab', () => {
 			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
 
 			const utils = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(getAttendanceSettings).toHaveBeenCalled());
+			await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 			await calculate();
 			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 			return utils;

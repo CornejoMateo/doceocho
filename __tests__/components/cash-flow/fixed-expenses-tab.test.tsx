@@ -107,7 +107,7 @@ describe('FixedExpensesTab', () => {
 		await scope.findByText('Alquiler mensual');
 
 		const stats = within(screen.getByTestId('fixed-expenses-summary-stats'));
-		expect(stats.getAllByText('$ 50.000').length).toBeGreaterThan(0);
+		expect(stats.getAllByText('$ 50.000,00').length).toBeGreaterThan(0);
 		expect(stats.getByText('1')).toBeInTheDocument();
 	});
 
@@ -148,7 +148,7 @@ describe('FixedExpensesTab', () => {
 
 		fireEvent.click(scope.getByRole('button', { name: 'Editar' }));
 
-		expect(await screen.findByLabelText('Neto')).toHaveValue('50.000');
+		expect(await screen.findByLabelText('Neto')).toHaveValue('50.000,00');
 	});
 
 	it('asks for confirmation before deactivating a fixed expense', async () => {

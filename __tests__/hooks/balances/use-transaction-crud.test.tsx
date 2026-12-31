@@ -372,7 +372,7 @@ describe('useTransactionCrud', () => {
 
 		expect(result.current.editingTransaction).toEqual(tx);
 		expect(result.current.addingMode).toBe('transaction');
-		expect(result.current.transactionAmount).toBe('500');
+		expect(result.current.transactionAmount).toBe('500,00');
 		expect(result.current.paymentMethodId).toBe('2');
 	});
 

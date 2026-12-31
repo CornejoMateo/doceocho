@@ -320,7 +320,7 @@ describe('useCollectionPaymentTab', () => {
 
 			expect(result.current.isFormOpen).toBe(true);
 			expect(result.current.editingEntry).toEqual(target);
-			expect(result.current.amount).toBe('1.234,5');
+			expect(result.current.amount).toBe('1.234,50');
 			expect(result.current.paymentMethodId).toBe('2');
 			expect(result.current.bankAccountId).toBe('4');
 		});
@@ -923,7 +923,7 @@ describe('useCollectionPaymentTab', () => {
 			);
 
 			expect(result.current.isFormOpen).toBe(true);
-			expect(result.current.amount).toBe('500');
+			expect(result.current.amount).toBe('500,00');
 			expect(result.current.workId).toBe('7');
 			expect(result.current.description).toBe('Pago de gasto');
 			expect(result.current.paymentMethodId).toBe('2');

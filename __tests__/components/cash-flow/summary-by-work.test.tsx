@@ -26,9 +26,9 @@ describe('SummaryByWork', () => {
 
 		const table = within(screen.getByTestId('summary-by-work-table'));
 		expect(table.getByText('Casa Belgrano')).toBeInTheDocument();
-		expect(table.getByText(/^\$\s*1\.000$/)).toBeInTheDocument();
-		expect(table.getByText(/^\$\s*400$/)).toBeInTheDocument();
-		expect(table.getByText(/^\$\s*600$/)).toBeInTheDocument();
+		expect(table.getByText(/^\$\s*1\.000,00$/)).toBeInTheDocument();
+		expect(table.getByText(/^\$\s*400,00$/)).toBeInTheDocument();
+		expect(table.getByText(/^\$\s*600,00$/)).toBeInTheDocument();
 	});
 
 	it('highlights a negative resultado as destructive', () => {

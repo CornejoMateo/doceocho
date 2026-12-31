@@ -62,6 +62,12 @@ jest.mock('@/components/business/clock-in/coordinates-help-dialog', () => ({
 	CoordinatesHelpDialog: () => <div data-testid="coordinates-help-dialog" />,
 }));
 
+// Rate group management is its own concern; stubbed here so this file stays focused on the rest
+// of AttendanceSettings (radio, schedules, location).
+jest.mock('@/components/business/clock-in/rate-groups-manager', () => ({
+	RateGroupsManager: () => <div data-testid="rate-groups-manager" />,
+}));
+
 jest.mock('lucide-react', () => ({
 	HelpCircleIcon: () => <span>?</span>,
 	ChevronDown: () => <span>v</span>,
@@ -124,16 +130,13 @@ describe('AttendanceSettings', () => {
 	it('hides spinner and shows form after loading', async () => {
 		await renderLoaded();
 		expect(screen.getByText('Radio de Ubicación')).toBeInTheDocument();
-		expect(screen.getByText('Precios por Hora')).toBeInTheDocument();
+		expect(screen.getByText('Grupos de precios por hora')).toBeInTheDocument();
 		expect(screen.getByText('Ubicación Objetivo')).toBeInTheDocument();
 	});
 
 	it('uses default values when the DB has no data', async () => {
 		await renderLoaded();
 		expect(screen.getByLabelText(/Radio en metros/)).toHaveValue(50);
-		expect(screen.getByLabelText('Pago por hora')).toHaveValue('0');
-		expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('0.00');
-		expect(screen.getByLabelText('Pago por hora al 100%')).toHaveValue('0.00');
 	});
 
 	it('shows "Guardar" button', async () => {
@@ -161,7 +164,7 @@ describe('AttendanceSettings', () => {
 		const deferredA = makeDeferred<{ data: any; error: null }>();
 		(getAttendanceSettings as jest.Mock)
 			.mockReturnValueOnce(deferredA.promise)
-			.mockResolvedValueOnce({ data: { price_hour: 2000 }, error: null });
+			.mockResolvedValueOnce({ data: { square_meters: 200 }, error: null });
 
 		const { rerender } = render(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
 
@@ -169,19 +172,19 @@ describe('AttendanceSettings', () => {
 		rerender(<AttendanceSettings open={false} onOpenChange={mockOnOpenChange} />);
 		rerender(<AttendanceSettings open={true} onOpenChange={mockOnOpenChange} />);
 
-		await waitFor(() => expect(screen.getByLabelText('Pago por hora')).toHaveValue('2.000'));
+		await waitFor(() => expect(screen.getByLabelText(/Radio en metros/)).toHaveValue(200));
 
 		// Edit after B loaded.
-		fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '9999' } });
+		fireEvent.change(screen.getByLabelText(/Radio en metros/), { target: { value: '999' } });
 
 		// Now resolve the stale A: it must not override B's data nor the edit.
 		await act(async () => {
-			deferredA.resolve({ data: { price_hour: 100 }, error: null });
+			deferredA.resolve({ data: { square_meters: 100 }, error: null });
 			await Promise.resolve();
 			await Promise.resolve();
 		});
 
-		expect(screen.getByLabelText('Pago por hora')).toHaveValue('9.999');
+		expect(screen.getByLabelText(/Radio en metros/)).toHaveValue(999);
 	});
 
 	it('retries loading when clicking "Reintentar"', async () => {
@@ -468,201 +471,6 @@ describe('AttendanceSettings', () => {
 				);
 			});
 			expect(mockOnOpenChange).not.toHaveBeenCalledWith(false);
-		});
-	});
-
-	describe('Precios por Hora', () => {
-		it('loads saved price_hour, price_hour_50 and price_hour_100 values without overwriting them', async () => {
-			await renderLoaded({
-				square_meters: 100,
-				price_hour: 1500,
-				price_hour_50: 2000,
-				price_hour_100: 3500,
-				target_latitude: -33.0,
-				target_longitude: -64.0,
-			});
-
-			expect(screen.getByLabelText('Pago por hora')).toHaveValue('1.500');
-			expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('2.000');
-			expect(screen.getByLabelText('Pago por hora al 100%')).toHaveValue('3.500');
-			expect(screen.getByLabelText('Latitud')).toHaveValue(-33);
-			expect(screen.getByLabelText('Longitud')).toHaveValue(-64);
-		});
-
-		it('suggests price_hour_50 and price_hour_100 from price_hour when both are null', async () => {
-			await renderLoaded({ price_hour: 1000, price_hour_50: null, price_hour_100: null });
-
-			expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('1.500');
-			expect(screen.getByLabelText('Pago por hora al 100%')).toHaveValue('2.000');
-		});
-
-		it('does not modify al-50/al-100 while typing the normal rate', async () => {
-			await renderLoaded();
-			fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '1000' } });
-
-			expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('0.00');
-			expect(screen.getByLabelText('Pago por hora al 100%')).toHaveValue('0.00');
-		});
-
-		it('respects a saved price_hour_50 while still suggesting a null price_hour_100 on load', async () => {
-			await renderLoaded({ price_hour: 1000, price_hour_50: 1800, price_hour_100: null });
-
-			expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('1.800');
-			expect(screen.getByLabelText('Pago por hora al 100%')).toHaveValue('2.000');
-
-			// Typing on the normal rate afterwards must not touch either saved or suggested value.
-			fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '500' } });
-			expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('1.800');
-			expect(screen.getByLabelText('Pago por hora al 100%')).toHaveValue('2.000');
-		});
-
-		describe('botón "Actualizar"', () => {
-			function suggestButtons() {
-				return [
-					screen.getByRole('button', { name: 'Actualizar pago por hora al 50%' }),
-					screen.getByRole('button', { name: 'Actualizar pago por hora al 100%' }),
-				];
-			}
-
-			it('calculates price_hour_50 as normal x1,5 when clicked', async () => {
-				await renderLoaded();
-				fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '5000' } });
-
-				fireEvent.click(suggestButtons()[0]);
-
-				expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('7.500');
-			});
-
-			it('calculates price_hour_100 as normal x2 when clicked', async () => {
-				await renderLoaded();
-				fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '5000' } });
-
-				fireEvent.click(suggestButtons()[1]);
-
-				expect(screen.getByLabelText('Pago por hora al 100%')).toHaveValue('10.000');
-			});
-
-			it('is disabled when the normal price is empty', async () => {
-				await renderLoaded();
-				fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '' } });
-
-				const [suggest50, suggest100] = suggestButtons();
-				expect(suggest50).toBeDisabled();
-				expect(suggest100).toBeDisabled();
-			});
-
-			it('is disabled when the normal price is zero', async () => {
-				await renderLoaded();
-				fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '0' } });
-
-				const [suggest50, suggest100] = suggestButtons();
-				expect(suggest50).toBeDisabled();
-				expect(suggest100).toBeDisabled();
-			});
-
-			it('leaves the field editable after using the button', async () => {
-				await renderLoaded();
-				fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '5000' } });
-				fireEvent.click(suggestButtons()[0]);
-
-				fireEvent.change(screen.getByLabelText('Pago por hora al 50%'), {
-					target: { value: '1234' },
-				});
-
-				expect(screen.getByLabelText('Pago por hora al 50%')).toHaveValue('1.234');
-			});
-
-			it('sends the values produced by the button to updateAttendanceSettings', async () => {
-				(updateAttendanceSettings as jest.Mock).mockResolvedValue({ data: {}, error: null });
-				await renderLoaded();
-
-				fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '5000' } });
-				const [suggest50, suggest100] = suggestButtons();
-				fireEvent.click(suggest50);
-				fireEvent.click(suggest100);
-
-				fireEvent.click(screen.getByText('Guardar'));
-
-				await waitFor(() => {
-					expect(updateAttendanceSettings).toHaveBeenCalledWith(
-						expect.objectContaining({
-							price_hour: 5000,
-							price_hour_50: 7500,
-							price_hour_100: 10000,
-						})
-					);
-				});
-			});
-		});
-
-		// The text inputs sanitize keystrokes through formatNumber, which strips a leading "-",
-		// so a negative value can only reach validation via a value already persisted in the DB.
-		it('rejects a negative price_hour and blocks saving', async () => {
-			await renderLoaded({ price_hour: -100 });
-			fireEvent.click(screen.getByText('Guardar'));
-
-			await waitFor(() => {
-				expect(toast).toHaveBeenCalledWith(
-					expect.objectContaining({
-						variant: 'destructive',
-						description: 'El precio por hora debe ser un valor válido',
-					})
-				);
-			});
-			expect(updateAttendanceSettings).not.toHaveBeenCalled();
-		});
-
-		it('rejects a negative price_hour_50 and blocks saving', async () => {
-			await renderLoaded({ price_hour: 1000, price_hour_50: -50 });
-			fireEvent.click(screen.getByText('Guardar'));
-
-			await waitFor(() => {
-				expect(toast).toHaveBeenCalledWith(
-					expect.objectContaining({
-						variant: 'destructive',
-						description: 'El precio por hora al 50% debe ser un valor válido',
-					})
-				);
-			});
-			expect(updateAttendanceSettings).not.toHaveBeenCalled();
-		});
-
-		it('rejects a negative price_hour_100 and blocks saving', async () => {
-			await renderLoaded({ price_hour: 1000, price_hour_50: 1500, price_hour_100: -50 });
-			fireEvent.click(screen.getByText('Guardar'));
-
-			await waitFor(() => {
-				expect(toast).toHaveBeenCalledWith(
-					expect.objectContaining({
-						variant: 'destructive',
-						description: 'El precio por hora al 100% debe ser un valor válido',
-					})
-				);
-			});
-			expect(updateAttendanceSettings).not.toHaveBeenCalled();
-		});
-
-		it('sends price_hour, price_hour_50 and price_hour_100 to updateAttendanceSettings', async () => {
-			(updateAttendanceSettings as jest.Mock).mockResolvedValue({ data: {}, error: null });
-			await renderLoaded();
-
-			fireEvent.change(screen.getByLabelText('Pago por hora'), { target: { value: '1000' } });
-			const suggest50 = screen.getByRole('button', { name: 'Actualizar pago por hora al 50%' });
-			const suggest100 = screen.getByRole('button', { name: 'Actualizar pago por hora al 100%' });
-			fireEvent.click(suggest50);
-			fireEvent.click(suggest100);
-			fireEvent.click(screen.getByText('Guardar'));
-
-			await waitFor(() => {
-				expect(updateAttendanceSettings).toHaveBeenCalledWith({
-					square_meters: 50,
-					price_hour: 1000,
-					price_hour_50: 1500,
-					price_hour_100: 2000,
-					target_latitude: expect.any(Number),
-					target_longitude: expect.any(Number),
-				});
-			});
 		});
 	});
 
