@@ -1,0 +1,307 @@
+/**
+ * Pure logic for the attendance report (reports section): late/early detection
+ * against the configured work schedule, per-employee monthly summaries, and the search/time/
+ * status filters. No DOM, no network; callers pass `todayDateOnly` instead of reading the clock.
+ */
+
+import {
+	calculateHourPairs,
+	type HoursEntryWithMeta,
+	type HourPair,
+} from '@/lib/attendance/attendance-hours';
+import type { AttendanceEntryWithDate } from '@/lib/attendance/attendance-entries';
+import type { AttendanceSchedule } from '@/lib/attendance/attendance-schedules';
+import {
+	getDayGroupForDate,
+	toArgentinaDateOnly,
+	toArgentinaTimeOnly,
+	combineArgentinaDateTime,
+} from './schedule-split';
+import { matchesTerm } from '@/helpers/search/match';
+
+export interface AttendanceReportFlags {
+	/** Full minutes late beyond tolerance, or null when on time/not applicable. */
+	lateMinutes: number | null;
+	/** Full minutes left early beyond tolerance, or null when on time/not applicable. */
+	earlyMinutes: number | null;
+	/** Past day with an "in" but no matching "out". */
+	noExit: boolean;
+	/** Today's still-open punch: not treated as a problem. */
+	inProgress: boolean;
+}
+
+export interface AttendanceReportRow {
+	userId: string;
+	userName: string;
+	dateOnly: string;
+	inTime: string;
+	outTime: string | null;
+	inDescription: string | null;
+	outDescription: string | null;
+	/** Worked hours of this pair (normal + al 50% + al 100%), for the per-employee summary. */
+	hours: number;
+	flags: AttendanceReportFlags;
+}
+
+export type AttendanceStatusFilter = 'all' | 'late' | 'early' | 'noExit';
+
+export interface AttendanceReportSummary {
+	userId: string;
+	userName: string;
+	daysWorked: number;
+	totalHours: number;
+	lateCount: number;
+	lateMinutesTotal: number;
+}
+
+export interface AttendanceReportEntriesGroup {
+	userId: string;
+	userName: string;
+	entries: HoursEntryWithMeta[];
+}
+
+const toMinutes = (ms: number) => ms / 60_000;
+
+/** One per-day attendance group: entries belonging to the same employee and Argentina-local day. */
+function groupPairsByDay(pairs: HourPair[]): Map<string, HourPair[]> {
+	const byDay = new Map<string, HourPair[]>();
+	for (const pair of pairs) {
+		const dateOnly = toArgentinaDateOnly(new Date(pair.inEntry.entry_time));
+		const list = byDay.get(dateOnly);
+		if (list) list.push(pair);
+		else byDay.set(dateOnly, [pair]);
+	}
+	return byDay;
+}
+
+/**
+ * Matches each of a day's pairs to the first 'normal' shift (sorted by start) whose end is after
+ * the pair's entry time, so a split shift's gap and an entry past the last shift's end both fall
+ * through to null instead of being checked against the wrong shift. Returns all-null for a day
+ * with no 'normal' shifts configured, so callers skip the late/early checks.
+ */
+function matchShiftsToPairs(
+	pairs: HourPair[],
+	normalShifts: AttendanceSchedule[],
+	dateOnly: string
+): (AttendanceSchedule | null)[] {
+	if (normalShifts.length === 0) return pairs.map(() => null);
+
+	const sorted = [...normalShifts].sort((a, b) => (a.check_in_time < b.check_in_time ? -1 : 1));
+	const ends = sorted.map((s) => combineArgentinaDateTime(dateOnly, s.check_out_time).getTime());
+
+	return pairs.map((pair) => {
+		const t = new Date(pair.inEntry.entry_time).getTime();
+		const idx = ends.findIndex((end) => t < end);
+		return idx === -1 ? null : sorted[idx];
+	});
+}
+
+/** Index ranges (ascending) of pairs sharing the same matched shift, within one day. */
+function bucketsByShift(matchedShifts: (AttendanceSchedule | null)[]): number[][] {
+	const buckets = new Map<AttendanceSchedule | null, number[]>();
+	matchedShifts.forEach((shift, i) => {
+		const list = buckets.get(shift);
+		if (list) list.push(i);
+		else buckets.set(shift, [i]);
+	});
+	return matchedShifts.map((shift) => buckets.get(shift)!);
+}
+
+/** One employee's punches for the month, turned into report rows with late/early/open flags. */
+export function buildAttendanceReportRowsForUser(
+	userId: string,
+	userName: string,
+	entries: HoursEntryWithMeta[],
+	schedules: AttendanceSchedule[],
+	holidayDates: Set<string>,
+	toleranceMinutes: number,
+	todayDateOnly: string
+): AttendanceReportRow[] {
+	const pairs = calculateHourPairs(entries, schedules, holidayDates);
+	if (pairs.length === 0) return [];
+
+	const rows: AttendanceReportRow[] = [];
+
+	for (const [dateOnly, dayPairs] of groupPairsByDay(pairs)) {
+		const dayGroup = getDayGroupForDate(new Date(dayPairs[0].inEntry.entry_time), holidayDates);
+		const normalShifts = schedules.filter(
+			(s) => s.day_group === dayGroup && s.shift_type === 'normal'
+		);
+		const matchedShifts = matchShiftsToPairs(dayPairs, normalShifts, dateOnly);
+		const buckets = bucketsByShift(matchedShifts);
+
+		dayPairs.forEach((pair, i) => {
+			const shift = matchedShifts[i];
+			const bucket = buckets[i];
+			const isEarliestInBucket = bucket[0] === i;
+			const isLatestInBucket = bucket[bucket.length - 1] === i;
+
+			let lateMinutes: number | null = null;
+			if (shift && isEarliestInBucket) {
+				const shiftStart = combineArgentinaDateTime(dateOnly, shift.check_in_time);
+				const diff = toMinutes(new Date(pair.inEntry.entry_time).getTime() - shiftStart.getTime());
+				if (diff > toleranceMinutes) lateMinutes = Math.round(diff);
+			}
+
+			let earlyMinutes: number | null = null;
+			let noExit = false;
+			let inProgress = false;
+			if (!pair.outEntry) {
+				if (dateOnly === todayDateOnly) inProgress = true;
+				else noExit = true;
+			} else if (shift && isLatestInBucket) {
+				const shiftEnd = combineArgentinaDateTime(dateOnly, shift.check_out_time);
+				const diff = toMinutes(shiftEnd.getTime() - new Date(pair.outEntry.entry_time).getTime());
+				if (diff > toleranceMinutes) earlyMinutes = Math.round(diff);
+			}
+
+			rows.push({
+				userId,
+				userName,
+				dateOnly,
+				inTime: toArgentinaTimeOnly(new Date(pair.inEntry.entry_time)),
+				outTime: pair.outEntry ? toArgentinaTimeOnly(new Date(pair.outEntry.entry_time)) : null,
+				inDescription: pair.inEntry.description ?? null,
+				outDescription: pair.outEntry?.description ?? null,
+				hours: pair.normal + pair.overtime50 + pair.overtime100,
+				flags: { lateMinutes, earlyMinutes, noExit, inProgress },
+			});
+		});
+	}
+
+	return rows.sort((a, b) =>
+		a.dateOnly === b.dateOnly
+			? a.inTime.localeCompare(b.inTime)
+			: a.dateOnly.localeCompare(b.dateOnly)
+	);
+}
+
+/** Groups a month's raw attendance entries by employee, ready for `buildAttendanceReportRowsForUser`. */
+export function groupEntriesByUser(
+	entries: AttendanceEntryWithDate[]
+): AttendanceReportEntriesGroup[] {
+	const byUser = new Map<string, AttendanceReportEntriesGroup>();
+	for (const entry of entries) {
+		if (!entry.user_id) continue;
+		const group = byUser.get(entry.user_id);
+		if (group) group.entries.push(entry);
+		else
+			byUser.set(entry.user_id, {
+				userId: entry.user_id,
+				userName: entry.user_name || 'Desconocido',
+				entries: [entry],
+			});
+	}
+	return Array.from(byUser.values());
+}
+
+export function buildAttendanceReportRows(
+	groups: AttendanceReportEntriesGroup[],
+	schedules: AttendanceSchedule[],
+	holidayDates: Set<string>,
+	toleranceMinutes: number,
+	todayDateOnly: string
+): AttendanceReportRow[] {
+	return groups.flatMap(({ userId, userName, entries }) =>
+		buildAttendanceReportRowsForUser(
+			userId,
+			userName,
+			entries,
+			schedules,
+			holidayDates,
+			toleranceMinutes,
+			todayDateOnly
+		)
+	);
+}
+
+export function buildAttendanceReportSummaries(
+	rows: AttendanceReportRow[]
+): AttendanceReportSummary[] {
+	const byUser = new Map<string, AttendanceReportSummary & { days: Set<string> }>();
+	for (const row of rows) {
+		let entry = byUser.get(row.userId);
+		if (!entry) {
+			entry = {
+				userId: row.userId,
+				userName: row.userName,
+				daysWorked: 0,
+				totalHours: 0,
+				lateCount: 0,
+				lateMinutesTotal: 0,
+				days: new Set(),
+			};
+			byUser.set(row.userId, entry);
+		}
+		entry.days.add(row.dateOnly);
+		entry.totalHours += row.hours;
+		if (row.flags.lateMinutes !== null) {
+			entry.lateCount += 1;
+			entry.lateMinutesTotal += row.flags.lateMinutes;
+		}
+	}
+	return Array.from(byUser.values())
+		.map(({ days, ...summary }) => ({ ...summary, daysWorked: days.size }))
+		.sort((a, b) => a.userName.localeCompare(b.userName));
+}
+
+/** Inclusive 'HH:mm' range check; `from > to` is read as an overnight range (e.g. 22:00-02:00). */
+export function isTimeInRange(time: string, from: string, to: string): boolean {
+	if (!from || !to) return true;
+	return from <= to ? time >= from && time <= to : time >= from || time <= to;
+}
+
+export interface AttendanceReportFilters {
+	search: string;
+	status: AttendanceStatusFilter;
+	fromTime: string;
+	toTime: string;
+}
+
+/** Name, in-description or out-description, so "llegó" or a customer name in a punch note also matches. */
+function rowMatchesSearch(row: AttendanceReportRow, search: string): boolean {
+	if (!search.trim()) return true;
+	return matchesTerm(search, row.userName, row.inDescription, row.outDescription);
+}
+
+export function filterAttendanceReportRows(
+	rows: AttendanceReportRow[],
+	filters: AttendanceReportFilters
+): AttendanceReportRow[] {
+	const { search, status, fromTime, toTime } = filters;
+	return rows.filter((row) => {
+		if (!rowMatchesSearch(row, search)) return false;
+		if (status === 'late' && row.flags.lateMinutes === null) return false;
+		if (status === 'early' && row.flags.earlyMinutes === null) return false;
+		if (status === 'noExit' && !row.flags.noExit) return false;
+		if (!isTimeInRange(row.inTime, fromTime, toTime)) return false;
+		return true;
+	});
+}
+
+/**
+ * Rows of every employee who has at least one row matching the search (by name or punch
+ * description), but the employee's full month — never just the matching rows — so the summary
+ * keeps reporting whole-period totals.
+ */
+export function filterAttendanceReportRowsForSummary(
+	rows: AttendanceReportRow[],
+	search: string
+): AttendanceReportRow[] {
+	if (!search.trim()) return rows;
+	const matchingUserIds = new Set(
+		rows.filter((row) => rowMatchesSearch(row, search)).map((row) => row.userId)
+	);
+	return rows.filter((row) => matchingUserIds.has(row.userId));
+}
+
+/** The "Estado" column text: every applicable flag, in order, or "A horario" when none apply. */
+export function describeAttendanceStatus(flags: AttendanceReportFlags): string {
+	const parts: string[] = [];
+	if (flags.lateMinutes !== null) parts.push(`Tarde ${flags.lateMinutes} min`);
+	if (flags.earlyMinutes !== null) parts.push(`Salida ${flags.earlyMinutes} min antes`);
+	if (flags.inProgress) parts.push('En curso');
+	if (flags.noExit) parts.push('Sin salida');
+	return parts.length > 0 ? parts.join(' · ') : 'A horario';
+}

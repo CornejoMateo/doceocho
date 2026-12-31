@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { getLocalDate } from '@/utils/format-date';
+import { fetchAllPages } from '@/lib/suppliers/pagination';
 
 export interface AttendanceEntry {
 	attendance_id: number;
@@ -190,36 +191,42 @@ export async function getAttendanceStatus(
 	};
 }
 
+// Paginated so a busy month's entries (any company with several employees easily passes
+// PostgREST's 1000-row default page) are never silently truncated.
 export async function getAttendanceEntriesForMonth(
 	year: number,
 	month: number
 ): Promise<{ data: any[] | null; error: any }> {
-	const supabase = getSupabaseClient();
-
 	const startOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-01`;
 	const endOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-${new Date(year, month + 1, 0).getDate()}`;
 
-	const { data, error } = await supabase
-		.from('attendance_entries')
-		.select(
-			`
-			*,
-			attendance!inner (
-				date,
-				user_id,
-				users (
-					name,
-					last_name,
-					username
+	return fetchAllPages((from, to) => {
+		const supabase = getSupabaseClient();
+		return (
+			supabase
+				.from('attendance_entries')
+				.select(
+					`
+				*,
+				attendance!inner (
+					date,
+					user_id,
+					users!inner (
+						name,
+						last_name,
+						username
+					)
 				)
-			)
-		`
-		)
-		.gte('attendance.date', startOfMonth)
-		.lte('attendance.date', endOfMonth)
-		.not('attendance.users.role', 'eq', 'QR');
-
-	return { data, error };
+			`
+				)
+				.gte('attendance.date', startOfMonth)
+				.lte('attendance.date', endOfMonth)
+				.not('attendance.users.role', 'eq', 'QR')
+				// Stable order so pages never repeat or skip rows
+				.order('id')
+				.range(from, to)
+		);
+	});
 }
 
 export function mapAttendanceEntries(data: any[]): AttendanceEntryWithDate[] {
