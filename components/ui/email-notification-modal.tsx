@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, Mail, MapPin, Clock, User, AlertCircle } from 'lucide-react';
@@ -331,11 +332,10 @@ El equipo de Doceocho`;
 								</div>
 								<div className="space-y-2">
 									<Label htmlFor="scheduledTime">Hora de llegada</Label>
-									<Input
+									<TimeInput
 										id="scheduledTime"
-										type="time"
 										value={formData.scheduledTime}
-										onChange={(e) => handleInputChange('scheduledTime', e.target.value)}
+										onChange={(value) => handleInputChange('scheduledTime', value)}
 									/>
 								</div>
 							</div>

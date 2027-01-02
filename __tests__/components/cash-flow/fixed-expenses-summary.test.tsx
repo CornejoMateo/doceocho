@@ -9,10 +9,10 @@ describe('FixedExpensesSummary', () => {
 		render(<FixedExpensesSummary totals={TOTALS} byCategory={BY_CATEGORY} />);
 
 		const stats = within(screen.getByTestId('fixed-expenses-summary-stats'));
-		expect(stats.getByText('$ 1.000')).toBeInTheDocument();
-		expect(stats.getByText('$ 210')).toBeInTheDocument();
-		expect(stats.getByText('$ 1.210')).toBeInTheDocument();
-		expect(stats.getByText('$ 605')).toBeInTheDocument();
+		expect(stats.getByText('$ 1.000,00')).toBeInTheDocument();
+		expect(stats.getByText('$ 210,00')).toBeInTheDocument();
+		expect(stats.getByText('$ 1.210,00')).toBeInTheDocument();
+		expect(stats.getByText('$ 605,00')).toBeInTheDocument();
 		expect(stats.getByText('2')).toBeInTheDocument();
 		expect(screen.getByText('Alquiler')).toBeInTheDocument();
 	});

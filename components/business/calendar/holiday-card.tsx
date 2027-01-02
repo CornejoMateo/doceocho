@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { Switch } from '@/components/ui/switch';
 import { CalendarOff } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
@@ -110,19 +110,9 @@ export function HolidayCard({ holiday, isAuthorized, onChanged }: HolidayCardPro
 					{isWorked && (
 						<div className="space-y-2">
 							<div className="flex items-center gap-2">
-								<Input
-									type="time"
-									value={start}
-									onChange={(event) => setStart(event.target.value)}
-									className="flex-1"
-								/>
+								<TimeInput value={start} onChange={setStart} className="flex-1" />
 								<span className="text-sm text-muted-foreground">a</span>
-								<Input
-									type="time"
-									value={end}
-									onChange={(event) => setEnd(event.target.value)}
-									className="flex-1"
-								/>
+								<TimeInput value={end} onChange={setEnd} className="flex-1" />
 							</div>
 							<p className="text-xs text-muted-foreground">
 								Dejalo vacío para usar el horario habitual. Las citas respetan este horario.

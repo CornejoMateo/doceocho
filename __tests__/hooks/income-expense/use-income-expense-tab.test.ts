@@ -338,7 +338,7 @@ describe('useIncomeExpenseTab', () => {
 
 			expect(result.current.isFormOpen).toBe(true);
 			expect(result.current.editingEntry).toEqual(target);
-			expect(result.current.netAmount).toBe('1.234,5');
+			expect(result.current.netAmount).toBe('1.234,50');
 			expect(result.current.ivaPercent).toBe(10.5);
 			expect(result.current.partyId).toBe('3');
 		});

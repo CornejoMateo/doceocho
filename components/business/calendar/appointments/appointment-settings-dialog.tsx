@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -208,18 +209,16 @@ export function AppointmentSettingsDialog({
 										<span className="text-sm text-foreground">{weekday.label}</span>
 									</div>
 									<div className="flex flex-1 items-center gap-2">
-										<Input
-											type="time"
+										<TimeInput
 											value={day.start}
-											onChange={(event) => updateDay(index, { start: event.target.value })}
+											onChange={(value) => updateDay(index, { start: value })}
 											disabled={!day.enabled}
 											className="flex-1"
 										/>
 										<span className="text-sm text-muted-foreground">a</span>
-										<Input
-											type="time"
+										<TimeInput
 											value={day.end}
-											onChange={(event) => updateDay(index, { end: event.target.value })}
+											onChange={(value) => updateDay(index, { end: value })}
 											disabled={!day.enabled}
 											className="flex-1"
 										/>

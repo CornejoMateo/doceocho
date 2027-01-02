@@ -4,12 +4,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatCurrency } from '@/utils/formats-money';
 import { formatAdjustmentPercentForDisplay } from '@/helpers/attendance/adjustment-percent';
-import type { SettlementRates } from '@/lib/attendance/attendance-hours';
+import type { AttendanceRateGroup } from '@/lib/attendance/attendance-rate-groups';
 import { type EmployeeCalc, computeEmployeeAmount, isEmployeeAdjusted } from './employee-calc';
+import { RateGroupSelect } from './rate-group-select';
+import { RatesInputs } from './rates-inputs';
 
 interface EmployeeCardProps {
 	employee: EmployeeCalc;
-	rates: SettlementRates;
+	groups: AttendanceRateGroup[];
 	onToPayChange: (
 		userId: string,
 		field: 'toPayNormal' | 'toPay50' | 'toPay100',
@@ -18,18 +20,26 @@ interface EmployeeCardProps {
 	onAdjustmentChange: (userId: string, value: string) => void;
 	onDescriptionChange: (userId: string, value: string) => void;
 	onReset: (userId: string) => void;
+	onGroupChange: (userId: string, groupId: string) => void;
+	onRateChange: (
+		userId: string,
+		field: 'priceHour' | 'priceHour50' | 'priceHour100',
+		value: string
+	) => void;
 }
 
 export function EmployeeCard({
 	employee,
-	rates,
+	groups,
 	onToPayChange,
 	onAdjustmentChange,
 	onDescriptionChange,
 	onReset,
+	onGroupChange,
+	onRateChange,
 }: EmployeeCardProps) {
 	const adjusted = isEmployeeAdjusted(employee);
-	const amountResult = computeEmployeeAmount(employee, rates);
+	const amountResult = computeEmployeeAmount(employee);
 
 	return (
 		<div className="rounded-lg border p-3 space-y-3">
@@ -60,6 +70,24 @@ export function EmployeeCard({
 					{employee.calculatedHours.overtime100.toFixed(2)}h al 100%
 				</div>
 			</div>
+
+			<RateGroupSelect
+				id={`rate-group-${employee.userId}`}
+				label="Grupo"
+				groups={groups}
+				value={employee.rateGroupId !== null ? employee.rateGroupId.toString() : ''}
+				onChange={(groupId) => onGroupChange(employee.userId, groupId)}
+			/>
+			<RatesInputs
+				idPrefix={`${employee.userId}-`}
+				hourlyRate={employee.priceHour}
+				rate50={employee.priceHour50}
+				rate100={employee.priceHour100}
+				loadingRates={false}
+				onHourlyRateChange={(value) => onRateChange(employee.userId, 'priceHour', value)}
+				onRate50Change={(value) => onRateChange(employee.userId, 'priceHour50', value)}
+				onRate100Change={(value) => onRateChange(employee.userId, 'priceHour100', value)}
+			/>
 
 			<div className="grid grid-cols-3 gap-3">
 				<div className="space-y-1">

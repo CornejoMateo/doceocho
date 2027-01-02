@@ -87,7 +87,7 @@ describe('BankAccountsTab', () => {
 			expect(view.getByText('Santander')).toBeInTheDocument();
 			expect(view.getByText('123-456')).toBeInTheDocument();
 			expect(view.getByText('Cuenta Corriente')).toBeInTheDocument();
-			expect(view.getByText(/^\$\s*1\.000$/)).toBeInTheDocument();
+			expect(view.getByText(/^\$\s*1\.000,00$/)).toBeInTheDocument();
 		}
 		expect(screen.queryByText('Cuenta Secundaria')).not.toBeInTheDocument();
 	});

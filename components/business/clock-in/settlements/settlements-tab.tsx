@@ -4,14 +4,10 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
 import { formatCurrencyWithoutSymbol, formatNumber, parseArsToNumber } from '@/utils/formats-money';
-import { getAttendanceSettings } from '@/lib/attendance/attendance-settings';
+import { listRateGroups, type AttendanceRateGroup } from '@/lib/attendance/attendance-rate-groups';
 import { getAttendanceEntriesForMonth } from '@/lib/attendance/attendance-entries';
 import { getSchedules, type AttendanceSchedule } from '@/lib/attendance/attendance-schedules';
-import {
-	calculateSettlementAmount,
-	suggestOvertimeRates,
-	type SettlementRates,
-} from '@/lib/attendance/attendance-hours';
+import { calculateSettlementAmount, type SettlementRates } from '@/lib/attendance/attendance-hours';
 import {
 	parseAdjustmentPercent,
 	sanitizeAdjustmentInput,
@@ -39,9 +35,10 @@ import {
 	sumPairs,
 	recalculateEmployeeForHolidays,
 	buildEmployeeCalcs,
+	type TopRateOverride,
 } from './settlements-tab/employee-calc';
 import { PeriodFilters } from './settlements-tab/period-filters';
-import { RatesInputs } from './settlements-tab/rates-inputs';
+import { RateGroupSelect } from './settlements-tab/rate-group-select';
 import { HolidaysBlock } from './settlements-tab/holidays-block';
 import { EmployeeCard } from './settlements-tab/employee-card';
 import { AttendancesColumn } from './settlements-tab/attendances-column';
@@ -54,16 +51,18 @@ interface LiquidarTabProps {
 export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 	const [year, setYear] = useState(new Date().getFullYear().toString());
 	const [month, setMonth] = useState(new Date().getMonth().toString());
-	const [hourlyRate, setHourlyRate] = useState<string | null>(null);
-	const [rate50, setRate50] = useState<string | null>(null);
-	const [rate100, setRate100] = useState<string | null>(null);
+	const [groups, setGroups] = useState<AttendanceRateGroup[]>([]);
+	const [loadingGroups, setLoadingGroups] = useState(true);
+	const [groupForAllId, setGroupForAllId] = useState<string>('');
+	// True once the user explicitly picks a group in the top "Tipo" selector; the automatic
+	// prefill on load never sets this, so it stays false until a real choice.
+	const [topOverrideActive, setTopOverrideActive] = useState(false);
 	const [loading, setLoading] = useState(false);
-	const [loadingRates, setLoadingRates] = useState(true);
 	const [selectedUserId, setSelectedUserId] = useState<string>('all');
 	const [calculating, setCalculating] = useState(false);
 	const [calculatedHours, setCalculatedHours] = useState<EmployeeCalcMap | null>(null);
 	const [schedules, setSchedules] = useState<AttendanceSchedule[]>([]);
-	// Which employees have their "fichajes" block open in the right column; only used in "Todos" mode.
+	// Which employees have their attendances block open in the right column; only used in all-employees mode.
 	const [expandedUserIds, setExpandedUserIds] = useState<Set<string>>(new Set());
 	// Shared holiday list for the period: pre-filled from the holidays API, editable by hand, and
 	// saved per employee row so it affects every employee at once when it changes.
@@ -101,43 +100,87 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 	}, [selectedUserId, year, month]);
 
 	useEffect(() => {
-		loadSettings();
+		loadGroups();
 	}, []);
 
-	const loadSettings = async () => {
-		setLoadingRates(true);
+	const loadGroups = async () => {
+		setLoadingGroups(true);
 		try {
-			const { data: settings } = await getAttendanceSettings();
-			const hasPriceHour = settings?.price_hour !== null && settings?.price_hour !== undefined;
-			const priceHourValue = hasPriceHour ? (settings!.price_hour as number) : 0;
-			if (hasPriceHour) setHourlyRate(formatCurrencyWithoutSymbol(priceHourValue));
-
-			const suggested = suggestOvertimeRates(priceHourValue);
-
-			const hasPriceHour50 =
-				settings?.price_hour_50 !== null && settings?.price_hour_50 !== undefined;
-			setRate50(
-				hasPriceHour50
-					? formatCurrencyWithoutSymbol(settings!.price_hour_50 as number)
-					: formatCurrencyWithoutSymbol(suggested.rate50)
-			);
-
-			const hasPriceHour100 =
-				settings?.price_hour_100 !== null && settings?.price_hour_100 !== undefined;
-			setRate100(
-				hasPriceHour100
-					? formatCurrencyWithoutSymbol(settings!.price_hour_100 as number)
-					: formatCurrencyWithoutSymbol(suggested.rate100)
-			);
+			const { data, error } = await listRateGroups();
+			if (error) {
+				toast({
+					title: 'Error',
+					description: translateError(error) || 'No se pudieron cargar los grupos de precios',
+					variant: 'destructive',
+				});
+				return;
+			}
+			const list = data || [];
+			setGroups(list);
+			if (list.length > 0) {
+				setGroupForAllId(list[0].id.toString());
+			}
 		} finally {
-			setLoadingRates(false);
+			setLoadingGroups(false);
 		}
+	};
+
+	// Only offered before calculating; afterwards each employee card has its own selector
+	const applyGroupToAllEmployees = (groupId: string) => {
+		setTopOverrideActive(true);
+		setGroupForAllId(groupId);
+	};
+
+	const handleEmployeeGroupChange = (userId: string, groupId: string) => {
+		const group = groups.find((g) => g.id.toString() === groupId);
+		if (!group) return;
+		setCalculatedHours((prev) => {
+			if (!prev) return prev;
+			return {
+				...prev,
+				[userId]: {
+					...prev[userId],
+					rateGroupId: group.id,
+					rateGroupName: group.name,
+					priceHour: formatCurrencyWithoutSymbol(group.price_hour),
+					priceHour50: formatCurrencyWithoutSymbol(group.price_hour_50),
+					priceHour100: formatCurrencyWithoutSymbol(group.price_hour_100),
+				},
+			};
+		});
+	};
+
+	const handleEmployeeRateChange = (
+		userId: string,
+		field: 'priceHour' | 'priceHour50' | 'priceHour100',
+		value: string
+	) => {
+		setCalculatedHours((prev) => {
+			if (!prev) return prev;
+			return { ...prev, [userId]: { ...prev[userId], [field]: value } };
+		});
+	};
+
+	// Once the user explicitly picked a group in the top "Tipo" selector, it applies to every
+	// calculated record regardless of whether the filter is "Todos" or a single employee.
+	const getTopOverride = (groupsList: AttendanceRateGroup[]): TopRateOverride | null => {
+		if (!topOverrideActive) return null;
+		const group = groupsList.find((g) => g.id.toString() === groupForAllId);
+		if (!group) return null;
+		return {
+			rateGroupId: group.id,
+			rateGroupName: group.name,
+			priceHour: formatCurrencyWithoutSymbol(group.price_hour),
+			priceHour50: formatCurrencyWithoutSymbol(group.price_hour_50),
+			priceHour100: formatCurrencyWithoutSymbol(group.price_hour_100),
+		};
 	};
 
 	const fetchAndComputeHours = async (): Promise<{
 		employees: EmployeeCalcMap;
 		holidaySet: Set<string>;
 		calculatedFor: { year: string; month: string; selectedUserId: string };
+		groups: AttendanceRateGroup[];
 	} | null> => {
 		const requestId = ++requestIdRef.current;
 		const launchYear = year;
@@ -149,11 +192,13 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 			{ data: schedulesData, error: schedulesError },
 			{ data: existingSettlements, error: settlementsError },
 			{ data: apiHolidays, error: apiHolidaysError },
+			{ data: groupsData, error: groupsError },
 		] = await Promise.all([
 			getAttendanceEntriesForMonth(yearNum, monthNum),
 			getSchedules(),
 			getMonthlySettlementsByMonth(yearNum, monthNum),
 			listHolidays(yearNum),
+			listRateGroups(),
 		]);
 
 		// A newer request started, or the period/employee changed while this one was in flight:
@@ -188,6 +233,30 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 				title: 'Error',
 				description:
 					translateError(settlementsError) || 'Error al cargar las liquidaciones existentes',
+				variant: 'destructive',
+			});
+			return null;
+		}
+
+		if (groupsError) {
+			toast({
+				title: 'Error',
+				description: translateError(groupsError) || 'No se pudieron cargar los grupos de precios',
+				variant: 'destructive',
+			});
+			return null;
+		}
+
+		const resolvedGroups = groupsData || [];
+		setGroups(resolvedGroups);
+		if (resolvedGroups.length > 0) {
+			setGroupForAllId((prev) => prev || resolvedGroups[0].id.toString());
+		}
+		if (resolvedGroups.length === 0) {
+			toast({
+				title: 'Error',
+				description:
+					'No hay grupos de precios configurados. Creá uno en Configuración de asistencia antes de liquidar.',
 				variant: 'destructive',
 			});
 			return null;
@@ -235,19 +304,23 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 		});
 
 		setSchedules(schedulesData || []);
+		const topOverride = getTopOverride(resolvedGroups);
 		const employees = buildEmployeeCalcs(
 			filteredAttendanceData || [],
 			schedulesData || [],
 			holidaySet,
 			existingByUser,
 			users,
-			launchUserId
+			launchUserId,
+			resolvedGroups,
+			topOverride
 		);
 
 		return {
 			employees,
 			holidaySet,
 			calculatedFor: { year: launchYear, month: launchMonth, selectedUserId: launchUserId },
+			groups: resolvedGroups,
 		};
 	};
 
@@ -407,37 +480,13 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 	const handleLiquidate = async () => {
 		setLoading(true);
 		try {
-			if (hourlyRate === null || parseArsToNumber(hourlyRate) < 0) {
-				toast({
-					title: 'Error de validación',
-					description: 'El pago por hora debe ser un número válido y no negativo',
-					variant: 'destructive',
-				});
-				return;
-			}
-
-			if (rate50 === null || parseArsToNumber(rate50) < 0) {
-				toast({
-					title: 'Error de validación',
-					description: 'El pago por hora al 50% debe ser un número válido y no negativo',
-					variant: 'destructive',
-				});
-				return;
-			}
-
-			if (rate100 === null || parseArsToNumber(rate100) < 0) {
-				toast({
-					title: 'Error de validación',
-					description: 'El pago por hora al 100% debe ser un número válido y no negativo',
-					variant: 'destructive',
-				});
-				return;
-			}
-
 			const [yearNum, monthNum] = [Number(year), Number(month)];
 
 			let employeeMap: EmployeeCalcMap;
 			let holidaySetToSave: Set<string>;
+			// Groups current at liquidation time; refreshed below when fetching on the fly so the
+			// zero-hour seed below never uses a stale/empty closure value.
+			let groupsForLiquidation = groups;
 			if (calculatedHours) {
 				// Defense in depth: calculatedHours is cleared on period/employee change, but double-check
 				// it was actually computed for what's currently selected before saving it.
@@ -465,6 +514,7 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 				}
 				employeeMap = { ...fetchResult.employees };
 				holidaySetToSave = fetchResult.holidaySet;
+				groupsForLiquidation = fetchResult.groups;
 			}
 
 			const holidaysToSave = normalizeHolidayList(
@@ -476,6 +526,8 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 					selectedUserId === 'all'
 						? users.filter((user) => user.role !== 'QR')
 						: users.filter((user) => user.uid_user === selectedUserId);
+				const defaultGroup = groupsForLiquidation[0] ?? null;
+				const topOverride = getTopOverride(groupsForLiquidation);
 
 				usersToSeed.forEach((user) => {
 					employeeMap[user.uid_user] = {
@@ -493,15 +545,19 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 						adjustmentPercent: '',
 						description: '',
 						hasExistingSettlement: false,
+						rateGroupId: topOverride?.rateGroupId ?? defaultGroup?.id ?? null,
+						rateGroupName: topOverride?.rateGroupName ?? defaultGroup?.name ?? '',
+						priceHour:
+							topOverride?.priceHour ?? formatCurrencyWithoutSymbol(defaultGroup?.price_hour ?? 0),
+						priceHour50:
+							topOverride?.priceHour50 ??
+							formatCurrencyWithoutSymbol(defaultGroup?.price_hour_50 ?? 0),
+						priceHour100:
+							topOverride?.priceHour100 ??
+							formatCurrencyWithoutSymbol(defaultGroup?.price_hour_100 ?? 0),
 					};
 				});
 			}
-
-			const rates: SettlementRates = {
-				normal: parseArsToNumber(hourlyRate),
-				rate50: parseArsToNumber(rate50),
-				rate100: parseArsToNumber(rate100),
-			};
 
 			const inputs: MonthlySettlementInput[] = [];
 			for (const employee of Object.values(employeeMap)) {
@@ -513,6 +569,21 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 					toast({
 						title: 'Error de validación',
 						description: `Las horas a liquidar de ${employee.name} deben ser números válidos y no negativos`,
+						variant: 'destructive',
+					});
+					return;
+				}
+
+				const rates: SettlementRates = {
+					normal: parseArsToNumber(employee.priceHour),
+					rate50: parseArsToNumber(employee.priceHour50),
+					rate100: parseArsToNumber(employee.priceHour100),
+				};
+
+				if (rates.normal < 0 || rates.rate50 < 0 || rates.rate100 < 0) {
+					toast({
+						title: 'Error de validación',
+						description: `Los precios por hora de ${employee.name} deben ser números válidos y no negativos`,
 						variant: 'destructive',
 					});
 					return;
@@ -557,6 +628,8 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 					price_hour: rates.normal,
 					price_hour_50: rates.rate50,
 					price_hour_100: rates.rate100,
+					rate_group_id: employee.rateGroupId,
+					rate_group_name: employee.rateGroupName || null,
 					holidays: holidaysToSave,
 					description: employee.description.trim() || null,
 					calculated_number_hours: employee.calculatedHours.normal,
@@ -586,11 +659,6 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 		}
 	};
 
-	const currentRates: SettlementRates = {
-		normal: parseArsToNumber(hourlyRate || '0'),
-		rate50: parseArsToNumber(rate50 || '0'),
-		rate100: parseArsToNumber(rate100 || '0'),
-	};
 	const monthRange = getMonthDateRange(Number(year), Number(month));
 
 	const employeesList: EmployeeCalc[] = calculatedHours ? Object.values(calculatedHours) : [];
@@ -613,15 +681,22 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 						onYearChange={setYear}
 						onMonthChange={setMonth}
 					/>
-					<RatesInputs
-						hourlyRate={hourlyRate}
-						rate50={rate50}
-						rate100={rate100}
-						loadingRates={loadingRates}
-						onHourlyRateChange={setHourlyRate}
-						onRate50Change={setRate50}
-						onRate100Change={setRate100}
-					/>
+					{!calculatedHours && (
+						<RateGroupSelect
+							id="group-for-all"
+							label="Tipo"
+							groups={groups}
+							value={groupForAllId}
+							onChange={applyGroupToAllEmployees}
+							disabled={calculating || loading || loadingGroups}
+						/>
+					)}
+					{!loadingGroups && groups.length === 0 && (
+						<div className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+							No hay grupos de precios configurados. Creá uno en Configuración de asistencia para
+							poder liquidar.
+						</div>
+					)}
 					{!calculatedHours && (
 						<Button
 							onClick={handleCalculateHours}
@@ -654,11 +729,13 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 								<EmployeeCard
 									key={employee.userId}
 									employee={employee}
-									rates={currentRates}
+									groups={groups}
 									onToPayChange={handleToPayChange}
 									onAdjustmentChange={handleAdjustmentChange}
 									onDescriptionChange={handleDescriptionChange}
 									onReset={handleResetEmployee}
+									onGroupChange={handleEmployeeGroupChange}
+									onRateChange={handleEmployeeRateChange}
 								/>
 							))}
 						</div>
@@ -674,7 +751,6 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 						onToggleExpanded={toggleExpanded}
 						onToggleExpandAll={toggleExpandAll}
 						holidayDates={holidayDates}
-						rates={currentRates}
 						onPairTimeChange={handlePairTimeChange}
 						onPairHolidayToggle={handlePairHolidayToggle}
 					/>

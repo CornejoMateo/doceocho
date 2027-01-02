@@ -327,20 +327,26 @@ describe('attendance-entries lib', () => {
 					},
 				},
 			];
-			const notChain = { not: jest.fn().mockResolvedValue({ data, error: null }) };
+			// One short page (less than PAGE_SIZE) ends the pagination loop.
+			const rangeChain = { range: jest.fn().mockResolvedValue({ data, error: null }) };
+			const orderChain = { order: jest.fn().mockReturnValue(rangeChain) };
+			const notChain = { not: jest.fn().mockReturnValue(orderChain) };
 			chain.lte = jest.fn().mockReturnValue(notChain);
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 
 			const result = await getAttendanceEntriesForMonth(2026, 6);
 
 			expect(supabase.from).toHaveBeenCalledWith('attendance_entries');
+			expect(rangeChain.range).toHaveBeenCalledWith(0, 999);
 			expect(result.data).toEqual(data);
 		});
 
 		it('returns the error on failure', async () => {
 			const { supabase, chain } = createSupabaseMock();
 			const error = { message: 'Failed' };
-			const notChain = { not: jest.fn().mockResolvedValue({ data: null, error }) };
+			const rangeChain = { range: jest.fn().mockResolvedValue({ data: null, error }) };
+			const orderChain = { order: jest.fn().mockReturnValue(rangeChain) };
+			const notChain = { not: jest.fn().mockReturnValue(orderChain) };
 			chain.lte = jest.fn().mockReturnValue(notChain);
 			(getSupabaseClient as jest.Mock).mockReturnValue(supabase);
 

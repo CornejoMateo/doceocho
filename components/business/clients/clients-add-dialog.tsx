@@ -47,6 +47,8 @@ interface ClientsAddDialogProps {
 		architect_id?: number | null;
 	};
 	onUpdateClient?: (client: any) => Promise<void>;
+	// Preselects "Es cliente de" when creating from an architect's own view; ignored when editing.
+	defaultArchitectId?: number | null;
 }
 
 export function ClientsAddDialog({
@@ -55,10 +57,12 @@ export function ClientsAddDialog({
 	onClientAdded,
 	clientToEdit,
 	onUpdateClient,
+	defaultArchitectId,
 }: ClientsAddDialogProps) {
 	const { toast } = useToast();
 	const [isLoading, setIsLoading] = useState(false);
-	const [formData, setFormData] = useState({
+
+	const buildInitialFormData = () => ({
 		name: clientToEdit?.name || '',
 		last_name: clientToEdit?.last_name || '',
 		email: clientToEdit?.email || '',
@@ -70,26 +74,20 @@ export function ClientsAddDialog({
 		fiscal_address: clientToEdit?.fiscal_address || '',
 		work_address: clientToEdit?.work_address || '',
 		business_name: clientToEdit?.business_name || '',
-		architect_id: clientToEdit?.architect_id ? String(clientToEdit.architect_id) : '',
+		architect_id: clientToEdit?.architect_id
+			? String(clientToEdit.architect_id)
+			: defaultArchitectId
+				? String(defaultArchitectId)
+				: '',
 	});
+
+	const [formData, setFormData] = useState(buildInitialFormData);
 
 	useEffect(() => {
 		if (open) {
-			setFormData({
-				name: clientToEdit?.name || '',
-				last_name: clientToEdit?.last_name || '',
-				email: clientToEdit?.email || '',
-				phone_number: clientToEdit?.phone_number || '',
-				locality: clientToEdit?.locality || '',
-				contact_method: clientToEdit?.contact_method || '',
-				referred_to: clientToEdit?.referred_to || '',
-				identity_number: clientToEdit?.identity_number || '',
-				fiscal_address: clientToEdit?.fiscal_address || '',
-				work_address: clientToEdit?.work_address || '',
-				business_name: clientToEdit?.business_name || '',
-				architect_id: clientToEdit?.architect_id ? String(clientToEdit.architect_id) : '',
-			});
+			setFormData(buildInitialFormData());
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open]);
 
 	const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { Label } from '@/components/ui/label';
 import {
 	Select,
@@ -290,12 +291,11 @@ export function AttendanceEntryModal({
 
 						<div className="space-y-2">
 							<Label htmlFor="entry-time">Hora</Label>
-							<Input
+							<TimeInput
 								id="entry-time"
-								type="time"
 								value={entryTime}
-								onChange={(e) => {
-									setEntryTime(e.target.value);
+								onChange={(value) => {
+									setEntryTime(value);
 									markDirty();
 								}}
 							/>

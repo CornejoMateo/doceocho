@@ -421,8 +421,8 @@ export function useTransactionCrud(
 		setTransactionAmount(
 			transaction.amount
 				? transaction.amount.toLocaleString('es-AR', {
-						minimumFractionDigits: 0,
-						maximumFractionDigits: 3,
+						minimumFractionDigits: 2,
+						maximumFractionDigits: 2,
 					})
 				: ''
 		);

@@ -24,6 +24,8 @@ export interface MonthlySettlement {
 	adjustment_percent: number;
 	// 'YYYY-MM-DD' dates applied as holiday when this settlement was liquidated. Shared across the run.
 	holidays: string[];
+	rate_group_id: number | null;
+	rate_group_name: string | null;
 }
 
 export interface MonthlySettlementWithUser extends MonthlySettlement {
@@ -47,6 +49,8 @@ export interface MonthlySettlementInput {
 	calculated_number_hours_100?: number | null;
 	adjustment_percent?: number;
 	holidays?: string[];
+	rate_group_id?: number | null;
+	rate_group_name?: string | null;
 }
 
 /**

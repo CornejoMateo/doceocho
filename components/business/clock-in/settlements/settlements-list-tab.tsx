@@ -124,6 +124,9 @@ export function SettlementsListTab() {
 										{formatCurrency(settlement.price_hour_50)}/h al 50% ·{' '}
 										{formatCurrency(settlement.price_hour_100)}/h al 100%
 									</div>
+									{settlement.rate_group_name && (
+										<div className="text-xs text-gray-400">Grupo: {settlement.rate_group_name}</div>
+									)}
 									{settlement.adjustment_percent !== 0 && (
 										<div className="text-xs text-gray-400">
 											Ajuste: {settlement.adjustment_percent > 0 ? '+' : ''}
