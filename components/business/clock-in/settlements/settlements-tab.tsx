@@ -38,7 +38,6 @@ import {
 	type TopRateOverride,
 } from './settlements-tab/employee-calc';
 import { PeriodFilters } from './settlements-tab/period-filters';
-import { RatesInputs } from './settlements-tab/rates-inputs';
 import { RateGroupSelect } from './settlements-tab/rate-group-select';
 import { HolidaysBlock } from './settlements-tab/holidays-block';
 import { EmployeeCard } from './settlements-tab/employee-card';
@@ -55,11 +54,8 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 	const [groups, setGroups] = useState<AttendanceRateGroup[]>([]);
 	const [loadingGroups, setLoadingGroups] = useState(true);
 	const [groupForAllId, setGroupForAllId] = useState<string>('');
-	const [hourlyRate, setHourlyRate] = useState<string | null>(null);
-	const [rate50, setRate50] = useState<string | null>(null);
-	const [rate100, setRate100] = useState<string | null>(null);
-	// True once the user explicitly picks a group or edits a price in the top "apply to all"
-	// controls; the automatic prefill on load never sets this, so it stays false until a real choice.
+	// True once the user explicitly picks a group in the top "Tipo" selector; the automatic
+	// prefill on load never sets this, so it stays false until a real choice.
 	const [topOverrideActive, setTopOverrideActive] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [selectedUserId, setSelectedUserId] = useState<string>('all');
@@ -123,60 +119,16 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 			setGroups(list);
 			if (list.length > 0) {
 				setGroupForAllId(list[0].id.toString());
-				setHourlyRate(formatCurrencyWithoutSymbol(list[0].price_hour));
-				setRate50(formatCurrencyWithoutSymbol(list[0].price_hour_50));
-				setRate100(formatCurrencyWithoutSymbol(list[0].price_hour_100));
 			}
 		} finally {
 			setLoadingGroups(false);
 		}
 	};
 
-	// Selecting a group in the apply-to-all selector overwrites every employee's prices with it
-	// (including manual edits); re-liquidating later picks up the group's then-current prices.
+	// Only offered before calculating; afterwards each employee card has its own selector
 	const applyGroupToAllEmployees = (groupId: string) => {
 		setTopOverrideActive(true);
 		setGroupForAllId(groupId);
-		const group = groups.find((g) => g.id.toString() === groupId);
-		if (!group) return;
-		setHourlyRate(formatCurrencyWithoutSymbol(group.price_hour));
-		setRate50(formatCurrencyWithoutSymbol(group.price_hour_50));
-		setRate100(formatCurrencyWithoutSymbol(group.price_hour_100));
-		setCalculatedHours((prev) => {
-			if (!prev) return prev;
-			const next: EmployeeCalcMap = {};
-			for (const [userId, employee] of Object.entries(prev)) {
-				next[userId] = {
-					...employee,
-					rateGroupId: group.id,
-					rateGroupName: group.name,
-					priceHour: formatCurrencyWithoutSymbol(group.price_hour),
-					priceHour50: formatCurrencyWithoutSymbol(group.price_hour_50),
-					priceHour100: formatCurrencyWithoutSymbol(group.price_hour_100),
-				};
-			}
-			return next;
-		});
-	};
-
-	// Bulk "apply to all" manual edit: mirrors today's single-field-updates-everyone behavior,
-	// now writing into every employee's own price field instead of one shared rate.
-	const applyBulkRateChange = (
-		field: 'priceHour' | 'priceHour50' | 'priceHour100',
-		value: string
-	) => {
-		setTopOverrideActive(true);
-		if (field === 'priceHour') setHourlyRate(value);
-		else if (field === 'priceHour50') setRate50(value);
-		else setRate100(value);
-		setCalculatedHours((prev) => {
-			if (!prev) return prev;
-			const next: EmployeeCalcMap = {};
-			for (const [userId, employee] of Object.entries(prev)) {
-				next[userId] = { ...employee, [field]: value };
-			}
-			return next;
-		});
 	};
 
 	const handleEmployeeGroupChange = (userId: string, groupId: string) => {
@@ -209,20 +161,18 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 		});
 	};
 
-	// The top controls are only rendered when the filter is "Todos"; an override picked there must
-	// not silently apply once a single employee is selected and the controls are hidden.
-	const getTopOverride = (
-		groupsList: AttendanceRateGroup[],
-		userIdContext: string
-	): TopRateOverride | null => {
-		if (!topOverrideActive || userIdContext !== 'all') return null;
+	// Once the user explicitly picked a group in the top "Tipo" selector, it applies to every
+	// calculated record regardless of whether the filter is "Todos" or a single employee.
+	const getTopOverride = (groupsList: AttendanceRateGroup[]): TopRateOverride | null => {
+		if (!topOverrideActive) return null;
 		const group = groupsList.find((g) => g.id.toString() === groupForAllId);
+		if (!group) return null;
 		return {
-			rateGroupId: group?.id ?? null,
-			rateGroupName: group?.name ?? '',
-			priceHour: hourlyRate ?? formatCurrencyWithoutSymbol(group?.price_hour ?? 0),
-			priceHour50: rate50 ?? formatCurrencyWithoutSymbol(group?.price_hour_50 ?? 0),
-			priceHour100: rate100 ?? formatCurrencyWithoutSymbol(group?.price_hour_100 ?? 0),
+			rateGroupId: group.id,
+			rateGroupName: group.name,
+			priceHour: formatCurrencyWithoutSymbol(group.price_hour),
+			priceHour50: formatCurrencyWithoutSymbol(group.price_hour_50),
+			priceHour100: formatCurrencyWithoutSymbol(group.price_hour_100),
 		};
 	};
 
@@ -354,7 +304,7 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 		});
 
 		setSchedules(schedulesData || []);
-		const topOverride = getTopOverride(resolvedGroups, launchUserId);
+		const topOverride = getTopOverride(resolvedGroups);
 		const employees = buildEmployeeCalcs(
 			filteredAttendanceData || [],
 			schedulesData || [],
@@ -577,7 +527,7 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 						? users.filter((user) => user.role !== 'QR')
 						: users.filter((user) => user.uid_user === selectedUserId);
 				const defaultGroup = groupsForLiquidation[0] ?? null;
-				const topOverride = getTopOverride(groupsForLiquidation, selectedUserId);
+				const topOverride = getTopOverride(groupsForLiquidation);
 
 				usersToSeed.forEach((user) => {
 					employeeMap[user.uid_user] = {
@@ -731,23 +681,16 @@ export function LiquidarTab({ users, onLiquidated }: LiquidarTabProps) {
 						onYearChange={setYear}
 						onMonthChange={setMonth}
 					/>
-					<RateGroupSelect
-						id="group-for-all"
-						label="Tipo"
-						groups={groups}
-						value={groupForAllId}
-						onChange={applyGroupToAllEmployees}
-						disabled={calculating || loading || loadingGroups}
-					/>
-					<RatesInputs
-						hourlyRate={hourlyRate}
-						rate50={rate50}
-						rate100={rate100}
-						loadingRates={loadingGroups}
-						onHourlyRateChange={(value) => applyBulkRateChange('priceHour', value)}
-						onRate50Change={(value) => applyBulkRateChange('priceHour50', value)}
-						onRate100Change={(value) => applyBulkRateChange('priceHour100', value)}
-					/>
+					{!calculatedHours && (
+						<RateGroupSelect
+							id="group-for-all"
+							label="Tipo"
+							groups={groups}
+							value={groupForAllId}
+							onChange={applyGroupToAllEmployees}
+							disabled={calculating || loading || loadingGroups}
+						/>
+					)}
 					{!loadingGroups && groups.length === 0 && (
 						<div className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">
 							No hay grupos de precios configurados. Creá uno en Configuración de asistencia para

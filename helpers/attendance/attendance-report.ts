@@ -19,6 +19,7 @@ import {
 } from './schedule-split';
 import { matchesTerm } from '@/helpers/search/match';
 import { isDateInMonth } from './holidays';
+import { AUTO_CLOSE_OUT_DESCRIPTION } from '@/constants/attendance/attendance';
 
 export interface AttendanceReportFlags {
 	/** Full minutes late beyond tolerance, or null when on time/not applicable. */
@@ -63,6 +64,11 @@ export interface AttendanceReportEntriesGroup {
 
 const toMinutes = (ms: number) => ms / 60_000;
 
+// The daily cron's 23:59 auto-out for someone still clocked in: not a real exit.
+function isAutoClosedPair(pair: HourPair): boolean {
+	return pair.outEntry?.description === AUTO_CLOSE_OUT_DESCRIPTION;
+}
+
 /** One per-day attendance group: entries belonging to the same employee and Argentina-local day. */
 function groupPairsByDay(pairs: HourPair[]): Map<string, HourPair[]> {
 	const byDay = new Map<string, HourPair[]>();
@@ -75,57 +81,71 @@ function groupPairsByDay(pairs: HourPair[]): Map<string, HourPair[]> {
 	return byDay;
 }
 
-/** The shifts (by index, ascending) a pair's interval overlaps: entry <= shift end and exit (or
- * +Infinity while still open) >= shift start. A pair entirely inside a gap between two shifts -
- * finished before the next one starts - overlaps none. */
-function overlappingShiftIndices(pair: HourPair, starts: number[], ends: number[]): number[] {
-	const inTime = new Date(pair.inEntry.entry_time).getTime();
-	const outTime = pair.outEntry ? new Date(pair.outEntry.entry_time).getTime() : Infinity;
+/** Indices (within one day's pairs) whose interval overlaps a shift: entry <= shift end and exit
+ * (or +Infinity while still open) >= shift start. A pair entirely inside a gap between two shifts
+ * overlaps none. */
+function pairsOverlappingShift(pairs: HourPair[], shiftStart: number, shiftEnd: number): number[] {
 	const indices: number[] = [];
-	for (let i = 0; i < starts.length; i++) {
-		if (inTime <= ends[i] && outTime >= starts[i]) indices.push(i);
+	for (let i = 0; i < pairs.length; i++) {
+		const inTime = new Date(pairs[i].inEntry.entry_time).getTime();
+		const outTime = pairs[i].outEntry
+			? new Date(pairs[i].outEntry!.entry_time).getTime()
+			: Infinity;
+		if (inTime <= shiftEnd && outTime >= shiftStart) indices.push(i);
 	}
 	return indices;
 }
 
 /**
- * Matches each of a day's pairs to the 'normal' shift used for its late check (the earliest shift
- * it overlaps) and the shift used for its early-exit check (the latest shift it overlaps). A
- * continuous pair spanning a split shift's gap (e.g. 08-17 over 08-12/14-18) is checked for
- * lateness against the first half and for an early exit against the second half; a pair ending
- * before the next shift starts (e.g. a 13:00-13:30 break) gets null for both instead of being
- * pulled into a shift it never reaches. Returns all-null for a day with no 'normal' shifts.
+ * Checks each 'normal' shift of the day independently against every pair overlapping it: the
+ * earliest entry among them vs the shift start (late) and the latest exit vs the shift end
+ * (early, skipped if any overlapping pair is still open). A pair spanning a split shift's gap
+ * (e.g. 08-17 over 08-12/14-18) is checked against both halves, so it's only flagged if it's
+ * actually late into the first or early out of the second. A row flagged by more than one shift
+ * accumulates the minutes. Returns all-null for a day with no 'normal' shifts.
  */
-function matchShiftsToPairs(
+function computeLateEarlyMinutes(
 	pairs: HourPair[],
 	normalShifts: AttendanceSchedule[],
-	dateOnly: string
-): { lateShift: AttendanceSchedule | null; earlyShift: AttendanceSchedule | null }[] {
-	if (normalShifts.length === 0) return pairs.map(() => ({ lateShift: null, earlyShift: null }));
+	dateOnly: string,
+	toleranceMinutes: number
+): { late: (number | null)[]; early: (number | null)[] } {
+	const late: (number | null)[] = pairs.map(() => null);
+	const early: (number | null)[] = pairs.map(() => null);
 
-	const sorted = [...normalShifts].sort((a, b) => (a.check_in_time < b.check_in_time ? -1 : 1));
-	const starts = sorted.map((s) => combineArgentinaDateTime(dateOnly, s.check_in_time).getTime());
-	const ends = sorted.map((s) => combineArgentinaDateTime(dateOnly, s.check_out_time).getTime());
+	for (const shift of normalShifts) {
+		const shiftStart = combineArgentinaDateTime(dateOnly, shift.check_in_time).getTime();
+		const shiftEnd = combineArgentinaDateTime(dateOnly, shift.check_out_time).getTime();
+		const overlapping = pairsOverlappingShift(pairs, shiftStart, shiftEnd);
+		if (overlapping.length === 0) continue;
 
-	return pairs.map((pair) => {
-		const indices = overlappingShiftIndices(pair, starts, ends);
-		if (indices.length === 0) return { lateShift: null, earlyShift: null };
-		return {
-			lateShift: sorted[indices[0]],
-			earlyShift: sorted[indices[indices.length - 1]],
-		};
-	});
-}
+		let earliestIdx = overlapping[0];
+		for (const i of overlapping) {
+			if (new Date(pairs[i].inEntry.entry_time) < new Date(pairs[earliestIdx].inEntry.entry_time))
+				earliestIdx = i;
+		}
+		const lateDiff = toMinutes(
+			new Date(pairs[earliestIdx].inEntry.entry_time).getTime() - shiftStart
+		);
+		if (lateDiff > toleranceMinutes)
+			late[earliestIdx] = (late[earliestIdx] ?? 0) + Math.round(lateDiff);
 
-/** Index ranges (ascending) of pairs sharing the same matched shift, within one day. */
-function bucketsByShift(matchedShifts: (AttendanceSchedule | null)[]): number[][] {
-	const buckets = new Map<AttendanceSchedule | null, number[]>();
-	matchedShifts.forEach((shift, i) => {
-		const list = buckets.get(shift);
-		if (list) list.push(i);
-		else buckets.set(shift, [i]);
-	});
-	return matchedShifts.map((shift) => buckets.get(shift)!);
+		const hasOpenPair = overlapping.some((i) => !pairs[i].outEntry || isAutoClosedPair(pairs[i]));
+		if (hasOpenPair) continue;
+
+		let latestIdx = overlapping[0];
+		for (const i of overlapping) {
+			if (new Date(pairs[i].outEntry!.entry_time) > new Date(pairs[latestIdx].outEntry!.entry_time))
+				latestIdx = i;
+		}
+		const earlyDiff = toMinutes(
+			shiftEnd - new Date(pairs[latestIdx].outEntry!.entry_time).getTime()
+		);
+		if (earlyDiff > toleranceMinutes)
+			early[latestIdx] = (early[latestIdx] ?? 0) + Math.round(earlyDiff);
+	}
+
+	return { late, early };
 }
 
 /** One employee's punches for the month, turned into report rows with late/early/open flags. */
@@ -148,36 +168,28 @@ export function buildAttendanceReportRowsForUser(
 		const normalShifts = schedules.filter(
 			(s) => s.day_group === dayGroup && s.shift_type === 'normal'
 		);
-		const matched = matchShiftsToPairs(dayPairs, normalShifts, dateOnly);
-		const lateShifts = matched.map((m) => m.lateShift);
-		const earlyShifts = matched.map((m) => m.earlyShift);
-		const lateBuckets = bucketsByShift(lateShifts);
-		const earlyBuckets = bucketsByShift(earlyShifts);
+		const { late, early } = computeLateEarlyMinutes(
+			dayPairs,
+			normalShifts,
+			dateOnly,
+			toleranceMinutes
+		);
 
 		dayPairs.forEach((pair, i) => {
-			const lateShift = lateShifts[i];
-			const earlyShift = earlyShifts[i];
-			const isEarliestInLateBucket = lateBuckets[i][0] === i;
-			const earlyBucket = earlyBuckets[i];
-			const isLatestInEarlyBucket = earlyBucket[earlyBucket.length - 1] === i;
+			const lateMinutes = late[i];
 
-			let lateMinutes: number | null = null;
-			if (lateShift && isEarliestInLateBucket) {
-				const shiftStart = combineArgentinaDateTime(dateOnly, lateShift.check_in_time);
-				const diff = toMinutes(new Date(pair.inEntry.entry_time).getTime() - shiftStart.getTime());
-				if (diff > toleranceMinutes) lateMinutes = Math.round(diff);
-			}
-
-			let earlyMinutes: number | null = null;
+			let earlyMinutes: number | null = early[i];
 			let noExit = false;
 			let inProgress = false;
 			if (!pair.outEntry) {
+				earlyMinutes = null;
+				// Future-dated open punch: not a problem yet, no flag at all.
 				if (dateOnly === todayDateOnly) inProgress = true;
-				else noExit = true;
-			} else if (earlyShift && isLatestInEarlyBucket) {
-				const shiftEnd = combineArgentinaDateTime(dateOnly, earlyShift.check_out_time);
-				const diff = toMinutes(shiftEnd.getTime() - new Date(pair.outEntry.entry_time).getTime());
-				if (diff > toleranceMinutes) earlyMinutes = Math.round(diff);
+				else if (dateOnly < todayDateOnly) noExit = true;
+			} else if (isAutoClosedPair(pair)) {
+				// Cron-generated 23:59 out: the person never actually clocked out.
+				earlyMinutes = null;
+				noExit = true;
 			}
 
 			rows.push({
@@ -282,9 +294,12 @@ export function buildAttendanceReportSummaries(
 		.sort((a, b) => a.userName.localeCompare(b.userName));
 }
 
-/** Inclusive 'HH:mm' range check; `from > to` is read as an overnight range (e.g. 22:00-02:00). */
+/** Inclusive 'HH:mm' range check; when only one bound is set it filters alone; `from > to` with
+ * both set is read as an overnight range (e.g. 22:00-02:00). */
 export function isTimeInRange(time: string, from: string, to: string): boolean {
-	if (!from || !to) return true;
+	if (!from && !to) return true;
+	if (!to) return time >= from;
+	if (!from) return time <= to;
 	return from <= to ? time >= from && time <= to : time >= from || time <= to;
 }
 

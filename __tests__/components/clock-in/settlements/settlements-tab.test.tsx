@@ -155,6 +155,11 @@ const DEFAULT_GROUPS = [
 	{ id: 1, name: 'General', price_hour: 1000, price_hour_50: 1500, price_hour_100: 2000 },
 ];
 
+const TWO_GROUPS = [
+	...DEFAULT_GROUPS,
+	{ id: 2, name: 'VIP', price_hour: 2000, price_hour_50: 3000, price_hour_100: 4000 },
+];
+
 function setupDefaultMocks() {
 	(listRateGroups as jest.Mock).mockResolvedValue({ data: DEFAULT_GROUPS, error: null });
 	(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({ data: [], error: null });
@@ -190,6 +195,12 @@ function setEmployee(userId: string) {
 	fireEvent.change(selects[0], { target: { value: userId } });
 }
 
+// The top "Tipo" selector; always the 4th select-native (after Empleado, Año, Mes).
+function setTipo(groupId: string) {
+	const selects = screen.getAllByTestId('select-native');
+	fireEvent.change(selects[3], { target: { value: groupId } });
+}
+
 // Controllable promise: lets a test resolve an in-flight fetch at a chosen moment, to reproduce races.
 function makeDeferred<T>() {
 	let resolve!: (value: T) => void;
@@ -212,9 +223,7 @@ describe('LiquidarTab', () => {
 			expect(screen.getByText('Empleado')).toBeInTheDocument();
 			expect(screen.getByText('Año')).toBeInTheDocument();
 			expect(screen.getByText('Mes')).toBeInTheDocument();
-			expect(screen.getByText('Pago por hora')).toBeInTheDocument();
-			expect(screen.getByText('Pago por hora al 50%')).toBeInTheDocument();
-			expect(screen.getByText('Pago por hora al 100%')).toBeInTheDocument();
+			expect(screen.getByText('Tipo')).toBeInTheDocument();
 			expect(screen.getByRole('button', { name: /calcular horas/i })).toBeInTheDocument();
 		});
 
@@ -424,24 +433,7 @@ describe('LiquidarTab', () => {
 	});
 
 	describe('rates', () => {
-		it('preselects the only configured rate group and prefills the three bulk rate fields', async () => {
-			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-
-			await waitFor(() => expect(container.querySelector('#hourly-rate')).toHaveValue('1000'));
-			expect(container.querySelector('#rate-50')).toHaveValue('1500');
-			expect(container.querySelector('#rate-100')).toHaveValue('2000');
-		});
-
-		it('allows editing the bulk rate fields on screen', async () => {
-			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(container.querySelector('#hourly-rate')).toHaveValue('1000'));
-
-			fireEvent.change(container.querySelector('#rate-50')!, { target: { value: '1800' } });
-
-			expect(container.querySelector('#rate-50')).toHaveValue('1800');
-		});
-
-		it('updates the header amount for every employee when the bulk rate is edited', async () => {
+		it('preselects the only configured rate group for every employee by default', async () => {
 			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
 				data: [
 					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
@@ -452,14 +444,97 @@ describe('LiquidarTab', () => {
 			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
 
 			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
-			await waitFor(() => expect(listRateGroups).toHaveBeenCalled());
 			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 
+			expect(container.querySelector('#u1-hourly-rate')).toHaveValue('1000');
+			expect(container.querySelector('#u1-rate-50')).toHaveValue('1500');
+			expect(container.querySelector('#u1-rate-100')).toHaveValue('2000');
+		});
+
+		it("allows editing an employee's own rate fields on screen, updating its amount", async () => {
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
+					makeAttendanceEntry('u1', 'regular_out', iso(MON, '17:00')),
+				],
+				error: null,
+			});
+			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+
+			const { container } = render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await calculate();
 			await waitFor(() => expect(screen.getByText('$8000')).toBeInTheDocument());
 
-			fireEvent.change(container.querySelector('#hourly-rate')!, { target: { value: '2000' } });
+			fireEvent.change(container.querySelector('#u1-hourly-rate')!, { target: { value: '2000' } });
 
+			expect(container.querySelector('#u1-hourly-rate')).toHaveValue('2000');
 			await waitFor(() => expect(screen.getByText('$16000')).toBeInTheDocument());
+		});
+
+		it('applying "Tipo" before calculating uses that group for every employee with "Todos"', async () => {
+			(listRateGroups as jest.Mock).mockResolvedValue({ data: TWO_GROUPS, error: null });
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
+					makeAttendanceEntry('u1', 'regular_out', iso(MON, '17:00')),
+				],
+				error: null,
+			});
+			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+
+			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await waitFor(() => expect(screen.getByText('VIP')).toBeInTheDocument());
+
+			setTipo('2');
+			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
+
+			// 8h normal at VIP's 2000/h.
+			expect(screen.getByText('$16000')).toBeInTheDocument();
+		});
+
+		it('applying "Tipo" before calculating also applies with a single employee selected, not only "Todos"', async () => {
+			(listRateGroups as jest.Mock).mockResolvedValue({ data: TWO_GROUPS, error: null });
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
+					makeAttendanceEntry('u1', 'regular_out', iso(MON, '17:00')),
+				],
+				error: null,
+			});
+			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+
+			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await waitFor(() => expect(screen.getByText('VIP')).toBeInTheDocument());
+
+			setEmployee('u1');
+			setTipo('2');
+			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
+
+			expect(screen.getByText('$16000')).toBeInTheDocument();
+		});
+
+		it('hides the top "Tipo" selector after calculating', async () => {
+			(listRateGroups as jest.Mock).mockResolvedValue({ data: TWO_GROUPS, error: null });
+			(getAttendanceEntriesForMonth as jest.Mock).mockResolvedValue({
+				data: [
+					makeAttendanceEntry('u1', 'regular_in', iso(MON, '09:00')),
+					makeAttendanceEntry('u1', 'regular_out', iso(MON, '17:00')),
+				],
+				error: null,
+			});
+			(getSchedules as jest.Mock).mockResolvedValue({ data: [], error: null });
+
+			render(<LiquidarTab users={mockUsers} onLiquidated={jest.fn()} />);
+			await waitFor(() => expect(screen.getByText('VIP')).toBeInTheDocument());
+			const selectsBefore = screen.getAllByTestId('select-native').length;
+			await calculate();
+			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
+
+			// Only the per-card selector remains
+			expect(screen.getAllByTestId('select-native')).toHaveLength(selectsBefore);
 		});
 	});
 

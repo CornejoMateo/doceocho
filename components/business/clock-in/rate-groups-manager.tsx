@@ -54,9 +54,9 @@ export function RateGroupsManager() {
 	const [actionLoading, setActionLoading] = useState(false);
 
 	const [name, setName] = useState('');
-	const [priceHour, setPriceHour] = useState('0');
-	const [priceHour50, setPriceHour50] = useState('0');
-	const [priceHour100, setPriceHour100] = useState('0');
+	const [priceHour, setPriceHour] = useState('');
+	const [priceHour50, setPriceHour50] = useState('');
+	const [priceHour100, setPriceHour100] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const isSubmittingRef = useRef(false);
 
@@ -84,9 +84,9 @@ export function RateGroupsManager() {
 	const handleAdd = () => {
 		setEditingGroup(null);
 		setName('');
-		setPriceHour('0');
-		setPriceHour50('0');
-		setPriceHour100('0');
+		setPriceHour('');
+		setPriceHour50('');
+		setPriceHour100('');
 		setView('form');
 	};
 
@@ -137,10 +137,19 @@ export function RateGroupsManager() {
 		const priceHour50Value = parseArsToNumber(priceHour50);
 		const priceHour100Value = parseArsToNumber(priceHour100);
 
-		if (priceHourValue < 0 || priceHour50Value < 0 || priceHour100Value < 0) {
+		const missingPrices = [
+			priceHourValue <= 0 && 'precio por hora',
+			priceHour50Value <= 0 && 'precio por hora al 50%',
+			priceHour100Value <= 0 && 'precio por hora al 100%',
+		].filter((label): label is string => !!label);
+
+		if (missingPrices.length > 0) {
 			toast({
-				title: 'Error',
-				description: 'Los precios deben ser valores válidos y no negativos.',
+				title: 'Datos incompletos',
+				description:
+					missingPrices.length === 3
+						? 'Completá los tres precios.'
+						: `Completá: ${missingPrices.join(', ')}.`,
 				variant: 'destructive',
 			});
 			return;
