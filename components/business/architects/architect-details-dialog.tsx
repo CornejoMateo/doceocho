@@ -8,15 +8,17 @@ import {
 	DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { useScopedCanEdit } from '@/components/permissions/edit-scope';
 import { Architect } from '@/lib/architects/architects';
 import { Client, getClientsByArchitectId } from '@/lib/clients/clients';
-import { MapPin, X, IdCard, Users } from 'lucide-react';
+import { MapPin, X, IdCard, Users, Plus } from 'lucide-react';
 import { EmailLink } from '@/components/ui/email-link';
 import { WhatsAppLink } from '@/components/ui/whatsapp-link';
 import { AddressLink } from '@/components/ui/address-link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TwoLineName, ClientDisplay } from '@/components/ui/two-line-name';
 import { getArchitectDisplayName, getArchitectSecondaryName } from '@/lib/architects/display-name';
+import { ClientsAddDialog } from '@/components/business/clients/clients-add-dialog';
 
 interface ArchitectDetailsDialogProps {
 	architect: Architect | null;
@@ -29,21 +31,48 @@ export function ArchitectDetailsDialog({
 	isOpen,
 	onClose,
 }: ArchitectDetailsDialogProps) {
+	const notIsAuthorizedForClients = !useScopedCanEdit('clients');
 	const [clients, setClients] = useState<Client[]>([]);
-	const [isLoadingClients, setIsLoadingClients] = useState(false);
+	// The architect id the loaded `clients` belong to, so a stale response never renders as the
+	// current architect's list and a fresh open never shows a leftover count from the previous one.
+	const [loadedArchitectId, setLoadedArchitectId] = useState<number | null>(null);
+	const [isLoadingClients, setIsLoadingClients] = useState(true);
+	const [clientsError, setClientsError] = useState(false);
+	const [isAddClientOpen, setIsAddClientOpen] = useState(false);
+	const requestIdRef = useRef(0);
+
+	const fetchClients = useCallback((architectId: number) => {
+		const requestId = ++requestIdRef.current;
+		setIsLoadingClients(true);
+		setClientsError(false);
+		getClientsByArchitectId(architectId)
+			.then(({ data, error }) => {
+				if (requestId !== requestIdRef.current) return;
+				if (error) {
+					setClientsError(true);
+					return;
+				}
+				setClients(data ?? []);
+				setLoadedArchitectId(architectId);
+			})
+			.catch(() => {
+				if (requestId !== requestIdRef.current) return;
+				setClientsError(true);
+			})
+			.finally(() => {
+				if (requestId === requestIdRef.current) setIsLoadingClients(false);
+			});
+	}, []);
 
 	useEffect(() => {
-		if (!isOpen || !architect?.id) {
-			setClients([]);
-			return;
-		}
-		setIsLoadingClients(true);
-		getClientsByArchitectId(architect.id)
-			.then(({ data }) => setClients(data ?? []))
-			.finally(() => setIsLoadingClients(false));
-	}, [isOpen, architect?.id]);
+		if (!isOpen || !architect?.id) return;
+		fetchClients(architect.id);
+	}, [isOpen, architect?.id, fetchClients]);
 
 	if (!architect) return null;
+
+	// Known only once the fetch for this exact architect (not a stale one) has resolved.
+	const clientsReady = !isLoadingClients && !clientsError && loadedArchitectId === architect.id;
 
 	return (
 		<Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -107,11 +136,28 @@ export function ArchitectDetailsDialog({
 					</div>
 
 					<div className="border-t pt-3">
-						<h4 className="font-medium text-xs flex items-center gap-1 mb-2">
-							<Users className="h-3.5 w-3.5" />
-							Clientes ({clients.length})
-						</h4>
-						{isLoadingClients ? (
+						<div className="flex items-center justify-between mb-2">
+							<h4 className="font-medium text-xs flex items-center gap-1">
+								<Users className="h-3.5 w-3.5" />
+								Clientes{clientsReady ? ` (${clients.length})` : ''}
+							</h4>
+							{!notIsAuthorizedForClients && (
+								<Button
+									variant="outline"
+									size="sm"
+									className="h-7 gap-1 text-xs"
+									onClick={() => setIsAddClientOpen(true)}
+								>
+									<Plus className="h-3 w-3" />
+									Cargar nuevo cliente
+								</Button>
+							)}
+						</div>
+						{clientsError ? (
+							<p className="text-sm text-destructive text-center py-4">
+								No se pudieron cargar los clientes. Intentá nuevamente.
+							</p>
+						) : !clientsReady ? (
 							<p className="text-sm text-muted-foreground text-center py-4">Cargando clientes...</p>
 						) : clients.length > 0 ? (
 							<div className="space-y-2">
@@ -129,6 +175,13 @@ export function ArchitectDetailsDialog({
 					</div>
 				</div>
 			</DialogContent>
+
+			<ClientsAddDialog
+				open={isAddClientOpen}
+				onOpenChange={setIsAddClientOpen}
+				defaultArchitectId={architect.id}
+				onClientAdded={() => fetchClients(architect.id)}
+			/>
 		</Dialog>
 	);
 }
