@@ -95,8 +95,8 @@ export function BudgetFormModal({
 				amountUsd: budget.amount_usd?.toString() || FORM_DEFAULTS.amountUsd,
 				usdRate:
 					budget.usd_quote?.toLocaleString('es-AR', {
-						minimumFractionDigits: 0,
-						maximumFractionDigits: 3,
+						minimumFractionDigits: 2,
+						maximumFractionDigits: 2,
 					}) || '',
 				workId: budget.folder_budget?.work_id
 					? String(budget.folder_budget.work_id)

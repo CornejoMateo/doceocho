@@ -5,6 +5,8 @@ export const TARGET_LOCATION = {
 
 export const DEFAULT_RADIUS_METERS = 50;
 
+export const DEFAULT_TOLERANCE_MINUTES = 0;
+
 export const DEFAULT_PRICE_HOUR = 0;
 export const DEFAULT_PRICE_HOUR_50 = 0;
 export const DEFAULT_PRICE_HOUR_100 = 0;

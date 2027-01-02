@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase-client';
 import { getLocalDate } from '@/utils/format-date';
+import { fetchAllPages } from '@/lib/suppliers/pagination';
 
 export interface AttendanceEntry {
 	attendance_id: number;
@@ -190,36 +191,75 @@ export async function getAttendanceStatus(
 	};
 }
 
+function toDateOnly(date: Date): string {
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+		date.getDate()
+	).padStart(2, '0')}`;
+}
+
+// Shared by getAttendanceEntriesForMonth and getAttendanceEntriesForMonthWithNeighborDays.
+// Paginated so a busy month's entries (any company with several employees easily passes
+// PostgREST's 1000-row default page) are never silently truncated.
+function fetchAttendanceEntriesByDateRange(
+	startDate: string,
+	endDate: string
+): Promise<{ data: any[] | null; error: any }> {
+	return fetchAllPages((from, to) => {
+		const supabase = getSupabaseClient();
+		return (
+			supabase
+				.from('attendance_entries')
+				.select(
+					`
+				*,
+				attendance!inner (
+					date,
+					user_id,
+					users!inner (
+						name,
+						last_name,
+						username
+					)
+				)
+			`
+				)
+				.gte('attendance.date', startDate)
+				.lte('attendance.date', endDate)
+				.not('attendance.users.role', 'eq', 'QR')
+				// Stable order so pages never repeat or skip rows
+				.order('id')
+				.range(from, to)
+		);
+	});
+}
+
 export async function getAttendanceEntriesForMonth(
 	year: number,
 	month: number
 ): Promise<{ data: any[] | null; error: any }> {
-	const supabase = getSupabaseClient();
-
 	const startOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-01`;
 	const endOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-${new Date(year, month + 1, 0).getDate()}`;
 
-	const { data, error } = await supabase
-		.from('attendance_entries')
-		.select(
-			`
-			*,
-			attendance!inner (
-				date,
-				user_id,
-				users (
-					name,
-					last_name,
-					username
-				)
-			)
-		`
-		)
-		.gte('attendance.date', startOfMonth)
-		.lte('attendance.date', endOfMonth)
-		.not('attendance.users.role', 'eq', 'QR');
+	return fetchAttendanceEntriesByDateRange(startOfMonth, endOfMonth);
+}
 
-	return { data, error };
+// Same entries as getAttendanceEntriesForMonth, padded one calendar day on each side. A pair
+// crossing the month boundary (e.g. clock-in 23:00 on the last day, clock-out 01:00 the next day)
+// lives in two different `attendance` rows (grouped by the local date of each punch), so pairing
+// client-side needs both neighbor days' punches available - callers must then keep only the
+// resulting rows whose own entry date falls in the selected month (see filterAttendanceReportRowsByMonth).
+// Only the attendance report uses this; getAttendanceEntriesForMonth itself stays exact for
+// settlements and other callers.
+export async function getAttendanceEntriesForMonthWithNeighborDays(
+	year: number,
+	month: number
+): Promise<{ data: any[] | null; error: any }> {
+	const dayBefore = new Date(year, month, 1);
+	dayBefore.setDate(dayBefore.getDate() - 1);
+	const dayAfter = new Date(year, month + 1, 0);
+	dayAfter.setDate(dayAfter.getDate() + 1);
+
+	return fetchAttendanceEntriesByDateRange(toDateOnly(dayBefore), toDateOnly(dayAfter));
 }
 
 export function mapAttendanceEntries(data: any[]): AttendanceEntryWithDate[] {

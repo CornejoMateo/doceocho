@@ -17,6 +17,8 @@ export interface ExportColumn<T> {
 	width?: number;
 	/** Relative PDF width; columns with weights split the printable width (long text > short values). */
 	weight?: number;
+	/** Excel-only display format for numeric cells: 'money' (ARS, matches formatCurrency) or a literal Excel format code. */
+	format?: string;
 	accessor: (row: T, mode: ExportMode) => ExportCell;
 }
 
@@ -26,6 +28,7 @@ export type ExportTable = {
 	aligns: ('left' | 'right' | 'center')[];
 	widths: (number | undefined)[];
 	weights: (number | undefined)[];
+	formats: (string | undefined)[];
 };
 
 export function buildTableFromColumns<T>(
@@ -39,6 +42,7 @@ export function buildTableFromColumns<T>(
 		aligns: columns.map((c) => c.align ?? 'left'),
 		widths: columns.map((c) => c.width),
 		weights: columns.map((c) => c.weight),
+		formats: columns.map((c) => c.format),
 	};
 }
 

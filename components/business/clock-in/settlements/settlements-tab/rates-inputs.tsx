@@ -11,6 +11,9 @@ interface RatesInputsProps {
 	onHourlyRateChange: (value: string) => void;
 	onRate50Change: (value: string) => void;
 	onRate100Change: (value: string) => void;
+	// Namespaces the DOM ids so this component can render more than once on screen at a time
+	// (the top "apply to all" instance plus one per employee card).
+	idPrefix?: string;
 }
 
 export function RatesInputs({
@@ -21,14 +24,15 @@ export function RatesInputs({
 	onHourlyRateChange,
 	onRate50Change,
 	onRate100Change,
+	idPrefix = '',
 }: RatesInputsProps) {
 	return (
 		<div className="grid grid-cols-3 gap-3">
 			<div className="space-y-2">
-				<Label htmlFor="hourly-rate">Pago por hora</Label>
+				<Label htmlFor={`${idPrefix}hourly-rate`}>Pago por hora</Label>
 				<div className="relative">
 					<Input
-						id="hourly-rate"
+						id={`${idPrefix}hourly-rate`}
 						type="text"
 						value={hourlyRate !== null ? hourlyRate : ''}
 						onChange={(e) => onHourlyRateChange(formatNumber(e.target.value))}
@@ -41,10 +45,10 @@ export function RatesInputs({
 				</div>
 			</div>
 			<div className="space-y-2">
-				<Label htmlFor="rate-50">Pago por hora al 50%</Label>
+				<Label htmlFor={`${idPrefix}rate-50`}>Pago por hora al 50%</Label>
 				<div className="relative">
 					<Input
-						id="rate-50"
+						id={`${idPrefix}rate-50`}
 						type="text"
 						value={rate50 !== null ? rate50 : ''}
 						onChange={(e) => onRate50Change(formatNumber(e.target.value))}
@@ -57,10 +61,10 @@ export function RatesInputs({
 				</div>
 			</div>
 			<div className="space-y-2">
-				<Label htmlFor="rate-100">Pago por hora al 100%</Label>
+				<Label htmlFor={`${idPrefix}rate-100`}>Pago por hora al 100%</Label>
 				<div className="relative">
 					<Input
-						id="rate-100"
+						id={`${idPrefix}rate-100`}
 						type="text"
 						value={rate100 !== null ? rate100 : ''}
 						onChange={(e) => onRate100Change(formatNumber(e.target.value))}

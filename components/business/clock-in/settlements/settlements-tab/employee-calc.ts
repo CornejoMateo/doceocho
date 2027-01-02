@@ -21,6 +21,7 @@ import {
 	formatAdjustmentPercent,
 } from '@/helpers/attendance/adjustment-percent';
 import type { MonthlySettlement } from '@/lib/attendance/settlements';
+import type { AttendanceRateGroup } from '@/lib/attendance/attendance-rate-groups';
 import type { User } from '@/lib/users/users';
 
 export interface PairState extends HoursBreakdown {
@@ -37,6 +38,8 @@ export interface PairState extends HoursBreakdown {
 	originalOutEntryTime: string | null;
 	inTime: string;
 	outTime: string;
+	inDescription: string | null;
+	outDescription: string | null;
 }
 
 export interface EmployeeCalc {
@@ -52,6 +55,11 @@ export interface EmployeeCalc {
 	adjustmentPercent: string;
 	description: string;
 	hasExistingSettlement: boolean;
+	rateGroupId: number | null;
+	rateGroupName: string;
+	priceHour: string;
+	priceHour50: string;
+	priceHour100: string;
 }
 
 export type EmployeeCalcMap = { [userId: string]: EmployeeCalc };
@@ -76,10 +84,19 @@ export function toPairState(pair: HourPair): PairState {
 		originalOutEntryTime: outDate ? pair.outEntry!.entry_time : null,
 		inTime,
 		outTime,
+		inDescription: pair.inEntry.description ?? null,
+		outDescription: pair.outEntry?.description ?? null,
 		normal: pair.normal,
 		overtime50: pair.overtime50,
 		overtime100: pair.overtime100,
 	};
+}
+
+// Label shown instead of a real exit time when the pair has no matching "out" punch (mirrors the
+// on-screen warning next to the time inputs); null when the exit is a real, recorded punch.
+export function openPairExitLabel(pair: PairState): string | null {
+	if (pair.outEntryId) return null;
+	return pair.outTime ? 'Salida sin registrar (estimada)' : 'Fichaje abierto';
 }
 
 export function recomputePairState(
@@ -134,12 +151,20 @@ export function recalculateEmployeeForHolidays(
 	};
 }
 
+// This employee's own (possibly hand-edited) rates, parsed from its price fields.
+export function employeeRates(employee: EmployeeCalc): SettlementRates {
+	return {
+		normal: parseArsToNumber(employee.priceHour),
+		rate50: parseArsToNumber(employee.priceHour50),
+		rate100: parseArsToNumber(employee.priceHour100),
+	};
+}
+
 // Resolves the amount to display for an employee from its current (possibly edited) hours,
-// the rates on screen, and its adjustment % input. An unparseable adjustment previews as 0% -
+// its own rates, and its adjustment % input. An unparseable adjustment previews as 0% -
 // liquidation itself is blocked separately via parseAdjustmentPercent in handleLiquidate.
 export function computeEmployeeAmount(
-	employee: EmployeeCalc,
-	rates: SettlementRates
+	employee: EmployeeCalc
 ): SettlementAmountResult & { adjustmentPercent: number } {
 	const parsedAdjustment = parseAdjustmentPercent(employee.adjustmentPercent);
 	const adjustmentPercent = parsedAdjustment ?? 0;
@@ -149,7 +174,11 @@ export function computeEmployeeAmount(
 		overtime100: parseArsToNumber(employee.toPay100),
 	};
 	try {
-		const result = calculateSettlementAmount({ hours, rates, adjustmentPercent });
+		const result = calculateSettlementAmount({
+			hours,
+			rates: employeeRates(employee),
+			adjustmentPercent,
+		});
 		return { ...result, adjustmentPercent };
 	} catch {
 		return { baseAmount: 0, finalAmount: 0, adjustmentPercent };
@@ -167,13 +196,47 @@ export function isEmployeeAdjusted(employee: EmployeeCalc): boolean {
 	);
 }
 
+// Preselects the saved settlement's group if it still exists, otherwise the first group
+// (lowest id, since listRateGroups orders ascending by id); null when there are no groups at all.
+export function resolveRateGroupForEmployee(
+	existing: MonthlySettlement | undefined,
+	groups: AttendanceRateGroup[]
+): AttendanceRateGroup | null {
+	if (groups.length === 0) return null;
+	const savedGroupId = existing?.rate_group_id ?? null;
+	const matched = savedGroupId != null ? groups.find((g) => g.id === savedGroupId) : undefined;
+	return matched ?? groups[0];
+}
+
+function employeeRateFields(group: AttendanceRateGroup | null) {
+	return {
+		rateGroupId: group?.id ?? null,
+		rateGroupName: group?.name ?? '',
+		priceHour: formatCurrencyWithoutSymbol(group?.price_hour ?? 0),
+		priceHour50: formatCurrencyWithoutSymbol(group?.price_hour_50 ?? 0),
+		priceHour100: formatCurrencyWithoutSymbol(group?.price_hour_100 ?? 0),
+	};
+}
+
+// A group and/or price explicitly chosen in the top "apply to all" controls before calculating;
+// when present it wins over each employee's saved/default group for every record built below.
+export interface TopRateOverride {
+	rateGroupId: number | null;
+	rateGroupName: string;
+	priceHour: string;
+	priceHour50: string;
+	priceHour100: string;
+}
+
 export function buildEmployeeCalcs(
 	entries: any[],
 	schedules: AttendanceSchedule[],
 	holidayDates: Set<string>,
 	existingByUser: Record<string, MonthlySettlement>,
 	users: User[],
-	selectedUserId: string
+	selectedUserId: string,
+	groups: AttendanceRateGroup[],
+	topOverride: TopRateOverride | null = null
 ): EmployeeCalcMap {
 	const byUser: { [userId: string]: { name: string; entries: HoursEntryWithMeta[] } } = {};
 
@@ -216,6 +279,7 @@ export function buildEmployeeCalcs(
 			adjustmentPercent: formatAdjustmentPercent(existing?.adjustment_percent),
 			description: existing?.description ?? '',
 			hasExistingSettlement: !!existing,
+			...(topOverride ?? employeeRateFields(resolveRateGroupForEmployee(existing, groups))),
 		};
 	}
 
@@ -241,6 +305,7 @@ export function buildEmployeeCalcs(
 			adjustmentPercent: formatAdjustmentPercent(existing.adjustment_percent),
 			description: existing.description ?? '',
 			hasExistingSettlement: true,
+			...(topOverride ?? employeeRateFields(resolveRateGroupForEmployee(existing, groups))),
 		};
 	}
 

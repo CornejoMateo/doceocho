@@ -75,7 +75,7 @@ describe('BankAccountForm', () => {
 		expect(screen.getByLabelText('Nombre de la Cuenta')).toHaveValue('Cuenta Principal');
 		expect(screen.getByLabelText('Banco')).toHaveValue('Santander');
 		expect(screen.getByLabelText('Número de Cuenta')).toHaveValue('123-456');
-		expect(screen.getByLabelText('Saldo inicial')).toHaveValue('1.500');
+		expect(screen.getByLabelText('Saldo inicial')).toHaveValue('1.500,00');
 		expect(screen.getByText('Actualizar')).toBeInTheDocument();
 	});
 
@@ -88,7 +88,7 @@ describe('BankAccountForm', () => {
 			/>
 		);
 
-		expect(screen.getByLabelText('Saldo inicial')).toHaveValue('-250,5');
+		expect(screen.getByLabelText('Saldo inicial')).toHaveValue('-250,50');
 	});
 
 	it('calls onCancel when cancel button is clicked', () => {

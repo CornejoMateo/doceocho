@@ -5,8 +5,8 @@ export const formatCurrency = (amount: number | null | undefined) => {
 	return new Intl.NumberFormat('es-AR', {
 		style: 'currency',
 		currency: 'ARS',
-		minimumFractionDigits: 0,
-		maximumFractionDigits: 3,
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
 	}).format(amount);
 };
 
@@ -16,8 +16,8 @@ export const formatCurrencyWithoutSymbol = (amount: number | null | undefined) =
 	if (!amount) return '0.00';
 	return new Intl.NumberFormat('es-AR', {
 		style: 'decimal',
-		minimumFractionDigits: 0,
-		maximumFractionDigits: 3,
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
 	}).format(amount);
 };
 
@@ -27,8 +27,8 @@ export const formatCurrencyUSD = (amount: number | null | undefined) => {
 	return new Intl.NumberFormat('es-AR', {
 		style: 'currency',
 		currency: 'USD',
-		minimumFractionDigits: 0,
-		maximumFractionDigits: 3,
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
 	}).format(amount);
 };
 

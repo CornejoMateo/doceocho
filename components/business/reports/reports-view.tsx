@@ -1,6 +1,8 @@
 'use client';
 
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BudgetsReport } from '@/components/business/reports/budgets/budgets-report';
+import { AttendanceReportTab } from '@/components/business/reports/attendance/attendance-report-tab';
 
 export function ReportsView() {
 	return (
@@ -14,7 +16,18 @@ export function ReportsView() {
 			</div>
 
 			{/* Content */}
-			<BudgetsReport />
+			<Tabs defaultValue="budgets" className="space-y-6">
+				<TabsList>
+					<TabsTrigger value="budgets">Presupuestos</TabsTrigger>
+					<TabsTrigger value="attendance">Fichajes</TabsTrigger>
+				</TabsList>
+				<TabsContent value="budgets">
+					<BudgetsReport />
+				</TabsContent>
+				<TabsContent value="attendance">
+					<AttendanceReportTab />
+				</TabsContent>
+			</Tabs>
 		</div>
 	);
 }

@@ -91,6 +91,25 @@ BEGIN
   END IF;
 END $$;
 
+------ ADDITIVE COLUMNS: hourly rate group used at liquidation time (idempotent) ------
+
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS rate_group_id bigint null;
+ALTER TABLE public.monthly_settlements ADD COLUMN IF NOT EXISTS rate_group_name text null;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'monthly_settlements_rate_group_id_fkey'
+  ) THEN
+    ALTER TABLE public.monthly_settlements
+      ADD CONSTRAINT monthly_settlements_rate_group_id_fkey FOREIGN KEY (rate_group_id)
+      REFERENCES public.attendance_rate_groups(id) ON UPDATE CASCADE ON DELETE SET NULL;
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS monthly_settlements_rate_group_id_idx
+ON public.monthly_settlements (rate_group_id);
+
 ------ TRIGGERS ------
 
 create or replace function public.set_monthly_settlements_updated_at()

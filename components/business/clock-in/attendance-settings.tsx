@@ -23,7 +23,6 @@ import {
 	type AttendanceDayGroup,
 	type AttendanceShiftType,
 } from '@/lib/attendance/attendance-schedules';
-import { suggestOvertimeRates } from '@/lib/attendance/attendance-hours';
 import {
 	DAY_GROUPS,
 	SHIFT_LISTS,
@@ -35,17 +34,15 @@ import {
 } from '@/helpers/attendance/schedule-form';
 import {
 	DEFAULT_RADIUS_METERS,
-	DEFAULT_PRICE_HOUR,
-	DEFAULT_PRICE_HOUR_50,
-	DEFAULT_PRICE_HOUR_100,
+	DEFAULT_TOLERANCE_MINUTES,
 	TARGET_LOCATION,
 } from '@/constants/attendance/attendance';
 import { toast } from '@/components/ui/use-toast';
 import { translateError } from '@/lib/error-translator';
 import { CoordinatesHelpDialog } from './coordinates-help-dialog';
+import { RateGroupsManager } from './rate-groups-manager';
 import { HelpCircleIcon, ChevronDown, ChevronRight } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { formatCurrencyWithoutSymbol, formatNumber, parseArsToNumber } from '@/utils/formats-money';
 
 interface AttendanceSettingsProps {
 	open: boolean;
@@ -59,9 +56,9 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 	const [adminSquareMeters, setAdminSquareMeters] = useState<string>(
 		DEFAULT_RADIUS_METERS.toString()
 	);
-	const [priceHour, setPriceHour] = useState<string>(DEFAULT_PRICE_HOUR.toString());
-	const [priceHour50, setPriceHour50] = useState<string>(DEFAULT_PRICE_HOUR_50.toString());
-	const [priceHour100, setPriceHour100] = useState<string>(DEFAULT_PRICE_HOUR_100.toString());
+	const [toleranceMinutes, setToleranceMinutes] = useState<string>(
+		DEFAULT_TOLERANCE_MINUTES.toString()
+	);
 	const [targetLatitude, setTargetLatitude] = useState<string>(TARGET_LOCATION.latitude.toString());
 	const [targetLongitude, setTargetLongitude] = useState<string>(
 		TARGET_LOCATION.longitude.toString()
@@ -125,34 +122,6 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 		}));
 	};
 
-	const handlePriceHourChange = (value: string) => {
-		setPriceHour(formatNumber(value));
-	};
-
-	const handlePriceHour50Change = (value: string) => {
-		setPriceHour50(formatNumber(value));
-	};
-
-	const handlePriceHour100Change = (value: string) => {
-		setPriceHour100(formatNumber(value));
-	};
-
-	// Normal price must be a valid number > 0 to derive al-50/al-100 from it.
-	const priceHourNumericValue = parseArsToNumber(priceHour);
-	const canSuggestRates = priceHourNumericValue > 0;
-
-	const handleSuggestPriceHour50 = () => {
-		if (!canSuggestRates) return;
-		const { rate50 } = suggestOvertimeRates(priceHourNumericValue);
-		setPriceHour50(formatCurrencyWithoutSymbol(rate50));
-	};
-
-	const handleSuggestPriceHour100 = () => {
-		if (!canSuggestRates) return;
-		const { rate100 } = suggestOvertimeRates(priceHourNumericValue);
-		setPriceHour100(formatCurrencyWithoutSymbol(rate100));
-	};
-
 	// Guards against a stale load (from a closed/reopened dialog) overwriting a newer load or edits.
 	const loadRequestIdRef = useRef(0);
 
@@ -180,29 +149,14 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 				setAdminSquareMeters(DEFAULT_RADIUS_METERS.toString());
 			}
 
-			const hasPriceHour = settings?.price_hour !== null && settings?.price_hour !== undefined;
-			const priceHourValue = hasPriceHour ? (settings!.price_hour as number) : DEFAULT_PRICE_HOUR;
-			setPriceHour(
-				hasPriceHour ? formatCurrencyWithoutSymbol(priceHourValue) : DEFAULT_PRICE_HOUR.toString()
-			);
-
-			const hasPriceHour50 =
-				settings?.price_hour_50 !== null && settings?.price_hour_50 !== undefined;
-			const hasPriceHour100 =
-				settings?.price_hour_100 !== null && settings?.price_hour_100 !== undefined;
-			const suggested = suggestOvertimeRates(priceHourValue);
-
-			setPriceHour50(
-				hasPriceHour50
-					? formatCurrencyWithoutSymbol(settings!.price_hour_50 as number)
-					: formatCurrencyWithoutSymbol(suggested.rate50)
-			);
-
-			setPriceHour100(
-				hasPriceHour100
-					? formatCurrencyWithoutSymbol(settings!.price_hour_100 as number)
-					: formatCurrencyWithoutSymbol(suggested.rate100)
-			);
+			if (
+				settings?.tolerance_quantity_minutes !== null &&
+				settings?.tolerance_quantity_minutes !== undefined
+			) {
+				setToleranceMinutes(settings.tolerance_quantity_minutes.toString());
+			} else {
+				setToleranceMinutes(DEFAULT_TOLERANCE_MINUTES.toString());
+			}
 
 			if (settings?.target_latitude !== null && settings?.target_latitude !== undefined) {
 				setTargetLatitude(settings.target_latitude.toString());
@@ -236,9 +190,6 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 		}
 
 		const radiusValue = parseInt(adminSquareMeters, 10);
-		const priceHourValue = parseArsToNumber(priceHour);
-		const priceHour50Value = parseArsToNumber(priceHour50);
-		const priceHour100Value = parseArsToNumber(priceHour100);
 
 		if (isNaN(radiusValue) || radiusValue < DEFAULT_RADIUS_METERS) {
 			toast({
@@ -249,32 +200,18 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			return;
 		}
 
-		if (isNaN(priceHourValue) || priceHourValue < 0) {
+		// Reject anything parseInt would silently accept part of (decimals, a leading "-", exponents,
+		// stray trailing characters): the whole trimmed string must be a plain non-negative integer.
+		const toleranceTrimmed = toleranceMinutes.trim();
+		if (!/^\d+$/.test(toleranceTrimmed)) {
 			toast({
 				title: 'Error',
-				description: 'El precio por hora debe ser un valor válido',
+				description: 'La tolerancia debe ser un número entero mayor o igual a 0',
 				variant: 'destructive',
 			});
 			return;
 		}
-
-		if (isNaN(priceHour50Value) || priceHour50Value < 0) {
-			toast({
-				title: 'Error',
-				description: 'El precio por hora al 50% debe ser un valor válido',
-				variant: 'destructive',
-			});
-			return;
-		}
-
-		if (isNaN(priceHour100Value) || priceHour100Value < 0) {
-			toast({
-				title: 'Error',
-				description: 'El precio por hora al 100% debe ser un valor válido',
-				variant: 'destructive',
-			});
-			return;
-		}
+		const toleranceValue = Number(toleranceTrimmed);
 
 		const latitudeValue = parseFloat(targetLatitude);
 		const longitudeValue = parseFloat(targetLongitude);
@@ -308,9 +245,7 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 		try {
 			const { error } = await updateAttendanceSettings({
 				square_meters: radiusValue,
-				price_hour: priceHourValue,
-				price_hour_50: priceHour50Value,
-				price_hour_100: priceHour100Value,
+				tolerance_quantity_minutes: toleranceValue,
 				target_latitude: latitudeValue,
 				target_longitude: longitudeValue,
 			});
@@ -502,81 +437,35 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 												)}
 											</div>
 										))}
+										<div className="space-y-2 pt-2">
+											<Label htmlFor="tolerance-minutes" className="text-sm">
+												Tolerancia (minutos)
+											</Label>
+											<Input
+												id="tolerance-minutes"
+												type="number"
+												value={toleranceMinutes}
+												onChange={(e) => setToleranceMinutes(e.target.value)}
+												min={0}
+												placeholder={DEFAULT_TOLERANCE_MINUTES.toString()}
+												className="text-base"
+											/>
+											<p className="text-xs text-muted-foreground">
+												Minutos de margen antes de marcar una llegada tarde o una salida anticipada
+												en el reporte de fichajes
+											</p>
+										</div>
 									</CardContent>
 								</Card>
 								<Card>
 									<CardHeader>
-										<CardTitle className="text-lg">Precios por Hora</CardTitle>
+										<CardTitle className="text-lg">Grupos de precios por hora</CardTitle>
 										<CardDescription className="text-sm">
-											Configura los precios por hora para calcular los pagos a fin de mes
+											Gestioná los grupos de precios para liquidar a los empleados
 										</CardDescription>
 									</CardHeader>
-									<CardContent className="space-y-4">
-										<div className="space-y-2">
-											<Label htmlFor="price-hour" className="text-sm">
-												Pago por hora
-											</Label>
-											<Input
-												id="price-hour"
-												type="text"
-												value={priceHour}
-												onChange={(e) => handlePriceHourChange(e.target.value)}
-												placeholder={DEFAULT_PRICE_HOUR.toString()}
-												className="text-base"
-											/>
-										</div>
-										<div className="space-y-2">
-											<Label htmlFor="price-hour-50" className="text-sm">
-												Pago por hora al 50%
-											</Label>
-											<div className="flex items-center gap-2">
-												<Input
-													id="price-hour-50"
-													type="text"
-													value={priceHour50}
-													onChange={(e) => handlePriceHour50Change(e.target.value)}
-													placeholder={DEFAULT_PRICE_HOUR_50.toString()}
-													className="text-base"
-												/>
-												<Button
-													variant="outline"
-													size="sm"
-													type="button"
-													onClick={handleSuggestPriceHour50}
-													disabled={!canSuggestRates}
-													aria-label="Actualizar pago por hora al 50%"
-												>
-													Actualizar
-												</Button>
-											</div>
-											<p className="text-xs text-muted-foreground">Sugerida: ×1,5</p>
-										</div>
-										<div className="space-y-2">
-											<Label htmlFor="price-hour-100" className="text-sm">
-												Pago por hora al 100%
-											</Label>
-											<div className="flex items-center gap-2">
-												<Input
-													id="price-hour-100"
-													type="text"
-													value={priceHour100}
-													onChange={(e) => handlePriceHour100Change(e.target.value)}
-													placeholder={DEFAULT_PRICE_HOUR_100.toString()}
-													className="text-base"
-												/>
-												<Button
-													variant="outline"
-													size="sm"
-													type="button"
-													onClick={handleSuggestPriceHour100}
-													disabled={!canSuggestRates}
-													aria-label="Actualizar pago por hora al 100%"
-												>
-													Actualizar
-												</Button>
-											</div>
-											<p className="text-xs text-muted-foreground">Sugerida: ×2</p>
-										</div>
+									<CardContent>
+										<RateGroupsManager />
 									</CardContent>
 								</Card>
 								<Card>
