@@ -1,4 +1,4 @@
-import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { formatCreatedAt } from '@/utils/format-date';
 import { openPairExitLabel, type EmployeeCalc } from './employee-calc';
 
@@ -43,21 +43,15 @@ export function PairRows({
 								/>
 								Feriado
 							</label>
-							<Input
-								type="time"
+							<TimeInput
 								value={pair.inTime}
-								onChange={(e) =>
-									onPairTimeChange(employee.userId, pair.key, 'inTime', e.target.value)
-								}
+								onChange={(value) => onPairTimeChange(employee.userId, pair.key, 'inTime', value)}
 								className="h-7 w-24 px-1"
 							/>
 							<span>→</span>
-							<Input
-								type="time"
+							<TimeInput
 								value={pair.outTime}
-								onChange={(e) =>
-									onPairTimeChange(employee.userId, pair.key, 'outTime', e.target.value)
-								}
+								onChange={(value) => onPairTimeChange(employee.userId, pair.key, 'outTime', value)}
 								className="h-7 w-24 px-1"
 							/>
 							{exitLabel && <span className="text-amber-600">{exitLabel}</span>}

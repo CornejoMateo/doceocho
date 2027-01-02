@@ -682,7 +682,7 @@ describe('LiquidarTab', () => {
 
 			fireEvent.click(screen.getByRole('button', { name: 'Mostrar fichajes' }));
 
-			const timeInputs = container.querySelectorAll('input[type="time"]');
+			const timeInputs = container.querySelectorAll('input[placeholder="--:--"]');
 			fireEvent.change(timeInputs[1], { target: { value: '23:00' } });
 
 			expect(screen.getByText('9.00h normales · 6.00h al 50% · 1.00h al 100%')).toBeInTheDocument();
@@ -750,7 +750,7 @@ describe('LiquidarTab', () => {
 			await waitFor(() => expect(getEmployeeHeading('Juan Pérez')).toBeInTheDocument());
 
 			fireEvent.click(screen.getByRole('button', { name: 'Mostrar fichajes' }));
-			const timeInputs = container.querySelectorAll('input[type="time"]');
+			const timeInputs = container.querySelectorAll('input[placeholder="--:--"]');
 			fireEvent.change(timeInputs[1], { target: { value: '18:00' } });
 
 			// outTime is now the edited '18:00' (no seconds); inTime keeps its original 09:00:59.
@@ -780,7 +780,7 @@ describe('LiquidarTab', () => {
 			const original = (container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value;
 
 			fireEvent.click(screen.getByRole('button', { name: 'Mostrar fichajes' }));
-			const timeInputs = container.querySelectorAll('input[type="time"]');
+			const timeInputs = container.querySelectorAll('input[placeholder="--:--"]');
 			fireEvent.change(timeInputs[1], { target: { value: '18:00' } });
 			expect((container.querySelector('#to-pay-normal-u1') as HTMLInputElement).value).not.toBe(
 				original
@@ -825,7 +825,7 @@ describe('LiquidarTab', () => {
 			const { container } = await renderTwoEmployees();
 
 			expect(screen.getAllByRole('button', { name: 'Mostrar fichajes' })).toHaveLength(2);
-			expect(container.querySelectorAll('input[type="time"]')).toHaveLength(0);
+			expect(container.querySelectorAll('input[placeholder="--:--"]')).toHaveLength(0);
 		});
 
 		it('expands and collapses a single employee block independently via its own toggle', async () => {
@@ -835,12 +835,12 @@ describe('LiquidarTab', () => {
 
 			expect(screen.getByRole('button', { name: 'Ocultar fichajes' })).toBeInTheDocument();
 			expect(screen.getByRole('button', { name: 'Mostrar fichajes' })).toBeInTheDocument();
-			expect(container.querySelectorAll('input[type="time"]')).toHaveLength(2);
+			expect(container.querySelectorAll('input[placeholder="--:--"]')).toHaveLength(2);
 
 			fireEvent.click(screen.getByRole('button', { name: 'Ocultar fichajes' }));
 
 			expect(screen.getAllByRole('button', { name: 'Mostrar fichajes' })).toHaveLength(2);
-			expect(container.querySelectorAll('input[type="time"]')).toHaveLength(0);
+			expect(container.querySelectorAll('input[placeholder="--:--"]')).toHaveLength(0);
 		});
 
 		it('"Expandir todos" opens every employee block, and "Contraer todos" closes them all', async () => {
@@ -849,12 +849,12 @@ describe('LiquidarTab', () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Expandir todos' }));
 
 			expect(screen.getAllByRole('button', { name: 'Ocultar fichajes' })).toHaveLength(2);
-			expect(container.querySelectorAll('input[type="time"]')).toHaveLength(4);
+			expect(container.querySelectorAll('input[placeholder="--:--"]')).toHaveLength(4);
 
 			fireEvent.click(screen.getByRole('button', { name: 'Contraer todos' }));
 
 			expect(screen.getAllByRole('button', { name: 'Mostrar fichajes' })).toHaveLength(2);
-			expect(container.querySelectorAll('input[type="time"]')).toHaveLength(0);
+			expect(container.querySelectorAll('input[placeholder="--:--"]')).toHaveLength(0);
 		});
 
 		it('does not show the "Expandir/Contraer todos" button nor a toggle when a single employee is selected', async () => {
@@ -878,7 +878,7 @@ describe('LiquidarTab', () => {
 				screen.queryByRole('button', { name: /mostrar fichajes|ocultar fichajes/i })
 			).not.toBeInTheDocument();
 			// Pairs are shown directly, already deployed, with no toggle needed.
-			expect(container.querySelectorAll('input[type="time"]')).toHaveLength(2);
+			expect(container.querySelectorAll('input[placeholder="--:--"]')).toHaveLength(2);
 		});
 	});
 
@@ -1907,7 +1907,7 @@ describe('LiquidarTab', () => {
 				await calculate();
 
 				fireEvent.click(screen.getByRole('button', { name: 'Mostrar fichajes' }));
-				const timeInputs = container.querySelectorAll('input[type="time"]');
+				const timeInputs = container.querySelectorAll('input[placeholder="--:--"]');
 				fireEvent.change(timeInputs[0], { target: { value: '08:00' } });
 
 				fireEvent.click(screen.getByLabelText(`Feriado ${MON}`));

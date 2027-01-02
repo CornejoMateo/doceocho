@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -379,32 +380,30 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 																<Label className="text-sm">{list.label}</Label>
 																{schedules[group.key][list.key].map((row, index) => (
 																	<div key={index} className="flex items-center gap-2">
-																		<Input
-																			type="time"
+																		<TimeInput
 																			aria-label={`${group.label} ${list.label} ingreso ${index + 1}`}
 																			value={row.check_in_time}
-																			onChange={(e) =>
+																			onChange={(value) =>
 																				updateShift(
 																					group.key,
 																					list.key,
 																					index,
 																					'check_in_time',
-																					e.target.value
+																					value
 																				)
 																			}
 																			className="text-base"
 																		/>
-																		<Input
-																			type="time"
+																		<TimeInput
 																			aria-label={`${group.label} ${list.label} salida ${index + 1}`}
 																			value={row.check_out_time}
-																			onChange={(e) =>
+																			onChange={(value) =>
 																				updateShift(
 																					group.key,
 																					list.key,
 																					index,
 																					'check_out_time',
-																					e.target.value
+																					value
 																				)
 																			}
 																			className="text-base"

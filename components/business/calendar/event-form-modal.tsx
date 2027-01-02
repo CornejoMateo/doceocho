@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { Label } from '@/components/ui/label';
 import { format, parse } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -382,12 +383,10 @@ export function EventFormModal({
 
 					<div className="grid gap-2 col-span-2">
 						<Label htmlFor="time">Hora del evento (opcional)</Label>
-						<Input
+						<TimeInput
 							id="time"
-							type="time"
 							value={formData.time}
-							onChange={handleInputChange}
-							placeholder="Seleccionar hora"
+							onChange={(value) => setFormData((prev) => ({ ...prev, time: value }))}
 						/>
 					</div>
 

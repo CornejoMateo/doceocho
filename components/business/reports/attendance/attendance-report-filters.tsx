@@ -3,6 +3,7 @@
 import { Search } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import {
@@ -110,19 +111,17 @@ export function AttendanceReportFilters({
 				<div className="space-y-2">
 					<Label>Entrada entre</Label>
 					<div className="flex items-center gap-2">
-						<Input
-							type="time"
+						<TimeInput
 							aria-label="Desde"
 							value={fromTime}
-							onChange={(e) => onFromTimeChange(e.target.value)}
+							onChange={onFromTimeChange}
 							className="w-[120px]"
 						/>
 						<span className="text-muted-foreground text-sm">y</span>
-						<Input
-							type="time"
+						<TimeInput
 							aria-label="Hasta"
 							value={toTime}
-							onChange={(e) => onToTimeChange(e.target.value)}
+							onChange={onToTimeChange}
 							className="w-[120px]"
 						/>
 					</div>
