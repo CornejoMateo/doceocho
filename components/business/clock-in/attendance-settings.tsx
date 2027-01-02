@@ -200,9 +200,10 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			return;
 		}
 
-		const toleranceValue = parseInt(toleranceMinutes, 10);
-
-		if (isNaN(toleranceValue) || toleranceValue < 0) {
+		// Reject anything parseInt would silently accept part of (decimals, a leading "-", exponents,
+		// stray trailing characters): the whole trimmed string must be a plain non-negative integer.
+		const toleranceTrimmed = toleranceMinutes.trim();
+		if (!/^\d+$/.test(toleranceTrimmed)) {
 			toast({
 				title: 'Error',
 				description: 'La tolerancia debe ser un número entero mayor o igual a 0',
@@ -210,6 +211,7 @@ export function AttendanceSettings({ open, onOpenChange }: AttendanceSettingsPro
 			});
 			return;
 		}
+		const toleranceValue = Number(toleranceTrimmed);
 
 		const latitudeValue = parseFloat(targetLatitude);
 		const longitudeValue = parseFloat(targetLongitude);

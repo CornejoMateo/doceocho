@@ -18,6 +18,7 @@ import {
 	buildSettlementPdfDocument,
 	buildSettlementXlsxTable,
 } from '@/helpers/attendance/settlement-export';
+import { parseAdjustmentPercent } from '@/helpers/attendance/adjustment-percent';
 import type { EmployeeCalc } from './employee-calc';
 
 export type AttendancesExportFormat = 'pdf' | 'xlsx';
@@ -48,6 +49,19 @@ export function AttendancesExportDialog({
 
 	const submit = async (withAmounts: boolean) => {
 		if (submitting.current || !format) return;
+		if (withAmounts) {
+			const invalidEmployee = employeesList.find(
+				(employee) => parseAdjustmentPercent(employee.adjustmentPercent) === null
+			);
+			if (invalidEmployee) {
+				toast({
+					variant: 'destructive',
+					title: 'Error de validación',
+					description: `El ajuste (%) de ${invalidEmployee.name} debe ser un número válido mayor o igual a -100`,
+				});
+				return;
+			}
+		}
 		submitting.current = true;
 		setExportingKind(withAmounts ? 'with' : 'without');
 		try {

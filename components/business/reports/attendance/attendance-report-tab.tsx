@@ -10,7 +10,7 @@ import { getLocalDate } from '@/utils/format-date';
 import { exportFilename } from '@/utils/export-filename';
 import { downloadXlsx } from '@/utils/xlsx';
 import {
-	getAttendanceEntriesForMonth,
+	getAttendanceEntriesForMonthWithNeighborDays,
 	mapAttendanceEntries,
 } from '@/lib/attendance/attendance-entries';
 import { getSchedules, type AttendanceSchedule } from '@/lib/attendance/attendance-schedules';
@@ -22,6 +22,7 @@ import {
 	buildAttendanceReportRows,
 	buildAttendanceReportSummaries,
 	filterAttendanceReportRows,
+	filterAttendanceReportRowsByMonth,
 	filterAttendanceReportRowsForSummary,
 	groupEntriesByUser,
 	type AttendanceReportRow,
@@ -45,9 +46,12 @@ export function AttendanceReportTab() {
 	const [toTime, setToTime] = useState('');
 	const [status, setStatus] = useState<AttendanceStatusFilter>('all');
 	const [rawRows, setRawRows] = useState<AttendanceReportRow[]>([]);
-	const [loading, setLoading] = useState(false);
+	// Tracks which period's rows are currently shown; loading is derived by comparing to year/month
+	// so it's true on mount, right after year/month change, and again if a finished period reloads.
+	const [loadedPeriod, setLoadedPeriod] = useState('');
 	const [exporting, setExporting] = useState<'pdf' | 'xlsx' | null>(null);
 	const [summaryOpen, setSummaryOpen] = useState(false);
+	const loading = loadedPeriod !== `${year}-${month}`;
 
 	// Guards a late response from an earlier year/month overwriting a newer selection's rows.
 	const requestIdRef = useRef(0);
@@ -55,7 +59,10 @@ export function AttendanceReportTab() {
 	useEffect(() => {
 		const load = async () => {
 			const requestId = ++requestIdRef.current;
-			setLoading(true);
+			setLoadedPeriod('');
+			// Clear immediately so the summary doesn't keep showing the previous period's totals
+			// while this one is still loading.
+			setRawRows([]);
 			try {
 				const yearNum = Number(year);
 				const monthNum = Number(month);
@@ -65,7 +72,7 @@ export function AttendanceReportTab() {
 					{ data: settingsData, error: settingsError },
 					{ data: holidaysData, error: holidaysError },
 				] = await Promise.all([
-					getAttendanceEntriesForMonth(yearNum, monthNum),
+					getAttendanceEntriesForMonthWithNeighborDays(yearNum, monthNum),
 					getSchedules(),
 					getAttendanceSettings(),
 					listHolidays(yearNum),
@@ -111,7 +118,9 @@ export function AttendanceReportTab() {
 					tolerance,
 					getLocalDate()
 				);
-				setRawRows(rows);
+				// Entries included a day of context on each side so a pair crossing the month
+				// boundary still finds its match; keep only the rows actually in the selected month.
+				setRawRows(filterAttendanceReportRowsByMonth(rows, yearNum, monthNum));
 			} catch (error) {
 				if (requestId !== requestIdRef.current) return;
 				toast({
@@ -121,7 +130,7 @@ export function AttendanceReportTab() {
 				});
 				setRawRows([]);
 			} finally {
-				if (requestId === requestIdRef.current) setLoading(false);
+				if (requestId === requestIdRef.current) setLoadedPeriod(`${year}-${month}`);
 			}
 		};
 
@@ -210,7 +219,8 @@ export function AttendanceReportTab() {
 						className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
 					>
 						<span className="font-medium">
-							Resumen del período ({summaries.length} empleado{summaries.length === 1 ? '' : 's'})
+							Resumen del período
+							{!loading && ` (${summaries.length} empleado${summaries.length === 1 ? '' : 's'})`}
 						</span>
 						{summaryOpen ? (
 							<ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -220,7 +230,7 @@ export function AttendanceReportTab() {
 					</button>
 				</CollapsibleTrigger>
 				<CollapsibleContent className="px-4 pb-4">
-					<AttendanceReportSummaryCards summaries={summaries} />
+					<AttendanceReportSummaryCards summaries={summaries} loading={loading} />
 				</CollapsibleContent>
 			</Collapsible>
 

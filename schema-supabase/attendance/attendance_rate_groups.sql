@@ -23,6 +23,8 @@ on public.attendance_rate_groups (lower(btrim(name)));
 
 ------ RLS: Admin-only for all operations (mirrors attendance_settings) ------
 
+ALTER TABLE public.attendance_rate_groups ENABLE ROW LEVEL SECURITY;
+
 CREATE POLICY "Attendance rate groups select"
 ON public.attendance_rate_groups
 FOR SELECT

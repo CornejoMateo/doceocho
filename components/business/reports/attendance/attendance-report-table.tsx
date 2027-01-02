@@ -39,7 +39,7 @@ export function AttendanceReportTable({ rows, loading }: AttendanceReportTablePr
 			{/* Mobile card view */}
 			<div className="p-4 md:hidden space-y-3">
 				{loading ? (
-					<p className="text-center text-muted-foreground py-6">Cargando fichajes...</p>
+					<p className="text-center text-muted-foreground py-6">Cargando resultados...</p>
 				) : rows.length === 0 ? (
 					<p className="text-center text-muted-foreground py-6">No hay resultados</p>
 				) : (
@@ -86,7 +86,7 @@ export function AttendanceReportTable({ rows, loading }: AttendanceReportTablePr
 						{loading ? (
 							<TableRow>
 								<TableCell colSpan={6} className="text-center text-muted-foreground">
-									Cargando fichajes...
+									Cargando resultados...
 								</TableCell>
 							</TableRow>
 						) : rows.length === 0 ? (

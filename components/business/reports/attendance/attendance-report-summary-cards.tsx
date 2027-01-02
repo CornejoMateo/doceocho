@@ -6,11 +6,21 @@ import type { AttendanceReportSummary } from '@/helpers/attendance/attendance-re
 
 interface AttendanceReportSummaryCardsProps {
 	summaries: AttendanceReportSummary[];
+	loading?: boolean;
 }
 
 // Per-employee monthly overview: days worked, total hours and lateness, independent of the
 // time-range/status filters below (those only narrow the detail table).
-export function AttendanceReportSummaryCards({ summaries }: AttendanceReportSummaryCardsProps) {
+export function AttendanceReportSummaryCards({
+	summaries,
+	loading,
+}: AttendanceReportSummaryCardsProps) {
+	if (loading) {
+		return (
+			<Card className="p-6 text-center text-sm text-muted-foreground">Cargando resultados...</Card>
+		);
+	}
+
 	if (summaries.length === 0) {
 		return (
 			<Card className="p-6 text-center text-sm text-muted-foreground">

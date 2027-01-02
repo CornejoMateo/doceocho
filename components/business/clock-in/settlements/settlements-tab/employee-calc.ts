@@ -218,6 +218,16 @@ function employeeRateFields(group: AttendanceRateGroup | null) {
 	};
 }
 
+// A group and/or price explicitly chosen in the top "apply to all" controls before calculating;
+// when present it wins over each employee's saved/default group for every record built below.
+export interface TopRateOverride {
+	rateGroupId: number | null;
+	rateGroupName: string;
+	priceHour: string;
+	priceHour50: string;
+	priceHour100: string;
+}
+
 export function buildEmployeeCalcs(
 	entries: any[],
 	schedules: AttendanceSchedule[],
@@ -225,7 +235,8 @@ export function buildEmployeeCalcs(
 	existingByUser: Record<string, MonthlySettlement>,
 	users: User[],
 	selectedUserId: string,
-	groups: AttendanceRateGroup[]
+	groups: AttendanceRateGroup[],
+	topOverride: TopRateOverride | null = null
 ): EmployeeCalcMap {
 	const byUser: { [userId: string]: { name: string; entries: HoursEntryWithMeta[] } } = {};
 
@@ -268,7 +279,7 @@ export function buildEmployeeCalcs(
 			adjustmentPercent: formatAdjustmentPercent(existing?.adjustment_percent),
 			description: existing?.description ?? '',
 			hasExistingSettlement: !!existing,
-			...employeeRateFields(resolveRateGroupForEmployee(existing, groups)),
+			...(topOverride ?? employeeRateFields(resolveRateGroupForEmployee(existing, groups))),
 		};
 	}
 
@@ -294,7 +305,7 @@ export function buildEmployeeCalcs(
 			adjustmentPercent: formatAdjustmentPercent(existing.adjustment_percent),
 			description: existing.description ?? '',
 			hasExistingSettlement: true,
-			...employeeRateFields(resolveRateGroupForEmployee(existing, groups)),
+			...(topOverride ?? employeeRateFields(resolveRateGroupForEmployee(existing, groups))),
 		};
 	}
 
